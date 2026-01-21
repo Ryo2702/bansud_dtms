@@ -191,16 +191,33 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('logout') }}" class="w-full">
-            @csrf
-            <button
-                class="w-full inline-flex items-center justify-center px-4 py-2 border border-white/30 text-white text-sm font-medium rounded-lg hover:bg-white hover:text-blue-600 transition-colors">
-                <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
-                Logout
+        <button onclick="window['logoutModal'].showModal()"
+            class="w-full inline-flex items-center justify-center px-4 py-2 border border-white/30 text-white text-sm font-medium rounded-lg hover:bg-white hover:text-blue-600 transition-colors">
+            <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
+            Logout
+        </button>
+    </div>
+    </div>
+
+    {{-- Logout Confirmation Modal --}}
+    <x-modal id="logoutModal" title="Confirm Logout" size="md">
+        <p class="py-4 text-black">Are you sure you want to logout?</p>
+        <div class="flex justify-end gap-3 mt-6">
+            <button type="button"
+                class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-black hover:bg-gray-100 transition-colors"
+                onclick="window['logoutModal'].close()">
+                Cancel
             </button>
-        </form>
-    </div>
-    </div>
+            <form action="{{ route('logout') }}" method="POST" class="inline">
+                @csrf
+                <button type="submit"
+                    class="px-4 py-2 rounded-lg border border-red-600 bg-red-600 text-white hover:bg-red-700 transition-colors flex items-center">
+                    <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
+                    Logout
+                </button>
+            </form>
+        </div>
+    </x-modal>
 
 @endauth
 

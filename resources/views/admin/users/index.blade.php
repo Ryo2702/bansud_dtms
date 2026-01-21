@@ -163,79 +163,76 @@
 </div>
 
 <!-- Create User Modal -->
-<dialog id="createUserModal" class="modal">
-    <div class="modal-box w-11/12 max-w-2xl">
-        <h3 class="font-bold text-lg mb-4">Create New User</h3>
-        <form method="POST" action="{{ route('admin.users.store') }}" enctype="multipart/form-data">
-            @csrf
-            
-            <div class="form-control mb-4">
+<x-modal id="createUserModal" title="Create New User" size="lg">
+    <form method="POST" action="{{ route('admin.users.store') }}" enctype="multipart/form-data">
+        @csrf
+        
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Full Name *</span>
+            </label>
+            <input type="text" name="name" class="input input-bordered" required value="{{ old('name') }}">
+            @error('name')
                 <label class="label">
-                    <span class="label-text">Full Name *</span>
+                    <span class="label-text-alt text-error">{{ $message }}</span>
                 </label>
-                <input type="text" name="name" class="input input-bordered" required value="{{ old('name') }}">
-                @error('name')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
+            @enderror
+        </div>
 
-            <div class="form-control mb-4">
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Email *</span>
+            </label>
+            <input type="email" name="email" class="input input-bordered" required value="{{ old('email') }}">
+            @error('email')
                 <label class="label">
-                    <span class="label-text">Email *</span>
+                    <span class="label-text-alt text-error">{{ $message }}</span>
                 </label>
-                <input type="email" name="email" class="input input-bordered" required value="{{ old('email') }}">
-                @error('email')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
+            @enderror
+        </div>
 
-            <div class="form-control mb-4">
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Department *</span>
+            </label>
+            <select name="department_id" class="select select-bordered" required>
+                <option value="">Select Department</option>
+                @foreach($availableDepartments as $dept)
+                    <option value="{{ $dept->id }}" {{ old('department_id') == $dept->id ? 'selected' : '' }}>
+                        {{ $dept->name }} ({{ $dept->code }})
+                    </option>
+                @endforeach
+            </select>
+            @error('department_id')
                 <label class="label">
-                    <span class="label-text">Department *</span>
+                    <span class="label-text-alt text-error">{{ $message }}</span>
                 </label>
-                <select name="department_id" class="select select-bordered" required>
-                    <option value="">Select Department</option>
-                    @foreach($availableDepartments as $dept)
-                        <option value="{{ $dept->id }}" {{ old('department_id') == $dept->id ? 'selected' : '' }}>
-                            {{ $dept->name }} ({{ $dept->code }})
-                        </option>
-                    @endforeach
-                </select>
-                @error('department_id')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
+            @enderror
+        </div>
 
-            <div class="form-control mb-4">
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Avatar</span>
+            </label>
+            <input type="file" name="avatar" class="file-input file-input-bordered" accept="image/*">
+            @error('avatar')
                 <label class="label">
-                    <span class="label-text">Avatar</span>
+                    <span class="label-text-alt text-error">{{ $message }}</span>
                 </label>
-                <input type="file" name="avatar" class="file-input file-input-bordered" accept="image/*">
-                @error('avatar')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
+            @enderror
+        </div>
 
-            <div class="alert alert-info mb-4">
-                <i class="fas fa-info-circle"></i>
-                <span>A verification email will be sent to the user. They will set their password after email verification.</span>
-            </div>
+        <div class="alert alert-info mb-4">
+            <i class="fas fa-info-circle"></i>
+            <span>A verification email will be sent to the user. They will set their password after email verification.</span>
+        </div>
 
-            <div class="modal-action">
-                <button type="button" class="btn" onclick="document.getElementById('createUserModal').close()">Cancel</button>
-                <button type="submit" class="btn btn-primary">Create User & Send Email</button>
-            </div>
-        </form>
-    </div>
-</dialog>
+        <div class="flex justify-end gap-3">
+            <button type="button" class="btn" onclick="window['createUserModal'].close()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create User & Send Email</button>
+        </div>
+    </form>
+</x-modal>
 
 <script>
 function openCreateModal() {

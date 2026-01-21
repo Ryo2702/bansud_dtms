@@ -451,4 +451,10 @@
             </x-data-table>
         </x-card>
     </x-container>
+
+    <script>
+        function openCreateModal() {
+            window['createUserModal'].showModal();
+        }
+    </script>
 @endsection
