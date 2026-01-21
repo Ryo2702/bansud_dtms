@@ -19,7 +19,8 @@
         "mike42/escpos-php": "^4.0",
         "phpoffice/phpword": "^1.4",
         "simplesoftwareio/simple-qrcode": "^4.2",
-        "spatie/laravel-permission": "^6.21"
+        "spatie/laravel-permission": "^6.21",
+        "vinkla/hashids": "^13.0"
     },
     "require-dev": {
         "barryvdh/laravel-ide-helper": "^3.6",

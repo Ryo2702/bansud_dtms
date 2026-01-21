@@ -1,5 +1,7 @@
 <?php
 
+use Vinkla\Hashids\Facades\Hashids;
+
 if (!function_exists('formatTime')) {
     function formatTime($value, $unit)
     {
@@ -54,5 +56,13 @@ if (!function_exists('formatAccomplishedTime')) {
         } else {
             return $diff->i . ' minute' . ($diff->i !== 1 ? 's' : '');
         }
+    }
+
+    function encodeId($id){
+        return Hashids::encode($id);
+    }
+
+    function decodeId($id){
+        return Hashids::decode($id)[0] ?? null;
     }
 }

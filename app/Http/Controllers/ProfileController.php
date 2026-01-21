@@ -16,9 +16,12 @@ class ProfileController extends Controller
     /**
      * Display the user's profile.
      */
-    public function show()
+    public function show($user)
     {
         /** @var User $user */
+        $id = decodeId($user);
+        $user = User::findOrFail($id);
+        
         $user = Auth::user();
         $user->load('department');
 

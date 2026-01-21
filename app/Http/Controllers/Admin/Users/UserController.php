@@ -4,22 +4,30 @@ namespace App\Http\Controllers\Admin\Users;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\UserRequest;
+use App\Mail\AccountVerificationMail;
 use App\Models\Department;
 use App\Models\User;
 use App\Services\User\UserService;
+use App\Services\User\VerificationTokenService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\View;
 
 class UserController extends Controller
 {
     use AuthorizesRequests;
 
     protected $userIdGenerateService;
+    protected $tokenService;
 
-    public function __construct(UserService $userIdGenerateService)
-    {
+    public function __construct(
+        UserService $userIdGenerateService,
+        VerificationTokenService $tokenService
+    ) {
         $this->userIdGenerateService = $userIdGenerateService;
+        $this->tokenService = $tokenService;
     }
 
     public function index()
@@ -27,8 +35,9 @@ class UserController extends Controller
         $sort = request()->get('sort', 'name');
         $direction = request()->get('direction', 'asc');
         $type = request()->get('type', '');
+        $verificationStatus = request()->get('verification_status', '');
 
-        $allowedSorts = ['name', 'email', 'type', 'status', 'department_id'];
+        $allowedSorts = ['name', 'email', 'type', 'status', 'department_id', 'created_at'];
         if (!in_array($sort, $allowedSorts)) {
             $sort = 'name';
         }
@@ -39,52 +48,74 @@ class UserController extends Controller
             $q->where('type', $type);
         }
 
+        // Filter by verification status
+        if ($verificationStatus === 'pending') {
+            $q->unverified();
+        } elseif ($verificationStatus === 'verified') {
+            $q->verified()->where('is_account_setup', true);
+        } elseif ($verificationStatus === 'expired') {
+            $q->unverified()->expiredTokens();
+        }
+
         $users = $q->where('name', 'not like', '%Admin%')
             ->orderBy($sort, $direction)
             ->paginate(8)
-            ->appends(['sort' => $sort, 'direction' => $direction, 'type' => $type]);
-
+            ->appends([
+                'sort' => $sort,
+                'direction' => $direction,
+                'type' => $type,
+                'verification_status' => $verificationStatus
+            ]);
 
         $availableDepartments = $this->getAvailableDepartments();
 
         return view('admin.users.index', compact('users', 'availableDepartments'));
     }
 
-    /**
-     * @param UserRequest|\Illuminate\Http\Request $request
-     */
     public function store(UserRequest $request)
     {
         try {
-            $validated = $request->validated();
+            // Check if the email view exists
+            if (!View::exists('emails.account-verification')) {
+                return back()
+                    ->withInput()
+                    ->with('error', 'Account verification email template is missing. Please contact the administrator.');
+            }
 
-            $department = $validated['department_id' ?? null]
+            $validated = $request->validated();
+            $department = isset($validated['department_id']) && $validated['department_id']
                 ? Department::findOrFail($validated['department_id'])
                 : null;
-
             $type = 'Head';
-
             $userId = $this->userIdGenerateService->generate($department, $type);
+            $tokenData = $this->tokenService->generateAndHash();
 
             $data = [
                 'name' => $validated['name'],
                 'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
+                'password' => \Hash::make(\Str::random(16)),
                 'department_id' => $validated['department_id'] ?? null,
                 'type' => $type,
                 'employee_id' => $userId,
-                'status' => isset($validated['status']) ? 1 : 0,
+                'status' => 0,
+                'verification_token' => $tokenData['hashed'],
+                'token_expires_at' => now()->addDays(7),
+                'is_account_setup' => false,
             ];
+
             if ($request->hasFile('avatar')) {
                 $avatarPath = $request->file('avatar')->store('users/avatars', 'public');
                 $data['avatar'] = $avatarPath;
             }
 
-            User::create($data);
+            $user = User::create($data);
+
+            // Send verification email
+            Mail::to($user->email)->send(new AccountVerificationMail($user, $tokenData['raw']));
 
             return redirect()
                 ->route('admin.users.index')
-                ->with('success', 'User created successfully with ID: ' . $userId);
+                ->with('success', "User created successfully! Verification email sent to {$user->name} ({$user->email}) with Employee ID: {$userId}");
         } catch (\Exception $e) {
             Log::error('User creation failed: ' . $e->getMessage());
             return back()
@@ -112,6 +143,10 @@ class UserController extends Controller
             'avatar_url' => $user->avatar ? asset('storage/' . $user->avatar) : asset('images/default-avatar.png'),
             'is_online' => $user->isOnline(),
             'last_seen' => $user->last_seen,
+            'email_verified_at' => $user->email_verified_at,
+            'is_account_setup' => $user->is_account_setup,
+            'verification_status' => $user->verification_status,
+            'can_resend_verification' => $user->canResendVerification(),
             'created_at' => $user->created_at,
             'updated_at' => $user->updated_at,
             'available_departments' => $availableDepartments
@@ -120,7 +155,7 @@ class UserController extends Controller
 
     public function getAvailableDepartments($excludeUserId = null)
     {
-        $query  = Department::where('status', 1)
+        $query = Department::where('status', 1)
             ->where('name', 'not like', '%Admin%');
 
         if ($excludeUserId) {
@@ -140,31 +175,27 @@ class UserController extends Controller
         } else {
             $query->whereDoesntHave('users');
         }
+
         return $query->select('id', 'name', 'code')->get();
     }
-    /**
-     * @param UserRequest|\Illuminate\Http\Request $request
-     * @param int $id
-     */
+
     public function update(UserRequest $request, $id)
     {
         try {
             $user = User::findOrFail($id);
-
             $validated = $request->validated();
 
-            $department = isset($validated['department_id']) && $validated['department_id'] ? Department::findOrFail($validated['department_id'])
+            $department = isset($validated['department_id']) && $validated['department_id']
+                ? Department::findOrFail($validated['department_id'])
                 : null;
 
-            $regenerateId = ($user->department_id !== ($validated['department_id']));
-
+            $regenerateId = ($user->department_id !== ($validated['department_id'] ?? null));
 
             if ($regenerateId) {
-                $userId = $this->userIdGenerateService->generate($department, $user->employee_id);
+                $userId = $this->userIdGenerateService->generate($department, $user->type);
             } else {
                 $userId = $user->employee_id;
             }
-
 
             $data = [
                 'name' => $validated['name'],
@@ -174,6 +205,7 @@ class UserController extends Controller
                 'status' => isset($validated['status']) ? 1 : 0
             ];
 
+            // Only update password if provided
             if (!empty($validated['password'])) {
                 $data['password'] = Hash::make($validated['password']);
             }
@@ -183,19 +215,55 @@ class UserController extends Controller
                     \Storage::disk('public')->delete($user->avatar);
                 }
 
-                $avatarPath = $request->file('avatar')->store('users/avatar', 'public');
-
+                $avatarPath = $request->file('avatar')->store('users/avatars', 'public');
                 $data['avatar'] = $avatarPath;
             }
 
             $user->update($data);
 
-            return redirect()->route('admin.users.index')->with('success', 'User Updated Successfully');
+            return redirect()
+                ->route('admin.users.index')
+                ->with('success', 'User updated successfully');
         } catch (\Exception $e) {
+            Log::error("User update failed: " . $e->getMessage());
+            return back()
+                ->withInput()
+                ->with('error', 'User update failed: ' . $e->getMessage());
+        }
+    }
 
-            Log::error("User update Failed: " . $e->getMessage());
+    /**
+     * Resend verification email
+     */
+    public function resendVerification($id)
+    {
+        try {
+            $user = User::findOrFail($id);
 
-            return back()->withInput()->with('error', 'User update failed' . $e->getMessage());
+            if ($user->hasVerifiedEmail()) {
+                return back()->with('error', 'User email is already verified.');
+            }
+
+            if ($user->trashed()) {
+                return back()->with('error', 'Cannot resend verification to deleted user.');
+            }
+
+            // Generate new token
+            $tokenData = $this->tokenService->generateAndHash();
+
+            // Update user with new token
+            $user->update([
+                'verification_token' => $tokenData['hashed'],
+                'token_expires_at' => now()->addDays(7),
+            ]);
+
+            // Resend email
+            Mail::to($user->email)->send(new AccountVerificationMail($user, $tokenData['raw']));
+
+            return back()->with('success', "Verification email resent to {$user->name} ({$user->email})");
+        } catch (\Exception $e) {
+            Log::error('Resend verification failed: ' . $e->getMessage());
+            return back()->with('error', 'Failed to resend verification email: ' . $e->getMessage());
         }
     }
 }

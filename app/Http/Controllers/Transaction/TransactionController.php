@@ -307,12 +307,16 @@ class TransactionController extends Controller
      */
     public function show(Request $request, Transaction $transaction)
     {
+        $id = decodeId($transaction);
+        $transaction = Transaction::firstOrFail($id);
+
         $transaction = $this->transactionService->getTransactionDetails($transaction);
         $workflowProgress = $this->transactionService->getWorkflowProgress($transaction);
         $availableActions = $this->transactionService->getAvailableActions(
             $transaction,
             request()->user()
         );
+    
 
         // If AJAX request, return JSON with rendered HTML for modal
         if ($request->ajax() || $request->wantsJson()) {

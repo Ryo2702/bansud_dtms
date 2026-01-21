@@ -3,8 +3,8 @@
 use App\Http\Controllers\Admin\AuditLog\AuditLogController;
 use App\Http\Controllers\Admin\Departments\DepartmentController;
 use App\Http\Controllers\DocumentTagController;
-use App\Http\Controllers\Admin\Users\UserController;
 use App\Http\Controllers\Admin\TransactionLogController;
+use App\Http\Controllers\Admin\Users\UserController;
 use App\Http\Controllers\Transaction\WorkflowConfigController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,8 +14,12 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware(['role:Admin'])->group(function () {
 
-        Route::resource('users', UserController::class)->parameters(['users' => 'user']);
+        // User CRUD routes
+        Route::resource('users', UserController::class);
 
+        // Resend verification email
+        Route::post('users/{id}/resend-verification', [UserController::class, 'resendVerification'])
+            ->name('users.resend-verification');
 
         Route::prefix('departments')->name('departments.')->group(function () {
             Route::resource('/', DepartmentController::class)->parameters(['departments' => 'department']);
@@ -67,6 +71,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/{workflow}/tag-departments', [WorkflowConfigController::class, 'getTagDepartments'])->name('tag-departments');
         });
 
-        // Transaction Types removed; workflows now own transaction naming
+
     });
 });

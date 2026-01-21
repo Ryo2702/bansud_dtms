@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Transaction;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionReviewer;
+use App\Models\User;
 use App\Services\Transaction\WorkflowEngineService;
 use Illuminate\Http\Request;
 
@@ -182,6 +183,9 @@ class TransactionReviewerController extends Controller
      */
     public function show(TransactionReviewer $reviewer)
     {
+        $id = decodeId($reviewer);
+        $reviewer = TransactionReviewer::findOrFail($id);
+
         $reviewer->load([
             'transaction.workflow', 
             'transaction.originDepartment',
@@ -235,7 +239,7 @@ class TransactionReviewerController extends Controller
         if (!$isLastStep && $currentStep < count($steps)) {
             $nextStep = $steps[$currentStep]; // Next step (0-indexed, current_workflow_step is 1-indexed)
             $nextDepartmentId = $nextStep['department_id'];
-            $nextReviewer = \App\Models\User::where('department_id', $nextDepartmentId)
+            $nextReviewer = User::where('department_id', $nextDepartmentId)
                 ->where(function($q) {
                     $q->where('type', 'Head')->orWhere('type', 'Staff');
                 })

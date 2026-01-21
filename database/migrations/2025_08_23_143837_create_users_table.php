@@ -17,6 +17,9 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
+            $table->string('verification_token', 64)->nullable()->unique();
+            $table->timestamp('token_expires_at')->nullable();
+            $table->boolean('is_account_setup')->default(false);
             $table->string('password');
             $table->string('avatar')->nullable();
             $table->unsignedBigInteger('department_id')->nullable();
@@ -26,9 +29,15 @@ return new class extends Migration
             $table->rememberToken();
             $table->timestamps();
 
+
+            $table->index('verification_token');
+            $table->index(['email_verified_at', 'is_account_setup']);
+
             $table->foreign('department_id')->references('id')->on('departments')->onDelete('cascade');
             $table->index(['department_id', 'type']);
             $table->index(['employee_id', 'status']);
+
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
