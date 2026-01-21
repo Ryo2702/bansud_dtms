@@ -3,10 +3,7 @@
 namespace App\Services\Transaction;
 
 use App\Models\Transaction;
-use Endroid\QrCode\QrCode;
-use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\Log;
-use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\FilePrintConnector;
 use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
 use Mike42\Escpos\Printer;
@@ -16,9 +13,6 @@ class TransactionPrintService
     public function printReceipt(Transaction $transaction)
     {
         try {
-            // Generate QR code with transaction code
-            $qrPath = $this->generateQrCodeFile($transaction->transaction_code);
-
             // Try to find and connect to printer
             $connector = $this->getPrinterConnector();
             
@@ -41,7 +35,9 @@ class TransactionPrintService
 
                 // Transaction details
                 $printer->setJustification(Printer::JUSTIFY_LEFT);
-                $printer->text("Transaction Code: " . $transaction->transaction_code . "\n");
+                $printer->setTextSize(2, 2); // Make transaction code bigger
+                $printer->text("Transaction #: " . $transaction->transaction_code . "\n");
+                $printer->setTextSize(1, 1); // Reset to normal size
                 $printer->text("Workflow: " . $transaction->workflow->transaction_name . "\n");
                 $printer->text("Date: " . $transaction->created_at->format('Y-m-d H:i:s') . "\n");
                 
@@ -50,19 +46,10 @@ class TransactionPrintService
                 }
                 
                 if ($transaction->assignStaff) {
-                    $printer->text("Staff: " . $transaction->assignStaff->name . "\n");
+                    $printer->text("Staff: " . $transaction->assignStaff->full_name . "\n");
                 }
                 
                 $printer->feed();
-
-                // QR Code
-                if ($qrPath && file_exists($qrPath)) {
-                    $printer->setJustification(Printer::JUSTIFY_CENTER);
-                    $img = EscposImage::load($qrPath, false);
-                    $printer->bitImage($img);
-                    $printer->feed();
-                    $printer->text("Scan to Track\n");
-                }
 
                 $printer->feed(2);
                 $printer->cut();
@@ -184,38 +171,5 @@ class TransactionPrintService
 
         Log::warning('No accessible Linux printer found. Check permissions: sudo chmod 666 /dev/usb/lp0');
         return null;
-    }
-
-    private function generateQrCodeFile(string $transactionCode): ?string
-    {
-        try {
-            $qrData = route('transactions.show', ['transaction' => $transactionCode]);
-
-            $tempDir = storage_path('app/public/temp');
-            $this->ensureDirectoryExists($tempDir);
-
-            $tempPath = $tempDir . DIRECTORY_SEPARATOR . 'qr_transaction_' . $transactionCode . '.png';
-
-            $qrCode = new QrCode($qrData);
-            $qrCode->setSize(250);
-            $qrCode->setMargin(10);
-
-            $writer = new PngWriter;
-            $result = $writer->write($qrCode);
-
-            file_put_contents($tempPath, $result->getString());
-
-            return (file_exists($tempPath) && filesize($tempPath) > 0) ? $tempPath : null;
-        } catch (\Exception $e) {
-            Log::error('QR generation failed: ' . $e->getMessage());
-            return null;
-        }
-    }
-
-    private function ensureDirectoryExists(string $directory): void
-    {
-        if (!file_exists($directory)) {
-            mkdir($directory, 0755, true);
-        }
     }
 }

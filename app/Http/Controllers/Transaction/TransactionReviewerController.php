@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Transaction;
 
+use App\Helpers\NotificationHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionReviewer;
@@ -183,9 +184,6 @@ class TransactionReviewerController extends Controller
      */
     public function show(TransactionReviewer $reviewer)
     {
-        $id = decodeId($reviewer);
-        $reviewer = TransactionReviewer::findOrFail($id);
-
         $reviewer->load([
             'transaction.workflow', 
             'transaction.originDepartment',
@@ -321,10 +319,23 @@ class TransactionReviewerController extends Controller
                     'department_id' => $transaction->origin_department_id, // Return to origin department
                 ]);
                 $transaction->refresh();
+                
+                // Send notification for completed transaction
+                NotificationHelper::notifyTransactionCompleted($transaction);
             } else {
                 // Assign the next reviewer based on workflow configuration
                 $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
+                
+                // Send notification to the new reviewer
+                $transaction->refresh();
+                $nextReviewer = $transaction->currentReviewer;
+                if ($nextReviewer && $nextReviewer->reviewer) {
+                    NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer);
+                }
             }
+            
+            // Send notification for approval
+            NotificationHelper::notifyTransactionApproved($transaction, $request->user());
 
         } catch (\Exception $e) {
             return redirect()->route('transactions.reviews.index')
@@ -445,6 +456,13 @@ class TransactionReviewerController extends Controller
         ]);
 
         $transaction = $reviewer->transaction;
+        
+        // Send notification when transaction is rejected
+        NotificationHelper::notifyTransactionRejected(
+            $transaction, 
+            $request->user(), 
+            $validated['rejection_reason']
+        );
         $workflow = $transaction->workflow;
         $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
         $currentStep = $transaction->current_workflow_step; // 1-indexed
@@ -670,6 +688,11 @@ class TransactionReviewerController extends Controller
         }
 
         $reviewer->update($updates);
+
+        // Send notification when transaction is received
+        if ($validated['received_status'] === 'received') {
+            NotificationHelper::notifyTransactionReceived($transaction, $user);
+        }
 
         $message = $validated['received_status'] === 'received' 
             ? 'Transaction marked as received successfully. Timer started.' 

@@ -242,8 +242,8 @@
                         .then(response => response.json())
                         .then(data => {
                             if (data.success) {
-                                const totalCount = data.counts.pending + data.counts.received + data.counts
-                                    .rejected + data.counts.canceled;
+                                // Use the unread_count directly from API
+                                const totalCount = data.unread_count || 0;
                                 if (totalCount > 0) {
                                     notificationBadge.textContent = totalCount > 99 ? '99+' : totalCount;
                                     notificationBadge.classList.remove('hidden');
@@ -275,6 +275,15 @@
         const markAllReadBtn = document.getElementById('mark-all-read');
 
         let notificationData = [];
+
+        // Debug flag - set to true to enable console logging
+        const DEBUG_NOTIFICATIONS = true;
+
+        function debugLog(message, data = null) {
+            if (DEBUG_NOTIFICATIONS) {
+                console.log(`[Notifications] ${message}`, data || '');
+            }
+        }
 
         // Function to close dropdown
         function closeNotificationDropdown() {
@@ -308,8 +317,25 @@
             }
         });
 
+        // Show error in dropdown
+        function showErrorInDropdown(message) {
+            if (notificationList) {
+                notificationList.innerHTML = `
+                    <div class="p-4 text-center text-sm text-red-600">
+                        <svg data-lucide="alert-circle" class="h-6 w-6 mx-auto mb-2"></svg>
+                        ${message}
+                    </div>
+                `;
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            }
+        }
+
         // Fetch and display notifications
         function fetchNotifications() {
+            debugLog('Fetching notifications...');
+            
             fetch('{{ route('notifications.list') }}', {
                     method: 'GET',
                     headers: {
@@ -317,26 +343,46 @@
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
                     }
                 })
-                .then(response => response.json())
+                .then(response => {
+                    debugLog('Fetch response status:', response.status);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
                 .then(data => {
+                    debugLog('Notifications data received:', data);
                     if (data.success) {
                         notificationData = data.notifications;
+                        debugLog(`Total notifications: ${data.notifications.length}, Unread: ${data.unread_count}`);
                         renderNotifications(data.notifications);
                         updateNotificationBadge(data.unread_count);
+                    } else {
+                        debugLog('Failed to fetch notifications', data);
+                        showErrorInDropdown('Failed to load notifications');
                     }
                 })
                 .catch(error => {
                     console.error('Error fetching notifications:', error);
+                    debugLog('Error details:', error);
+                    showErrorInDropdown('Error loading notifications. Check console for details.');
                 });
         }
 
+        // Render notifications in dropdown
         function renderNotifications(notifications) {
+            debugLog('Rendering notifications:', notifications);
+            
             if (!notifications || notifications.length === 0) {
                 notificationList.innerHTML = `
                 <div class="p-4 text-center text-sm text-gray-500">
+                    <svg data-lucide="inbox" class="h-8 w-8 mx-auto mb-2 text-gray-400"></svg>
                     No notifications
                 </div>
             `;
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
                 return;
             }
 
@@ -349,7 +395,8 @@
                 return `
                 <div class="notification-item p-4 hover:bg-gray-100 cursor-pointer transition ${unreadClass}" 
                      data-id="${notification.id}" 
-                     data-document-id="${notification.document_id}"
+                     data-transaction-id="${notification.transaction_id}"
+                     data-transaction-hashid="${notification.transaction_hashid || ''}"
                      data-type="${notification.type}">
                     <div class="flex gap-3">
                         <div class="flex-shrink-0">
@@ -379,17 +426,22 @@
             document.querySelectorAll('.notification-item').forEach(item => {
                 item.addEventListener('click', function() {
                     const notificationId = this.dataset.id;
-                    const documentId = this.dataset.documentId;
+                    const transactionHashid = this.dataset.transactionHashid;
                     const type = this.dataset.type;
+
+                    debugLog(`Notification clicked: ID ${notificationId}, Hash ${transactionHashid}, Type ${type}`);
 
                     markAsRead(notificationId);
 
                     // Close the dropdown
                     closeNotificationDropdown();
 
-                    // Navigate to document
-                    if (documentId) {
-                        window.location.href = `/documents/reviews/${documentId}`;
+                    // Navigate to transaction using hashed ID
+                    if (transactionHashid) {
+                        debugLog(`Navigating to: /transactions/${transactionHashid}`);
+                        window.location.href = `/transactions/${transactionHashid}`;
+                    } else {
+                        console.error('No transaction hashid found for notification', notificationId);
                     }
                 });
             });
@@ -397,16 +449,21 @@
 
         // Update notification badge
         function updateNotificationBadge(count) {
+            debugLog(`Updating badge with count: ${count}`);
             if (count > 0) {
                 notificationBadge.textContent = count > 99 ? '99+' : count;
                 notificationBadge.classList.remove('hidden');
+                debugLog('Badge shown with count:', notificationBadge.textContent);
             } else {
                 notificationBadge.classList.add('hidden');
+                debugLog('Badge hidden (no unread notifications)');
             }
         }
 
         // Mark notification as read
         function markAsRead(notificationId) {
+            debugLog(`Marking notification ${notificationId} as read`);
+            
             fetch('{{ route('notifications.mark-read') }}', {
                     method: 'POST',
                     headers: {
@@ -420,12 +477,16 @@
                 })
                 .then(response => response.json())
                 .then(data => {
+                    debugLog('Mark as read response:', data);
                     if (data.success) {
                         fetchNotifications();
+                    } else {
+                        console.error('Failed to mark as read:', data);
                     }
                 })
                 .catch(error => {
                     console.error('Error marking notification as read:', error);
+                    debugLog('Mark as read error:', error);
                 });
         }
 
@@ -494,6 +555,8 @@
 
         // Fetch only unread count on load (without showing dropdown)
         function fetchUnreadCount() {
+            debugLog('Fetching unread count...');
+            
             fetch('{{ route('notifications.list') }}', {
                     method: 'GET',
                     headers: {
@@ -501,28 +564,45 @@
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
                     }
                 })
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
                 .then(data => {
+                    debugLog('Unread count data:', data);
                     if (data.success) {
                         updateNotificationBadge(data.unread_count);
+                    } else {
+                        debugLog('Failed to fetch unread count', data);
                     }
                 })
                 .catch(error => {
                     console.error('Error fetching unread count:', error);
+                    debugLog('Fetch unread count error:', error);
                 });
         }
 
         // Toggle dropdown on bell click
         notificationBell?.addEventListener('click', function(e) {
             e.stopPropagation(); // Prevent document click handler
+            debugLog('Notification bell clicked');
             toggleNotificationDropdown();
         });
 
+        // Initial load
+        debugLog('Initializing notification system...');
+        debugLog('User type: {{ $user->type ?? "unknown" }}');
+        debugLog('Notification bell element:', notificationBell ? 'Found' : 'NOT FOUND');
+        debugLog('Notification dropdown element:', notificationDropdown ? 'Found' : 'NOT FOUND');
+        
         fetchUnreadCount();
         setInterval(fetchUnreadCount, 30000);
 
         document.addEventListener('visibilitychange', function() {
             if (!document.hidden) {
+                debugLog('Page became visible, fetching notifications...');
                 fetchUnreadCount();
             }
         });

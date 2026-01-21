@@ -274,4 +274,43 @@ class WorkflowConfigController extends Controller
 
         return response()->json($departments);
     }
+
+    /**
+     * Show all archived workflows
+     */
+    public function archiveIndex()
+    {
+        $workflows = Workflow::where('is_archived', true)
+            ->with('documentTags.departments')
+            ->orderBy('updated_at', 'desc')
+            ->get();
+
+        return view('workflows.archive', compact('workflows'));
+    }
+
+    /**
+     * Archive a workflow
+     */
+    public function archive(Workflow $workflow)
+    {
+        $workflow->update(['is_archived' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Workflow '{$workflow->transaction_name}' archived successfully!"
+        ]);
+    }
+
+    /**
+     * Unarchive a workflow
+     */
+    public function unarchive(Workflow $workflow)
+    {
+        $workflow->update(['is_archived' => false]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Workflow '{$workflow->transaction_name}' unarchived successfully!"
+        ]);
+    }
 }

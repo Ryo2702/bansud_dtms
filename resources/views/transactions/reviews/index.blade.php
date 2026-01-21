@@ -298,7 +298,7 @@
                                                         @if ($review->iteration_number > 1)
                                                             {{-- Resubmit button for resubmissions --}}
                                                             <button type="button"
-                                                                onclick="showResubmitModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
+                                                                onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
                                                                 class="btn btn-sm btn-info" title="Mark as Resubmitted">
                                                                 <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
                                                                 Resubmit
@@ -306,13 +306,13 @@
                                                         @else
                                                             {{-- Regular Receive/Not Received for first submissions --}}
                                                             <button type="button"
-                                                                onclick="showReceiveModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}')"
+                                                                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
                                                                 class="btn btn-sm btn-success" title="Mark as Received">
                                                                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                                                                 Receive
                                                             </button>
                                                             <button type="button"
-                                                                onclick="showNotReceivedModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}')"
+                                                                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
                                                                 class="btn btn-sm btn-error" title="Mark as Not Received">
                                                                 <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
                                                                 Not Received
@@ -327,7 +327,7 @@
                                                 @elseif($review->received_status === 'not_received')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
                                                         <button type="button"
-                                                            onclick="showReceiveModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}')"
+                                                            onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
                                                             class="btn btn-sm btn-success" title="Mark as Received (Arrived Late)">
                                                             <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                                                             Mark Received
@@ -585,7 +585,7 @@
                                                 @if ($review->received_status === 'pending')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
                                                         <button type="button"
-                                                            onclick="showResubmitModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
+                                                            onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
                                                             class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
                                                             <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
                                                             Resubmit
@@ -599,7 +599,7 @@
                                                 @elseif($review->received_status === 'not_received')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
                                                         <button type="button"
-                                                            onclick="showResubmitModal('{{ $review->id }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
+                                                            onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
                                                             class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
                                                             <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
                                                             Resubmit

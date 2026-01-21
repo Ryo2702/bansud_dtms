@@ -100,6 +100,12 @@ class Transaction extends Model
         return $this->receiving_status === 'not_received';
     }
 
+    // Route model binding - return encoded ID for URLs
+    public function getRouteKey()
+    {
+        return encodeId($this->id);
+    }
+
     // Scopes
     public function scopeInProgress($query)
     {

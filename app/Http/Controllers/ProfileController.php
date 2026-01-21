@@ -16,12 +16,9 @@ class ProfileController extends Controller
     /**
      * Display the user's profile.
      */
-    public function show($user)
+    public function show()
     {
         /** @var User $user */
-        $id = decodeId($user);
-        $user = User::findOrFail($id);
-        
         $user = Auth::user();
         $user->load('department');
 
@@ -54,6 +51,9 @@ class ProfileController extends Controller
             'avatar' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
+        // Check if email has changed
+        $emailChanged = $user->email !== $validated['email'];
+
         // Handle avatar upload
         if ($request->hasFile('avatar')) {
             // Delete old avatar if exists
@@ -63,6 +63,14 @@ class ProfileController extends Controller
 
             $avatarPath = $request->file('avatar')->store('avatars', 'public');
             $validated['avatar'] = $avatarPath;
+        }
+
+        // If email changed, mark as unverified and send verification email
+        if ($emailChanged) {
+            $validated['email_verified_at'] = null;
+            $user->update($validated);
+            $this->sendVerificationEmail($user);
+            return redirect()->route('profile.show')->with('success', 'Profile updated successfully. Please check your email to verify your new email address.');
         }
 
         $user->update($validated);
@@ -193,5 +201,60 @@ class ProfileController extends Controller
         }
 
         return $activities;
+    }
+
+    /**
+     * Send verification email to user
+     */
+    protected function sendVerificationEmail(User $user)
+    {
+        $verificationToken = \Illuminate\Support\Str::random(64);
+        $user->update([
+            'verification_token' => $verificationToken,
+            'token_expires_at' => now()->addHours(24),
+        ]);
+
+        \Illuminate\Support\Facades\Mail::to($user->email)->send(
+            new \App\Mail\ProfileVerificationMail($user, $verificationToken)
+        );
+    }
+
+    /**
+     * Resend verification email
+     */
+    public function resendVerification()
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        if ($user->email_verified_at) {
+            return redirect()->route('profile.show')->with('info', 'Your email is already verified.');
+        }
+
+        $this->sendVerificationEmail($user);
+
+        return redirect()->route('profile.show')->with('success', 'Verification email has been sent. Please check your inbox.');
+    }
+
+    /**
+     * Verify email with token
+     */
+    public function verifyEmail($token)
+    {
+        $user = User::where('verification_token', $token)
+            ->where('token_expires_at', '>', now())
+            ->first();
+
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Invalid or expired verification link.');
+        }
+
+        $user->update([
+            'email_verified_at' => now(),
+            'verification_token' => null,
+            'token_expires_at' => null,
+        ]);
+
+        return redirect()->route('profile.show')->with('success', 'Email verified successfully!');
     }
 }

@@ -21,6 +21,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/', [ProfileController::class, 'update'])->name('update');
         Route::put('/password', [ProfileController::class, 'updatePassword'])->name('update-password');
         Route::get('/remove-avatar', [ProfileController::class, 'removeAvatar'])->name('remove-avatar');
+        Route::post('/resend-verification', [ProfileController::class, 'resendVerification'])->name('resend-verification');
     });
 
     Route::prefix('staff')->name('staff.')->group(function () {

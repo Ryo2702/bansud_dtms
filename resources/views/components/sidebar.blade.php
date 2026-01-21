@@ -88,6 +88,14 @@
                             <span>Documents</span>
                         </a>
                     </li>
+
+                    <li class="mb-1">
+                        <a href="{{ route('admin.workflows.archive.index') }}"
+                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows.archive') ? 'bg-white/20' : '' }}">
+                            <i data-lucide="archive" class="w-5 h-5"></i>
+                            <span>Archived Transactions</span>
+                        </a>
+                    </li>
                 @else
                     <li class="px-3 pt-4 pb-2">
                         <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">My Transactions</span>
@@ -111,8 +119,9 @@
                                     ->where('transaction_status', 'in_progress')
                                     ->count();
                             @endphp
-                            @if($myTransactionsCount > 0)
-                                <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-blue-500 text-white rounded-full">{{ $myTransactionsCount }}</span>
+                            @if ($myTransactionsCount > 0)
+                                <span
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-blue-500 text-white rounded-full">{{ $myTransactionsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -125,10 +134,14 @@
                             @php
                                 $pendingReviewsCount = \App\Models\TransactionReviewer::where('reviewer_id', $user->id)
                                     ->where('status', 'pending')
+                                    ->whereHas('transaction', function ($query) {
+                                        $query->where('transaction_status', '!=', 'cancelled');
+                                    })
                                     ->count();
                             @endphp
-                            @if($pendingReviewsCount > 0)
-                                <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-yellow-500 text-white rounded-full">{{ $pendingReviewsCount }}</span>
+                            @if ($pendingReviewsCount > 0)
+                                <span
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-yellow-500 text-white rounded-full">{{ $pendingReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -172,26 +185,21 @@
 
         <!-- User Info & Logout -->
         <div class="p-4 border-t border-white/10">
-            <div class="flex items-center gap-3 mb-3 p-3 bg-white/10 rounded-lg">
-                <div class="flex-shrink-0">
-                    <img src="https://ui-avatars.com/api/?name={{ urlencode($user->name) }}&background=random"
-                        alt="{{ $user->name }}"
-                        class="w-10 h-10 rounded-full" />
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="text-sm font-medium text-white truncate">{{ $user->name }}</div>
-                    <div class="text-xs text-white/70 truncate">{{ $user->email }}</div>
-                </div>
+            <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium text-white truncate">{{ $user->name }}</div>
+                <div class="text-xs text-white/70 truncate">{{ $user->email }}</div>
             </div>
-
-            <form method="POST" action="{{ route('logout') }}" class="w-full">
-                @csrf
-                <button class="w-full inline-flex items-center justify-center px-4 py-2 border border-white/30 text-white text-sm font-medium rounded-lg hover:bg-white hover:text-blue-600 transition-colors">
-                    <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
-                    Logout
-                </button>
-            </form>
         </div>
+
+        <form method="POST" action="{{ route('logout') }}" class="w-full">
+            @csrf
+            <button
+                class="w-full inline-flex items-center justify-center px-4 py-2 border border-white/30 text-white text-sm font-medium rounded-lg hover:bg-white hover:text-blue-600 transition-colors">
+                <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
+                Logout
+            </button>
+        </form>
+    </div>
     </div>
 
 @endauth

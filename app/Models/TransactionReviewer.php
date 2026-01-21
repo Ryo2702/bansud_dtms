@@ -105,4 +105,9 @@ class TransactionReviewer extends Model
     {
         return $this->received_status === 'pending';
     }
+
+    public function getRouteKey()
+    {
+        return encodeId($this->id);
+    }
 }

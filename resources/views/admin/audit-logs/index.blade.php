@@ -11,7 +11,7 @@
 
             <!-- Export Buttons -->
             <div class="flex space-x-2">
-                @if(request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
+                @if (request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-outline btn-sm">
                             <i data-lucide="download" class="w-4 h-4 mr-1"></i>
@@ -54,18 +54,50 @@
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-            <x-stat-card title="Total Logs" :value="$stats['totalLogs'] ?? 0" icon-name="file-text" color="text-primary"
-                icon-color="text-primary" />
+            <div class="bg-white p-4 rounded-lg shadow-md">
+                <div class="flex items-center">
+                    <i data-lucide="file-text" class="w-8 h-8 text-primary mr-3"></i>
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-500">Total Logs</h3>
+                        <p class="text-2xl font-bold text-primary">{{ $stats['totalLogs'] ?? 0 }}</p>
+                    </div>
+                </div>
+            </div>
 
-            <x-stat-card title="Today's Logs" :value="$stats['todayLogs'] ?? 0" icon-name="calendar" color="text-secondary"
-                icon-color="text-secondary" />
+            <div class="bg-white p-4 rounded-lg shadow-md">
+                <div class="flex items-center">
+                    <i data-lucide="calendar" class="w-8 h-8 text-secondary mr-3"></i>
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-500">Today's Logs</h3>
+                        <p class="text-2xl font-bold text-secondary">{{ $stats['todayLogs'] ?? 0 }}</p>
+                    </div>
+                </div>
+            </div>
 
-            <x-stat-card title="This Week" :value="$stats['weeklyLogs'] ?? 0" icon-name="trending-up" color="text-accent"
-                icon-color="text-accent" />
+            <div class="bg-white p-4 rounded-lg shadow-md">
+                <div class="flex items-center">
+                    <i data-lucide="trending-up" class="w-8 h-8 text-accent mr-3"></i>
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-500">This Week</h3>
+                        <p class="text-2xl font-bold text-accent">{{ $stats['weeklyLogs'] ?? 0 }}</p>
+                    </div>
+                </div>
+            </div>
 
-            <x-stat-card title="Most Common Action" :value="isset($stats['topActions']) && $stats['topActions']->isNotEmpty() ? ucfirst($stats['topActions']->first()->action) : 'N/A'"
-                :subtitle="isset($stats['topActions']) && $stats['topActions']->isNotEmpty() ? $stats['topActions']->first()->count . ' times' : '0 times'" icon-name="activity" color="text-info"
-                icon-color="text-info" />
+            <div class="bg-white p-4 rounded-lg shadow-md">
+                <div class="flex items-center">
+                    <i data-lucide="activity" class="w-8 h-8 text-info mr-3"></i>
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-500">Most Common Action</h3>
+                        <p class="text-2xl font-bold text-info">
+                            {{ isset($stats['topActions']) && $stats['topActions']->isNotEmpty() ? ucfirst($stats['topActions']->first()->action) : 'N/A' }}
+                        </p>
+                        <p class="text-sm text-gray-500">
+                            {{ isset($stats['topActions']) && $stats['topActions']->isNotEmpty() ? $stats['topActions']->first()->count . ' times' : '0 times' }}
+                        </p>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Filters -->
@@ -79,8 +111,9 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">User</label>
                         <select name="user_id" class="select select-bordered w-full">
                             <option value="">All Users</option>
-                            @foreach($users as $user)
-                                <option value="{{ $user->id }}" {{ request('user_id') == $user->id ? 'selected' : '' }}>
+                            @foreach ($users as $user)
+                                <option value="{{ $user->id }}"
+                                    {{ request('user_id') == $user->id ? 'selected' : '' }}>
                                     {{ $user->name }}
                                 </option>
                             @endforeach
@@ -130,19 +163,19 @@
                 <!-- Search -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Search Description</label>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search in descriptions..."
-                        class="input input-bordered w-full">
+                    <input type="text" name="search" value="{{ request('search') }}"
+                        placeholder="Search in descriptions..." class="input input-bordered w-full">
                 </div>
             </form>
         </x-card>
 
         <!-- Results Summary -->
-        @if(request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
+        @if (request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
             <x-card compact="true" class="mb-4">
                 <div class="flex items-center justify-between">
                     <div class="text-sm text-gray-600">
                         Showing {{ $logs->count() }} of {{ $logs->total() }} filtered results
-                        @if(request('search'))
+                        @if (request('search'))
                             for "{{ request('search') }}"
                         @endif
                     </div>
@@ -158,7 +191,7 @@
             <x-audit-log-table :logs="$logs" :paginator="$logs" />
         </x-card>
 
-        @if($logs->isEmpty() && !request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
+        @if ($logs->isEmpty() && !request()->hasAny(['user_id', 'action', 'date_from', 'date_to', 'search']))
             <x-card>
                 <div class="py-8 text-center">
                     <i data-lucide="file-search" class="w-16 h-16 mx-auto mb-4 text-gray-400"></i>
@@ -176,7 +209,7 @@
 @push('scripts')
     <script>
         // Auto-refresh every 30 seconds if on the first page
-        @if(request()->get('page', 1) == 1)
+        @if (request()->get('page', 1) == 1)
             setTimeout(() => {
                 if (!document.hidden) {
                     window.location.reload();
@@ -185,7 +218,7 @@
         @endif
 
         // Handle visibility change to refresh when tab becomes active
-        document.addEventListener('visibilitychange', function () {
+        document.addEventListener('visibilitychange', function() {
             if (!document.hidden && {{ request()->get('page', 1) }} == 1) {
                 window.location.reload();
             }

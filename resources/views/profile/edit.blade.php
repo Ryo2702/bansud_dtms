@@ -50,6 +50,16 @@
                                 @enderror
                             </div>
 
+                            <!-- Employee ID (Non-editable) -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    Employee ID
+                                </label>
+                                <input type="text" value="{{ $user->employee_id }}" disabled
+                                    class="block w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed" />
+                                <p class="mt-1 text-xs text-gray-500">Employee ID cannot be changed</p>
+                            </div>
+
                             <!-- Name -->
                             <div class="mb-4">
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -64,14 +74,39 @@
 
                             <!-- Email -->
                             <div class="mb-4">
-                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
                                     Email Address
+                                    @if($user->email_verified_at)
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
+                                            Verified
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            <i data-lucide="alert-circle" class="w-3 h-3 mr-1"></i>
+                                            Not Verified
+                                        </span>
+                                    @endif
                                 </label>
                                 <input type="email" name="email" value="{{ old('email', $user->email) }}"
                                     class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('email') border-red-500 @enderror" required />
                                 @error('email')
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
+                                @if(!$user->email_verified_at)
+                                    <div class="mt-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                                        <p class="text-sm text-yellow-800">
+                                            Your email is not verified. 
+                                            <form method="POST" action="{{ route('profile.resend-verification') }}" class="inline">
+                                                @csrf
+                                                <button type="submit" class="font-medium text-yellow-900 hover:underline">
+                                                    Resend verification email
+                                                </button>
+                                            </form>
+                                        </p>
+                                    </div>
+                                @endif
+                                <p class="mt-1 text-xs text-gray-500">Changing your email will require verification</p>
                             </div>
 
                             <!-- Submit Button -->

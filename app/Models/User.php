@@ -252,4 +252,34 @@ class User extends Authenticatable
 
         return $this->save();
     }
+
+    /**
+     * Get the user's avatar URL
+     */
+    public function getAvatarUrlAttribute(): string
+    {
+        if ($this->avatar) {
+            return asset('storage/' . $this->avatar);
+        }
+        
+        // Default avatar based on user type
+        return $this->getDefaultAvatar();
+    }
+
+    /**
+     * Get default avatar based on user type
+     */
+    protected function getDefaultAvatar(): string
+    {
+        // You can use a service like UI Avatars or return a default image
+        $name = urlencode($this->name);
+        $background = match($this->type) {
+            'Admin' => 'ef4444',
+            'Head' => 'f59e0b',
+            'Staff' => '3b82f6',
+            default => '6b7280'
+        };
+        
+        return "https://ui-avatars.com/api/?name={$name}&background={$background}&color=fff&size=200";
+    }
 }

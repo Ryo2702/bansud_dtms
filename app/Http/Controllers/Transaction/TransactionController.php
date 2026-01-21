@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Transaction;
 
+use App\Helpers\NotificationHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transaction\TransactionRequest;
 use App\Http\Requests\Transaction\ExecuteActionRequest;
@@ -307,9 +308,6 @@ class TransactionController extends Controller
      */
     public function show(Request $request, Transaction $transaction)
     {
-        $id = decodeId($transaction);
-        $transaction = Transaction::firstOrFail($id);
-
         $transaction = $this->transactionService->getTransactionDetails($transaction);
         $workflowProgress = $this->transactionService->getWorkflowProgress($transaction);
         $availableActions = $this->transactionService->getAvailableActions(
@@ -543,6 +541,13 @@ class TransactionController extends Controller
             'action_by' => $user->id,
             'remarks' => $validated['reason'],
         ]);
+        
+        // Send notification when transaction is cancelled
+        NotificationHelper::notifyTransactionCancelled(
+            $transaction, 
+            $user, 
+            $validated['reason']
+        );
 
         return redirect()->route('transactions.my')
             ->with('success', 'Transaction has been cancelled successfully.');

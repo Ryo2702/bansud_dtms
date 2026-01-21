@@ -67,8 +67,13 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/preview', [WorkflowConfigController::class, 'preview'])->name('preview');
             Route::post('/{workflow}/duplicate', [WorkflowConfigController::class, 'duplicate'])->name('duplicate');
             Route::post('/{workflow}/toggle-status', [WorkflowConfigController::class, 'toggleStatus'])->name('toggle-status');
+            Route::post('/{workflow}/archive', [WorkflowConfigController::class, 'archive'])->name('archive');
+            Route::post('/{workflow}/unarchive', [WorkflowConfigController::class, 'unarchive'])->name('unarchive');
             Route::get('/{workflow}/document-tags', [WorkflowConfigController::class, 'getDocumentTags'])->name('document-tags');
             Route::get('/{workflow}/tag-departments', [WorkflowConfigController::class, 'getTagDepartments'])->name('tag-departments');
+            Route::prefix('archive')->name('archive.')->group(function () {
+                Route::get('/', [WorkflowConfigController::class, 'archiveIndex'])->name('index');
+            });
         });
 
 

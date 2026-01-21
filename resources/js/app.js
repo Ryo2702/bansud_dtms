@@ -53,6 +53,9 @@ import {
     ClipboardCheck,
     BarChart3,
     Archive,
+    Activity,
+    TrendingUp,
+    Calendar,
 } from "lucide";
 
 createIcons({
@@ -106,6 +109,9 @@ createIcons({
         ClipboardCheck,
         BarChart3,
         Archive,
+        Activity,
+        TrendingUp,
+        Calendar
     },
 });
 
@@ -163,6 +169,7 @@ window.lucide = {
                 ClipboardCheck,
                 BarChart3,
                 Archive,
+                Activity
             },
         }),
 };

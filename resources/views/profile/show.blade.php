@@ -17,18 +17,39 @@
                                         class="w-full h-full object-cover" />
                                 </div>
                             </div>
-                            <!-- User Info -->
                             <div class="flex-1">
                                 <h2 class="text-2xl font-bold text-gray-900 mb-2">{{ $user->name }}</h2>
                                 <div class="space-y-2">
                                     <div class="flex items-center gap-2">
-                                        <i data-lucide="mail" class="w-4 h-4 text-gray-500"></i>
-                                        <span class="text-gray-700">{{ $user->email }}</span>
+                                        <i data-lucide="badge" class="w-4 h-4 text-gray-500"></i>
+                                        <span class="text-sm text-gray-500">Employee ID:</span>
+                                        <span class="text-gray-700 font-mono">{{ $user->employee_id }}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <i data-lucide="badge" class="w-4 h-4 text-gray-500"></i>
-                                        <span class="text-gray-700">{{ $user->employee_id }}</span>
+                                        <i data-lucide="mail" class="w-4 h-4 text-gray-500"></i>
+                                        <span class="text-gray-700">{{ $user->email }}</span>
+                                        @if($user->email_verified_at)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
+                                                Verified
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                                <i data-lucide="alert-circle" class="w-3 h-3 mr-1"></i>
+                                                Not Verified
+                                            </span>
+                                        @endif
                                     </div>
+                                    @if(!$user->email_verified_at)
+                                        <div class="mt-2">
+                                            <form method="POST" action="{{ route('profile.resend-verification') }}" class="inline">
+                                                @csrf
+                                                <button type="submit" class="text-sm text-blue-600 hover:text-blue-800 underline">
+                                                    Resend verification email
+                                                </button>
+                                            </form>
+                                        </div>
+                                    @endif
                                     <div class="flex items-center gap-2">
                                         <i data-lucide="building" class="w-4 h-4 text-gray-500"></i>
                                         <span class="text-gray-700">{{ $user->department?->name ?? 'No department assigned' }}</span>

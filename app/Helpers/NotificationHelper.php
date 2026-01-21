@@ -3,152 +3,412 @@
 namespace App\Helpers;
 
 use App\Models\Notification;
-use App\Models\User;
 use App\Models\Transaction;
+use App\Models\User;
+use App\Mail\TransactionNotificationMail;
+use Illuminate\Support\Facades\Mail;
 
-class NotificationHelper{
-    
+class NotificationHelper
+{
     /**
-     * Send notification to a single user
+     * Create notification for transaction received
      */
-    public static function send(User $user, string $type, string $title, string $message, ?int $documentId, ?array $data = null, ?string $transactionStatus = null) {
-        return Notification::create([
-            'user_id' => $user->id,
-            'document_id' => $documentId,
-            'transaction_status' => $transactionStatus,
-            'title' => $title,
-            'type' => $type,
-            'message' => $message,
-            'data' => $data
+    public static function notifyTransactionReceived(Transaction $transaction, User $receiver)
+    {
+        // Notify creator
+        if ($transaction->creator) {
+            $notification = Notification::create([
+                'user_id' => $transaction->creator->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'received',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'received',
+                'actor_id' => $receiver->id,
+                'actor_department' => $receiver->department?->name,
+                'title' => 'Transaction Received',
+                'message' => "Your transaction {$transaction->transaction_code} has been received by {$receiver->name} from {$receiver->department?->name}.",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'receiver_name' => $receiver->name,
+                    'receiver_department' => $receiver->department?->name,
+                    'received_at' => now()->toDateTimeString(),
+                ],
+            ]);
+
+            // Send email notification
+            self::sendEmailNotification($transaction->creator, $transaction, 'received', $receiver);
+        }
+
+        // Notify previous reviewers
+        $previousReviewers = $transaction->reviewers()
+            ->where('status', '!=', 'pending')
+            ->get();
+
+        foreach ($previousReviewers as $reviewer) {
+            if ($reviewer->user && $reviewer->user->id !== $receiver->id) {
+                Notification::create([
+                    'user_id' => $reviewer->user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_status' => $transaction->transaction_status,
+                    'type' => 'received',
+                    'priority' => $transaction->level_of_urgency,
+                    'action_type' => 'received',
+                    'actor_id' => $receiver->id,
+                    'actor_department' => $receiver->department?->name,
+                    'title' => 'Transaction Update',
+                    'message' => "Transaction {$transaction->transaction_code} has been received by {$receiver->name} from {$receiver->department?->name}.",
+                    'is_read' => false,
+                    'data' => [
+                        'transaction_code' => $transaction->transaction_code,
+                        'receiver_name' => $receiver->name,
+                        'receiver_department' => $receiver->department?->name,
+                    ],
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Create notification for transaction rejected
+     */
+    public static function notifyTransactionRejected(Transaction $transaction, User $rejector, string $reason = null)
+    {
+        // Notify creator
+        if ($transaction->creator) {
+            $notification = Notification::create([
+                'user_id' => $transaction->creator->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'rejected',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'rejected',
+                'actor_id' => $rejector->id,
+                'actor_department' => $rejector->department?->name,
+                'title' => 'Transaction Rejected',
+                'message' => "Your transaction {$transaction->transaction_code} has been rejected by @{$rejector->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'rejector_name' => $rejector->name,
+                    'rejector_department' => $rejector->department?->name,
+                    'reason' => $reason,
+                    'rejected_at' => now()->toDateTimeString(),
+                ],
+            ]);
+
+            // Send email notification
+            self::sendEmailNotification($transaction->creator, $transaction, 'rejected', $rejector, $reason);
+        }
+
+        // Notify origin department head
+        if ($transaction->originDepartment && $transaction->originDepartment->head) {
+            Notification::create([
+                'user_id' => $transaction->originDepartment->head->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'rejected',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'rejected',
+                'actor_id' => $rejector->id,
+                'actor_department' => $rejector->department?->name,
+                'title' => 'Transaction Rejected',
+                'message' => "Transaction {$transaction->transaction_code} from your department has been rejected by @{$rejector->department?->name}.",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'rejector_name' => $rejector->name,
+                    'rejector_department' => $rejector->department?->name,
+                    'reason' => $reason,
+                ],
+            ]);
+        }
+
+        // Notify previous reviewers
+        $previousReviewers = $transaction->reviewers()
+            ->where('status', '!=', 'pending')
+            ->get();
+
+        foreach ($previousReviewers as $reviewer) {
+            if ($reviewer->user && $reviewer->user->id !== $rejector->id) {
+                Notification::create([
+                    'user_id' => $reviewer->user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_status' => $transaction->transaction_status,
+                    'type' => 'rejected',
+                    'priority' => $transaction->level_of_urgency,
+                    'action_type' => 'rejected',
+                    'actor_id' => $rejector->id,
+                    'actor_department' => $rejector->department?->name,
+                    'title' => 'Transaction Rejected',
+                    'message' => "Transaction {$transaction->transaction_code} has been rejected by @{$rejector->department?->name}.",
+                    'is_read' => false,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Create notification for transaction cancelled
+     */
+    public static function notifyTransactionCancelled(Transaction $transaction, User $canceller, string $reason = null)
+    {
+        // Notify all reviewers
+        $allReviewers = $transaction->reviewers()->get();
+
+        foreach ($allReviewers as $reviewer) {
+            if ($reviewer->user && $reviewer->user->id !== $canceller->id) {
+                Notification::create([
+                    'user_id' => $reviewer->user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_status' => $transaction->transaction_status,
+                    'type' => 'canceled',
+                    'priority' => $transaction->level_of_urgency,
+                    'action_type' => 'cancelled',
+                    'actor_id' => $canceller->id,
+                    'actor_department' => $canceller->department?->name,
+                    'title' => 'Transaction Cancelled',
+                    'message' => "Transaction {$transaction->transaction_code} has been cancelled by {$canceller->name} from {$canceller->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
+                    'is_read' => false,
+                    'data' => [
+                        'transaction_code' => $transaction->transaction_code,
+                        'canceller_name' => $canceller->name,
+                        'canceller_department' => $canceller->department?->name,
+                        'reason' => $reason,
+                        'cancelled_at' => now()->toDateTimeString(),
+                    ],
+                ]);
+
+                // Send email notification
+                if ($reviewer->user->email) {
+                    self::sendEmailNotification($reviewer->user, $transaction, 'cancelled', $canceller, $reason);
+                }
+            }
+        }
+
+        // Notify origin department head
+        if ($transaction->originDepartment && $transaction->originDepartment->head) {
+            Notification::create([
+                'user_id' => $transaction->originDepartment->head->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'canceled',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'cancelled',
+                'actor_id' => $canceller->id,
+                'actor_department' => $canceller->department?->name,
+                'title' => 'Transaction Cancelled',
+                'message' => "Transaction {$transaction->transaction_code} from your department has been cancelled.",
+                'is_read' => false,
+                'data' => [
+                    'reason' => $reason,
+                ],
+            ]);
+        }
+    }
+
+    /**
+     * Create notification for new pending review
+     */
+    public static function notifyNewReview(Transaction $transaction, User $reviewer)
+    {
+        Notification::create([
+            'user_id' => $reviewer->id,
+            'transaction_id' => $transaction->id,
+            'transaction_status' => $transaction->transaction_status,
+            'type' => 'pending',
+            'priority' => $transaction->level_of_urgency,
+            'action_type' => 'pending_review',
+            'actor_id' => $transaction->created_by,
+            'actor_department' => $transaction->originDepartment?->name,
+            'title' => 'New Transaction for Review',
+            'message' => "You have a new {$transaction->level_of_urgency} transaction {$transaction->transaction_code} from {$transaction->originDepartment?->name} awaiting your review.",
+            'is_read' => false,
+            'data' => [
+                'transaction_code' => $transaction->transaction_code,
+                'level_of_urgency' => $transaction->level_of_urgency,
+                'origin_department' => $transaction->originDepartment?->name,
+                'created_by' => $transaction->creator?->name,
+            ],
         ]);
+
+        // Send email notification
+        self::sendEmailNotification($reviewer, $transaction, 'pending_review');
     }
 
     /**
-     * Send notification to multiple users
+     * Create notification for approved transaction
      */
-    public static function sendtoMultiple(array $userIds, string $type, string $message, string $title, ?int $documentId, ?array $data = null, ?string $transactionStatus = null ){
-
-        $notifications = [];
-        foreach ($userIds as $userId) {
-            $notifications[] = [
-                'user_id' => $userId,
-                'document_id' => $documentId,
-                'transaction_status' => $transactionStatus,
-                'type' => $type,
-                'title' => $title,
-                'message' => $message,
-                'data' => $data,
-                'created_at' => now(),
-                'updated_at' => now()
-            ];
-        }
-
-        Notification::insert($notifications);
-        
-    }
-
-    /**
-     * Send notification to all users of a specific role/type
-     */
-    public static function sendToAllByUserType(string $userType, string $type, string $title, string $message, ?int $documentId, ?array $data = null, ?string $transactionStatus = null) {
-        $users = User::where('type', $userType)->get();
-        $userIds = $users->pluck('id')->toArray();
-        
-        if (!empty($userIds)) {
-            self::sendtoMultiple($userIds, $type, $message, $title, $documentId, $data, $transactionStatus);
+    public static function notifyTransactionApproved(Transaction $transaction, User $approver)
+    {
+        // Notify creator
+        if ($transaction->creator) {
+            Notification::create([
+                'user_id' => $transaction->creator->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'approved',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'approved',
+                'actor_id' => $approver->id,
+                'actor_department' => $approver->department?->name,
+                'title' => 'Transaction Approved',
+                'message' => "Your transaction {$transaction->transaction_code} has been approved by {$approver->name} from {$approver->department?->name}.",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'approver_name' => $approver->name,
+                    'approver_department' => $approver->department?->name,
+                ],
+            ]);
         }
     }
 
     /**
-     * Send notification based on transaction status to relevant users
+     * Create notification for completed transaction
      */
-    public static function sendByTransactionStatus(Transaction $transaction, string $type, string $title, string $message, ?array $data = null) {
-        $status = $transaction->transaction_status;
-        
-        // Get all relevant users that should receive notifications based on status
-        $users = self::getRecipientsForTransactionStatus($transaction, $status);
-        
-        if (!empty($users)) {
-            foreach ($users as $user) {
-                self::send($user, $type, $title, $message, $transaction->id, $data, $status);
+    public static function notifyTransactionCompleted(Transaction $transaction)
+    {
+        // Notify creator
+        if ($transaction->creator) {
+            Notification::create([
+                'user_id' => $transaction->creator->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => 'completed',
+                'type' => 'completed',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'completed',
+                'title' => 'Transaction Completed',
+                'message' => "Your transaction {$transaction->transaction_code} has been completed successfully!",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'completed_at' => now()->toDateTimeString(),
+                ],
+            ]);
+
+            // Send email notification
+            self::sendEmailNotification($transaction->creator, $transaction, 'completed');
+        }
+
+        // Notify all reviewers who participated
+        $allReviewers = $transaction->reviewers()->where('status', 'approved')->get();
+        foreach ($allReviewers as $reviewer) {
+            if ($reviewer->user) {
+                Notification::create([
+                    'user_id' => $reviewer->user->id,
+                    'transaction_id' => $transaction->id,
+                    'transaction_status' => 'completed',
+                    'type' => 'completed',
+                    'priority' => $transaction->level_of_urgency,
+                    'action_type' => 'completed',
+                    'title' => 'Transaction Completed',
+                    'message' => "Transaction {$transaction->transaction_code} that you reviewed has been completed.",
+                    'is_read' => false,
+                ]);
             }
         }
     }
 
     /**
-     * Get users who should receive notifications based on transaction status
+     * Create notification for overdue transaction
      */
-    private static function getRecipientsForTransactionStatus(Transaction $transaction, string $status): array {
-        $recipients = [];
+    public static function notifyTransactionOverdue(Transaction $transaction, User $reviewer)
+    {
+        // Calculate how long it's been overdue
+        $dueDate = $transaction->due_date;
+        $now = now();
+        $hoursOverdue = $dueDate ? $now->diffInHours($dueDate) : 0;
         
-        switch ($status) {
-            case 'pending':
-            case 'in_progress':
-                // Send to current reviewer/assignee and department heads
-                if ($transaction->assign_staff_id) {
-                    $staff = User::find($transaction->assign_staff_id);
-                    if ($staff) $recipients[] = $staff;
-                }
-                // Add department heads
-                $heads = User::where('type', 'Head')
-                    ->where('department_id', $transaction->current_workflow_step > 0 ? $transaction->department_id : $transaction->origin_department_id)
-                    ->get()
-                    ->toArray();
-                $recipients = array_merge($recipients, $heads);
-                break;
-                
-            case 'approved':
-            case 'completed':
-                // Send to origin creator and their department
-                $creator = User::find($transaction->created_by);
-                if ($creator) $recipients[] = $creator;
-                
-                $deptHeads = User::where('type', 'Head')
-                    ->where('department_id', $transaction->origin_department_id)
-                    ->get()
-                    ->toArray();
-                $recipients = array_merge($recipients, $deptHeads);
-                break;
-                
-            case 'rejected':
-            case 'returned_to_creator':
-                // Send to origin creator
-                $creator = User::find($transaction->created_by);
-                if ($creator) $recipients[] = $creator;
-                break;
-                
-            case 'cancelled':
-                // Send to all involved parties
-                $creator = User::find($transaction->created_by);
-                if ($creator) $recipients[] = $creator;
-                
-                $allReviewers = $transaction->reviewers()->get();
-                foreach ($allReviewers as $reviewer) {
-                    $user = User::find($reviewer->assigned_to);
-                    if ($user) $recipients[] = $user;
-                }
-                break;
-                
-            default:
-                // Default: send to all system users
-                $recipients = User::all()->toArray();
-                break;
-        }
+        $notification = Notification::create([
+            'user_id' => $reviewer->id,
+            'transaction_id' => $transaction->id,
+            'transaction_status' => 'overdue',
+            'type' => 'overdue',
+            'priority' => 'highly_urgent', // Overdue is always highly urgent
+            'action_type' => 'overdue',
+            'actor_id' => $reviewer->id,
+            'actor_department' => $reviewer->department?->name,
+            'title' => 'Transaction Overdue',
+            'message' => "URGENT: Transaction {$transaction->transaction_code} is overdue by {$hoursOverdue} hours and requires immediate attention!",
+            'is_read' => false,
+            'data' => [
+                'transaction_code' => $transaction->transaction_code,
+                'level_of_urgency' => $transaction->level_of_urgency,
+                'due_date' => $dueDate?->toDateTimeString(),
+                'hours_overdue' => $hoursOverdue,
+                'reviewer_name' => $reviewer->name,
+                'reviewer_department' => $reviewer->department?->name,
+            ],
+        ]);
+
+        // Send email notification
+        self::sendEmailNotification($reviewer, $transaction, 'overdue', $reviewer);
         
-        // Remove duplicates based on user ID
-        $unique = [];
-        foreach ($recipients as $user) {
-            if (is_object($user)) {
-                $id = $user->id;
-            } else {
-                $id = $user['id'];
+        return $notification;
+    }
+
+    /**
+     * Send email notification
+     */
+    private static function sendEmailNotification(User $user, Transaction $transaction, string $type, User $actor = null, string $reason = null)
+    {
+        try {
+            if ($user->email) {
+                Mail::to($user->email)->send(
+                    new TransactionNotificationMail($user, $transaction, $type, $actor, $reason)
+                );
             }
-            
-            if (!isset($unique[$id])) {
-                $unique[$id] = $user;
-            }
+        } catch (\Exception $e) {
+            \Log::error('Failed to send notification email: ' . $e->getMessage());
         }
-        
-        return array_values($unique);
+    }
+
+    /**
+     * Mark notification as read
+     */
+    public static function markAsRead(int $notificationId)
+    {
+        $notification = Notification::find($notificationId);
+        if ($notification) {
+            $notification->markAsRead();
+        }
+    }
+
+    /**
+     * Mark all notifications as read for a user
+     */
+    public static function markAllAsRead(int $userId)
+    {
+        Notification::where('user_id', $userId)
+            ->where('is_read', false)
+            ->update([
+                'is_read' => true,
+                'read_at' => now(),
+            ]);
+    }
+
+    /**
+     * Get unread count for user
+     */
+    public static function getUnreadCount(int $userId): int
+    {
+        return Notification::where('user_id', $userId)
+            ->where('is_read', false)
+            ->count();
+    }
+
+    /**
+     * Get notifications for user with priority sorting
+     */
+    public static function getNotifications(int $userId, int $limit = 50)
+    {
+        return Notification::where('user_id', $userId)
+            ->with(['transaction', 'actor'])
+            ->byPriority()
+            ->latest('created_at')
+            ->limit($limit)
+            ->get();
     }
 }

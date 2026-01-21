@@ -13,14 +13,16 @@ class Workflow extends Model
         'workflow_config',
         'origin_departments',
         'is_default',
-        'status'
+        'status',
+        'is_archived'
     ];
 
     protected $casts = [
         'workflow_config' => 'array',
         'origin_departments' => 'array',
         'is_default' => 'boolean',
-        'status' => 'boolean'
+        'status' => 'boolean',
+        'is_archived' => 'boolean'
     ];
 
     protected $keyType = 'string';

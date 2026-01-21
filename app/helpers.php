@@ -58,11 +58,28 @@ if (!function_exists('formatAccomplishedTime')) {
         }
     }
 
-    function encodeId($id){
+    function encodeId($id)
+    {
         return Hashids::encode($id);
     }
 
-    function decodeId($id){
+    function decodeId($id)
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        if ($id instanceof \Stringable || is_scalar($id)) {
+            $id = (string) $id;
+        } else {
+            return null;
+        }
+
+        $id = trim($id);
+        if ($id === '') {
+            return null;
+        }
+
         return Hashids::decode($id)[0] ?? null;
     }
 }

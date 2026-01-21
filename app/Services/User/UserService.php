@@ -24,28 +24,10 @@ class UserService
         
         $year = now()->year;
         
-        // Build query to find last user with same department and type
-        $query = User::where('type', $type);
+        // Generate random 3-digit number (100-999)
+        $randomNumber = rand(100, 999);
         
-        if ($department) {
-            $query->where('department_id', $department->id);
-        } else {
-            $query->whereNull('department_id');
-        }
-        
-        // Use the filtered query instead of getting all users
-        $lastUser = $query->orderBy('id', 'desc')->first();
-        
-        if ($lastUser) {
-            $parsed = $this->parse($lastUser->employee_id);
-            $nextNumber = $parsed ? intval($parsed['sequence']) + 1 : 1;
-        } else {
-            $nextNumber = 1;
-        }
-        
-        $paddedNumber = str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
-        
-        return "{$deptCode}{$typeInitial}-{$year}-{$paddedNumber}";
+        return "{$deptCode}{$typeInitial}-{$year}-{$randomNumber}";
     }
 
     /**

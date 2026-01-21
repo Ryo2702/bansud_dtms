@@ -191,10 +191,32 @@
                                             </td>
                                             <td class="text-right">
                                                 <div class="flex gap-1 justify-end">
-                                                    <a href="{{ route('admin.workflows.edit', $workflow) }}"
-                                                        class="btn btn-xs btn-ghost" title="Edit">
-                                                        <i data-lucide="edit" class="w-4 h-4"></i>
-                                                    </a>
+                                                    <div class="dropdown dropdown-end">
+                                                        <button class="btn btn-xs btn-ghost" title="Actions">
+                                                            <i data-lucide="ellipsis-vertical" class="w-4 h-4"></i>
+                                                        </button>
+                                                        <ul class="dropdown-content menu bg-base-100 rounded-box z-[1] w-52 p-2 shadow border border-base-300">
+                                                            <li>
+                                                                <a href="{{ route('admin.workflows.edit', $workflow) }}" class="gap-2">
+                                                                    <i data-lucide="edit" class="w-4 h-4"></i>
+                                                                    Edit
+                                                                </a>
+                                                            </li>
+                                                            <li>
+                                                                @if($workflow->is_archived)
+                                                                    <a href="#" onclick="unarchiveWorkflow('{{ $workflow->id }}')" class="gap-2">
+                                                                        <i data-lucide="archive-restore" class="w-4 h-4"></i>
+                                                                        Unarchive
+                                                                    </a>
+                                                                @else
+                                                                    <a href="#" onclick="archiveWorkflow('{{ $workflow->id }}')" class="gap-2">
+                                                                        <i data-lucide="archive" class="w-4 h-4"></i>
+                                                                        Archive
+                                                                    </a>
+                                                                @endif
+                                                            </li>
+                                                        </ul>
+                                                    </div>
                                                 </div>
                                             </td>
                                         </tr>
@@ -226,6 +248,42 @@
             }).then(r => r.json()).then(data => {
                 if (!data.success) alert(data.message || 'Error updating status');
             });
+        }
+
+        function archiveWorkflow(workflowId) {
+            if (confirm('Are you sure you want to archive this workflow?')) {
+                fetch(`{{ url('admin/workflows') }}/${workflowId}/archive`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    }
+                }).then(r => r.json()).then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert(data.message || 'Error archiving workflow');
+                    }
+                });
+            }
+        }
+
+        function unarchiveWorkflow(workflowId) {
+            if (confirm('Are you sure you want to unarchive this workflow?')) {
+                fetch(`{{ url('admin/workflows') }}/${workflowId}/unarchive`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    }
+                }).then(r => r.json()).then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert(data.message || 'Error unarchiving workflow');
+                    }
+                });
+            }
         }
 
         // Initialize Lucide icons

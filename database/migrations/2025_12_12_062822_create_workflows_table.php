@@ -19,6 +19,7 @@ return new class extends Migration
             $table->json('workflow_config')->nullable();
             $table->json('origin_departments')->nullable();
             $table->boolean('status')->default(true);
+            $table->boolean('is_archived')->default(false);
             $table->timestamps();
         });
 
