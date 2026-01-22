@@ -279,12 +279,29 @@ class TransactionReviewerController extends Controller
 
         $validated = $request->validate([
             'remarks' => 'nullable|string|max:1000',
+            'document_attachments' => 'nullable|array',
+            'document_attachments.*' => 'string',
+            'other_documents' => 'nullable|string|max:500',
         ]);
+
+        // Process document attachments
+        $documentAttachments = [];
+        if (!empty($validated['document_attachments'])) {
+            $documentAttachments = $validated['document_attachments'];
+        }
+        
+        // Add other documents if provided
+        if (!empty($validated['other_documents'])) {
+            $otherDocs = array_map('trim', explode(',', $validated['other_documents']));
+            $documentAttachments = array_merge($documentAttachments, array_filter($otherDocs));
+        }
 
         // Update the reviewer record
         $reviewer->update([
             'status' => 'approved',
             'reviewed_at' => now(),
+            'remarks' => $validated['remarks'] ?? null,
+            'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
         ]);
 
         // Execute the workflow action to move to next department
@@ -330,7 +347,7 @@ class TransactionReviewerController extends Controller
                 $transaction->refresh();
                 $nextReviewer = $transaction->currentReviewer;
                 if ($nextReviewer && $nextReviewer->reviewer) {
-                    NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer);
+                    NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer, $nextReviewer);
                 }
             }
             
@@ -583,7 +600,7 @@ class TransactionReviewerController extends Controller
 
         if ($prevReviewerUser) {
             // Create a new reviewer entry for resubmission with incremented iteration
-            TransactionReviewer::create([
+            $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $prevReviewerUser->id,
                 'department_id' => $prevReviewerUser->department_id,
@@ -597,6 +614,9 @@ class TransactionReviewerController extends Controller
             $transaction->update([
                 'department_id' => $prevReviewerUser->department_id,
             ]);
+            
+            // Send notification to the reviewer
+            NotificationHelper::notifyNewReview($transaction, $prevReviewerUser, $newReviewer);
         }
     }
 

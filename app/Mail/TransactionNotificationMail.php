@@ -19,14 +19,16 @@ class TransactionNotificationMail extends Mailable
     public $notificationType;
     public $actor;
     public $reason;
+    public $reviewerRecord;
 
-    public function __construct(User $user, Transaction $transaction, string $notificationType, User $actor = null, string $reason = null)
+    public function __construct(User $user, Transaction $transaction, string $notificationType, User $actor = null, string $reason = null, $reviewerRecord = null)
     {
         $this->user = $user;
         $this->transaction = $transaction;
         $this->notificationType = $notificationType;
         $this->actor = $actor;
         $this->reason = $reason;
+        $this->reviewerRecord = $reviewerRecord;
     }
 
     public function envelope(): Envelope
@@ -51,6 +53,14 @@ class TransactionNotificationMail extends Mailable
 
     public function content(): Content
     {
+        // Generate appropriate URL based on notification type
+        $transactionUrl = route('transactions.show', encodeId($this->transaction->id));
+        
+        // For reviewer-specific notifications, use the review page URL
+        if (in_array($this->notificationType, ['pending_review', 'overdue']) && $this->reviewerRecord) {
+            $transactionUrl = route('transactions.reviews.show', encodeId($this->reviewerRecord->id));
+        }
+        
         return new Content(
             view: 'emails.transaction-notification',
             with: [
@@ -59,7 +69,7 @@ class TransactionNotificationMail extends Mailable
                 'notificationType' => $this->notificationType,
                 'actor' => $this->actor,
                 'reason' => $this->reason,
-                'transactionUrl' => route('transactions.show', encodeId($this->transaction->id)),
+                'transactionUrl' => $transactionUrl,
             ],
         );
     }

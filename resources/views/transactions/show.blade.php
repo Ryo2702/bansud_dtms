@@ -366,67 +366,6 @@
                         <p class="text-gray-500 text-center py-4">No workflow steps available.</p>
                     @endif
                 </x-card>
-
-                {{-- Available Actions --}}
-                @if (count($availableActions) > 0)
-                    <x-card title="Available Actions">
-                        <form action="{{ route('transactions.execute-action', $transaction) }}" method="POST"
-                            id="actionForm">
-                            @csrf
-
-                            <div class="mb-4">
-                                <label class="block mb-2">
-                                    <span class="text-sm font-medium text-gray-700">Select Action</span>
-                                </label>
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($availableActions as $act)
-                                        @php
-                                            // Supports both legacy string actions and new structured actions
-                                            $key = is_array($act) ? $act['action'] ?? '' : $act;
-                                            $label = is_array($act) ? $act['label'] ?? ucfirst($key) : ucfirst($act);
-                                        @endphp
-
-                                        <label class="cursor-pointer">
-                                            <input type="radio" name="action" value="{{ $key }}"
-                                                class="hidden peer" required>
-                                            <span
-                                                class="inline-flex items-center px-4 py-2 border rounded-lg font-medium transition-colors
-                                                        {{ $key === 'approve' ? 'border-green-600 text-green-600 hover:bg-green-50' : '' }}
-                                                        {{ $key === 'reject' ? 'border-red-600 text-red-600 hover:bg-red-50' : '' }}
-                                                        {{ $key === 'resubmit' ? 'border-yellow-600 text-yellow-600 hover:bg-yellow-50' : '' }}
-                                                        {{ $key === 'cancel' ? 'border-gray-300 text-gray-700 hover:bg-gray-50' : '' }}
-                                                            peer-checked:bg-blue-600 peer-checked:border-blue-600 peer-checked:text-white">
-
-                                                @if ($key === 'approve')
-                                                    <i data-lucide="check" class="w-4 h-4 mr-1"></i>
-                                                @elseif($key === 'reject')
-                                                    <i data-lucide="x" class="w-4 h-4 mr-1"></i>
-                                                @elseif($key === 'resubmit')
-                                                    <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
-                                                @elseif($key === 'cancel')
-                                                    <i data-lucide="ban" class="w-4 h-4 mr-1"></i>
-                                                @endif
-
-                                                {{ $label }}
-                                            </span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-
-                            <div class="mb-4">
-                                <x-form.textarea name="remarks" label="Remarks (Optional)"
-                                    placeholder="Add any comments or notes..." class="h-24" />
-                            </div>
-
-                            <button type="submit"
-                                class="inline-flex items-center px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
-                                <i data-lucide="send" class="w-4 h-4 mr-2"></i>
-                                Submit Action
-                            </button>
-                        </form>
-                    </x-card>
-                @endif
             </div>
 
             {{-- Sidebar --}}

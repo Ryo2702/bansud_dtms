@@ -62,7 +62,7 @@ class CheckOverdueTransactions extends Command
                             ->first();
                         
                         if (!$existingNotification) {
-                            NotificationHelper::notifyTransactionOverdue($transaction, $reviewerUser);
+                            NotificationHelper::notifyTransactionOverdue($transaction, $reviewerUser, $reviewer);
                             $notificationsSent++;
                             $this->info("  - Sent overdue notification to {$reviewerUser->name} ({$reviewer->department->name})");
                         } else {

@@ -76,7 +76,7 @@
             <p style="word-break: break-all; color: #2563eb;">{{ $verificationUrl }}</p>
             
             <div class="warning">
-                <strong>⚠️ Important:</strong> This verification link will expire in 24 hours. If you didn't request this email change, please contact your system administrator immediately.
+                <strong>Important:</strong> This verification link will expire in 24 hours. If you didn't request this email change, please contact your system administrator immediately.
             </div>
             
             <p>If you did not make this change, please ignore this email or contact support.</p>

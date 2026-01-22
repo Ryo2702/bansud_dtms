@@ -311,30 +311,53 @@
                         </div>
                     @endif
 
-                    {{-- Additional Attachments --}}
+                    {{-- Additional Attachments by All Reviewers --}}
                     <div>
                         <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                             <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
-                            Additional Attachments
+                            Additional Attachments (by Reviewers)
                         </h4>
                         @php
-                            $customTags = is_string($reviewer->transaction->custom_document_tags) 
-                                ? json_decode($reviewer->transaction->custom_document_tags, true) 
-                                : $reviewer->transaction->custom_document_tags;
+                            // Get all reviewers' attachments including current reviewer
+                            $allReviewerAttachments = collect();
+                            $allReviewers = $reviewer->transaction->reviewers
+                                ->where('status', 'approved');
+                            
+                            foreach ($allReviewers as $rev) {
+                                if ($rev->custom_document_attach && is_array($rev->custom_document_attach)) {
+                                    foreach ($rev->custom_document_attach as $doc) {
+                                        $allReviewerAttachments->push([
+                                            'name' => $doc,
+                                            'reviewer' => $rev->reviewer->name ?? 'Unknown',
+                                            'department' => $rev->department->name ?? 'N/A',
+                                            'reviewed_at' => $rev->reviewed_at ? $rev->reviewed_at->format('M d, Y h:i A') : 'N/A'
+                                        ]);
+                                    }
+                                }
+                            }
                         @endphp
-                        @if(is_array($customTags) && count($customTags) > 0)
-                            <div class="flex flex-wrap gap-2">
-                                @foreach($customTags as $tag)
-                                    <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-100 text-blue-800 border border-blue-300">
-                                        <i data-lucide="file-plus" class="w-4 h-4 mr-1.5"></i>
-                                        {{ is_array($tag) ? ($tag['name'] ?? 'Unknown') : $tag }}
-                                    </span>
+                        @if($allReviewerAttachments->count() > 0)
+                            <div class="space-y-2">
+                                @foreach($allReviewerAttachments as $attachment)
+                                    <div class="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                                        <div class="flex items-start gap-3">
+                                            <i data-lucide="file-plus" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-900">{{ $attachment['name'] }}</div>
+                                                <div class="text-xs text-gray-600 mt-1">
+                                                    <span class="font-medium">Added by:</span> {{ $attachment['reviewer'] }} ({{ $attachment['department'] }})
+                                                    <span class="mx-1">•</span>
+                                                    <span>{{ $attachment['reviewed_at'] }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 @endforeach
                             </div>
                         @else
                             <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 text-center">
                                 <i data-lucide="inbox" class="w-8 h-8 text-gray-400 mx-auto mb-2"></i>
-                                <p class="text-gray-500 text-sm">No additional attachments</p>
+                                <p class="text-gray-500 text-sm">No attachment</p>
                             </div>
                         @endif
                     </div>

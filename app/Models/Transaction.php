@@ -27,7 +27,7 @@ class Transaction extends Model
         'completed_at',
         'received_at',
         'workflow_history',
-        'custom_document_tags',
+        'custom_document_attach',
     ];
 
     protected function casts(): array
@@ -38,7 +38,7 @@ class Transaction extends Model
             'received_at' => 'datetime',
             'workflow_snapshot' => 'array',
             'workflow_history' => 'array',
-            'custom_document_tags' => 'array'
+            'custom_document_attach' => 'array'
         ];
     }
 

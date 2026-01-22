@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Vinkla\Hashids\Facades\Hashids;
 
 class ProfileController extends Controller
 {
@@ -175,7 +176,7 @@ class ProfileController extends Controller
                         'description' => "Transaction assigned: {$transaction->workflow->transaction_name}",
                         'date' => $transaction->created_at,
                         'status' => $transaction->transaction_status,
-                        'url' => route('transactions.show', $transaction->id),
+                        'url' => route('transactions.show', Hashids::encode($transaction->id)),
                     ];
                 });
 
@@ -191,7 +192,7 @@ class ProfileController extends Controller
                         'description' => "Transaction created: {$transaction->workflow->transaction_name}",
                         'date' => $transaction->created_at,
                         'status' => $transaction->transaction_status,
-                        'url' => route('transactions.show', $transaction->id),
+                        'url' => route('transactions.show', Hashids::encode($transaction->id)),
                     ];
                 });
 

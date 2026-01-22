@@ -44,7 +44,16 @@ class StaffController extends Controller
 
         $validated['department_id'] = $user->department_id;
 
-        AssignStaff::create($validated);
+        $staff = AssignStaff::create($validated);
+
+        // Return JSON for AJAX requests
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Staff created successfully',
+                'staff' => $staff
+            ]);
+        }
 
         return redirect()->back()->with('success', 'Success Staff Created');
     }

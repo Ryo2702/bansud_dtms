@@ -687,7 +687,7 @@ class TransactionController extends Controller
             }
 
             if ($nextReviewerUser) {
-                \App\Models\TransactionReviewer::create([
+                $reviewer = \App\Models\TransactionReviewer::create([
                     'transaction_id' => $transaction->id,
                     'reviewer_id' => $nextReviewerUser->id,
                     'department_id' => $nextReviewerUser->department_id,
@@ -702,6 +702,9 @@ class TransactionController extends Controller
                 $transaction->update([
                     'department_id' => $nextReviewerUser->department_id,
                 ]);
+                
+                // Send notification to the reviewer
+                \App\Helpers\NotificationHelper::notifyNewReview($transaction, $nextReviewerUser, $reviewer);
             }
 
             return redirect()->route('transactions.my', ['tab' => 'in_progress'])

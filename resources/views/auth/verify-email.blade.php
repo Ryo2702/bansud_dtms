@@ -134,11 +134,19 @@
                     <div class="mb-6">
                         <div class="flex items-center gap-2 mb-2">
                             <div class="flex-1 h-2 bg-white/30 rounded-full overflow-hidden">
-                                <div id="strength-bar" class="h-full transition-all duration-300" style="width: 0%">
-                                </div>
+                                <div id="strength-bar" class="h-full transition-all duration-300" style="width: 0%"></div>
                             </div>
                         </div>
-                        <p id="strength-text" class="text-xs opacity-70"></p>
+
+                        <!-- Per-criterion feedback with colored marks -->
+                        <div id="strength-feedback" class="space-y-1 text-xs opacity-70">
+                            <p id="length-criterion" class="flex items-center gap-2"><span id="length-icon" class="w-4 inline-block text-error">✗</span> <span>At least 8 characters</span></p>
+                            <p id="lowercase-criterion" class="flex items-center gap-2"><span id="lowercase-icon" class="w-4 inline-block text-error">✗</span> <span>Lowercase letter</span></p>
+                            <p id="uppercase-criterion" class="flex items-center gap-2"><span id="uppercase-icon" class="w-4 inline-block text-error">✗</span> <span>Uppercase letter</span></p>
+                            <p id="number-criterion" class="flex items-center gap-2"><span id="number-icon" class="w-4 inline-block text-error">✗</span> <span>Number</span></p>
+                        </div>
+
+                        <p id="strength-text" class="text-xs opacity-70 mt-2"></p>
                     </div>
 
                     <!-- Submit Button -->
@@ -177,26 +185,54 @@
         const strengthBar = document.getElementById('strength-bar');
         const strengthText = document.getElementById('strength-text');
 
+        // Criterion icons
+        const lengthIcon = document.getElementById('length-icon');
+        const lowercaseIcon = document.getElementById('lowercase-icon');
+        const uppercaseIcon = document.getElementById('uppercase-icon');
+        const numberIcon = document.getElementById('number-icon');
+
         passwordInput.addEventListener('input', function() {
             const password = this.value;
             let strength = 0;
-            let feedback = [];
 
+            // Length
             if (password.length >= 8) {
                 strength += 25;
-                feedback.push('✓ Length');
+                lengthIcon.textContent = '✓';
+                lengthIcon.className = 'w-4 inline-block text-success';
+            } else {
+                lengthIcon.textContent = '✗';
+                lengthIcon.className = 'w-4 inline-block text-error';
             }
+
+            // Lowercase
             if (/[a-z]/.test(password)) {
                 strength += 25;
-                feedback.push('✓ Lowercase');
+                lowercaseIcon.textContent = '✓';
+                lowercaseIcon.className = 'w-4 inline-block text-success';
+            } else {
+                lowercaseIcon.textContent = '✗';
+                lowercaseIcon.className = 'w-4 inline-block text-error';
             }
+
+            // Uppercase
             if (/[A-Z]/.test(password)) {
                 strength += 25;
-                feedback.push('✓ Uppercase');
+                uppercaseIcon.textContent = '✓';
+                uppercaseIcon.className = 'w-4 inline-block text-success';
+            } else {
+                uppercaseIcon.textContent = '✗';
+                uppercaseIcon.className = 'w-4 inline-block text-error';
             }
+
+            // Number
             if (/\d/.test(password)) {
                 strength += 25;
-                feedback.push('✓ Number');
+                numberIcon.textContent = '✓';
+                numberIcon.className = 'w-4 inline-block text-success';
+            } else {
+                numberIcon.textContent = '✗';
+                numberIcon.className = 'w-4 inline-block text-error';
             }
 
             strengthBar.style.width = strength + '%';
@@ -215,7 +251,7 @@
                 strengthText.className = 'text-xs text-info';
             } else {
                 strengthBar.className = 'h-full bg-success transition-all duration-300';
-                strengthText.textContent = 'Strong password: ' + feedback.join(', ');
+                strengthText.textContent = 'Strong password';
                 strengthText.className = 'text-xs text-success';
             }
         });

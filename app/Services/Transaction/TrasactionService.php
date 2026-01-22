@@ -6,6 +6,7 @@ use App\Models\Transaction;
 use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Helpers\NotificationHelper;
 use Illuminate\Support\Facades\DB;
 
 use function Symfony\Component\Clock\now;
@@ -287,14 +288,22 @@ class TrasactionService
         $firstStep = $workflowSteps[0];
         $dueDate = $this->calculateDueDate($firstStep);
 
-        TransactionReviewer::create([
+        $reviewerId = $this->getReviewerForDepartment($firstStep['department_id']);
+        
+        $reviewer = TransactionReviewer::create([
             'transaction_id' => $transaction->id,
-            'reviewer_id' => $this->getReviewerForDepartment($firstStep['department_id']),
+            'reviewer_id' => $reviewerId,
             'department_id' => $firstStep['department_id'],
             'status' => 'pending',
             'due_date' => $dueDate,
             'iteration_number' => 1,
         ]);
+        
+        // Send notification to the initial reviewer
+        $reviewerUser = User::find($reviewerId);
+        if ($reviewerUser) {
+            NotificationHelper::notifyNewReview($transaction, $reviewerUser, $reviewer);
+        }
     }
 
     protected function createNextReviewer(Transaction $transaction)
@@ -310,9 +319,11 @@ class TrasactionService
         $nextStep = $workflowSteps[$nextStepIndex];
         $dueDate = $this->calculateDueDate($nextStep);
 
-        TransactionReviewer::create([
+        $reviewerId = $this->getReviewerForDepartment($nextStep['department_id']);
+        
+        $reviewer = TransactionReviewer::create([
             'transaction_id' => $transaction->id,
-            'reviewer_id' => $this->getReviewerForDepartment($nextStep['department_id']),
+            'reviewer_id' => $reviewerId,
             'department_id' => $nextStep['department_id'],
             'status' => 'pending',
             'due_date' => $dueDate,
@@ -320,6 +331,12 @@ class TrasactionService
         ]);
 
         $transaction->increment('current_workflow_step');
+        
+        // Send notification to the next reviewer
+        $reviewerUser = User::find($reviewerId);
+        if ($reviewerUser) {
+            NotificationHelper::notifyNewReview($transaction, $reviewerUser, $reviewer);
+        }
     }
 
     protected function updateReviewerStatus(

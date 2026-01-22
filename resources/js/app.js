@@ -56,6 +56,7 @@ import {
     Activity,
     TrendingUp,
     Calendar,
+    Mail,
 } from "lucide";
 
 createIcons({
@@ -171,6 +172,8 @@ window.lucide = {
                 Archive,
                 Activity,
                 Ban,
+                Eye,
+                Mail
             },
         }),
 };

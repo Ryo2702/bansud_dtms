@@ -30,10 +30,9 @@ class DatabaseSeeder extends Seeder
 
 
         $department = Department::firstOrCreate(
-            ['code' => 'GSO'],
+            ['code' => 'ADM'],
             [
-                'name' => '
-General Services Office',
+                'name' => 'System Administrator',
                 'description' => ' ',
                 'logo' => null,
                 'status' => true,

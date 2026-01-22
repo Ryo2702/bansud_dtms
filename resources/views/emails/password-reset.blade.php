@@ -77,7 +77,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🔒 Password Reset Request</h1>
+            <h1>Password Reset Request</h1>
         </div>
         
         <div class="content">
@@ -92,7 +92,7 @@
             </div>
             
             <div class="info-box">
-                <p style="margin: 0;"><strong>⏰ This link will expire in 60 minutes.</strong></p>
+                <p style="margin: 0;"><strong>This link will expire in 60 minutes.</strong></p>
             </div>
             
             <p>If the button above doesn't work, copy and paste this link into your browser:</p>

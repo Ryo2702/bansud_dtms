@@ -24,6 +24,7 @@ class TransactionReviewer extends Model
         'received_status',
         'received_by',
         'received_at',
+        'custom_document_attach',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class TransactionReviewer extends Model
         'resubmission_deadline' => 'datetime',
         'received_at' => 'datetime',
         'is_overdue' => 'boolean',
+        'custom_document_attach' => 'array',
     ];
 
     public function transaction(): BelongsTo

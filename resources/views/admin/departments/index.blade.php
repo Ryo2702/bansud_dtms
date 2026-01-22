@@ -11,7 +11,7 @@
         </div>
 
         {{-- Departments Table --}}
-        <x-data-table :headers="['Logo', 'Name', 'Code', 'Documents', 'Members', 'Status', 'Actions']" :paginator="$departments" :sortableFields="['name', 'code', 'status']" emptyMessage="No departments found.">
+        <x-data-table :headers="['Logo', 'Name', 'Code', 'Documents', 'Head', 'Status', 'Actions']" :paginator="$departments" :sortableFields="['name', 'code', 'status']" emptyMessage="No departments found.">
             @foreach ($departments as $department)
                 <tr class="hover">
                     <td class="px-6 py-4 whitespace-nowrap">

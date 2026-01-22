@@ -211,7 +211,7 @@ class NotificationHelper
     /**
      * Create notification for new pending review
      */
-    public static function notifyNewReview(Transaction $transaction, User $reviewer)
+    public static function notifyNewReview(Transaction $transaction, User $reviewer, $reviewerRecord = null)
     {
         Notification::create([
             'user_id' => $reviewer->id,
@@ -234,7 +234,7 @@ class NotificationHelper
         ]);
 
         // Send email notification
-        self::sendEmailNotification($reviewer, $transaction, 'pending_review');
+        self::sendEmailNotification($reviewer, $transaction, 'pending_review', null, null, $reviewerRecord);
     }
 
     /**
@@ -314,7 +314,7 @@ class NotificationHelper
     /**
      * Create notification for overdue transaction
      */
-    public static function notifyTransactionOverdue(Transaction $transaction, User $reviewer)
+    public static function notifyTransactionOverdue(Transaction $transaction, User $reviewer, $reviewerRecord = null)
     {
         // Calculate how long it's been overdue
         $dueDate = $transaction->due_date;
@@ -344,7 +344,7 @@ class NotificationHelper
         ]);
 
         // Send email notification
-        self::sendEmailNotification($reviewer, $transaction, 'overdue', $reviewer);
+        self::sendEmailNotification($reviewer, $transaction, 'overdue', $reviewer, null, $reviewerRecord);
         
         return $notification;
     }
@@ -352,12 +352,12 @@ class NotificationHelper
     /**
      * Send email notification
      */
-    private static function sendEmailNotification(User $user, Transaction $transaction, string $type, User $actor = null, string $reason = null)
+    private static function sendEmailNotification(User $user, Transaction $transaction, string $type, User $actor = null, string $reason = null, $reviewerRecord = null)
     {
         try {
             if ($user->email) {
                 Mail::to($user->email)->send(
-                    new TransactionNotificationMail($user, $transaction, $type, $actor, $reason)
+                    new TransactionNotificationMail($user, $transaction, $type, $actor, $reason, $reviewerRecord)
                 );
             }
         } catch (\Exception $e) {

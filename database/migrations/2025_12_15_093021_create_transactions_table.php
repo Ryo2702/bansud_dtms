@@ -39,7 +39,16 @@ return new class extends Migration
 
             $table->json('workflow_history')->nullable();
             $table->json('workflow_snapshot')->nullable();
-            $table->json('custom_document_tags')->nullable();
+            // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
+            // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
+            // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
+            // Detailed Engineering Design, Approved Budget for the Contract (ABC), Notice to Proceed, Inspection and Acceptance Report (IAR),
+            // Delivery Receipt, Sales Invoice, Official Receipt, Disbursement Voucher (DV), Obligation Request and Status (ORS),
+            // Payroll Register, Daily Time Record (DTR), Job Order Request, Contract of Service, Personal Data Sheet (PDS),
+            // Travel Order, Itinerary of Travel, Liquidation Report, Summary of Expenses, Billing Statement,
+            // Property Acknowledgement Receipt (PAR), Stock Card, Progress Billing, Inspection Report, Certificate of Completion,
+            // Leave Application Form, Medical Certificate, Leave Ledger, Memorandum, Office Order, Routing Slip, Sanggunian Resolution
+            $table->json('custom_document_attach')->nullable();
             $table->timestamps();
 
             $table->foreign('workflow_id')->references('id')->on('workflows')->cascadeOnDelete();
@@ -79,7 +88,16 @@ return new class extends Migration
             $table->text('rejection_reason')->nullable();
             $table->timestamp('resubmission_deadline')->nullable();
             $table->foreignId('previous_reviewer_id')->nullable()->references('id')->on('users');
-            $table->json('custom_document_tags')->nullable();
+            // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
+            // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
+            // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
+            // Detailed Engineering Design, Approved Budget for the Contract (ABC), Notice to Proceed, Inspection and Acceptance Report (IAR),
+            // Delivery Receipt, Sales Invoice, Official Receipt, Disbursement Voucher (DV), Obligation Request and Status (ORS),
+            // Payroll Register, Daily Time Record (DTR), Job Order Request, Contract of Service, Personal Data Sheet (PDS),
+            // Travel Order, Itinerary of Travel, Liquidation Report, Summary of Expenses, Billing Statement,
+            // Property Acknowledgement Receipt (PAR), Stock Card, Progress Billing, Inspection Report, Certificate of Completion,
+            // Leave Application Form, Medical Certificate, Leave Ledger, Memorandum, Office Order, Routing Slip, Sanggunian Resolution
+            $table->json('custom_document_attach')->nullable();
 
             $table->index(['transaction_id', 'status']);
             $table->index(['is_overdue', 'status']);

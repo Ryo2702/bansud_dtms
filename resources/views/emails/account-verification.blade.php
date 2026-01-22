@@ -81,7 +81,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎉 Welcome to Our Team!</h1>
+            <h1>Welcome to DTMS!</h1>
         </div>
 
         <div class="content">
@@ -106,7 +106,7 @@
             </div>
 
             <div class="warning">
-                <p><strong>⚠️ Important:</strong></p>
+                <p><strong>Important:</strong></p>
                 <ul style="margin: 10px 0; padding-left: 20px;">
                     <li>This verification link will expire on <strong>{{ $expiresAt }}</strong></li>
                     <li>For security reasons, this link can only be used once</li>

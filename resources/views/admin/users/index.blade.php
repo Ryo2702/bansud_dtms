@@ -128,16 +128,16 @@
                                             <button onclick="resendVerification({{ $user->id }})" 
                                                     class="btn btn-sm btn-warning" 
                                                     title="Resend Verification Email">
-                                                <i class="fas fa-envelope"></i>
+                                                <i data-lucide="mail" class="w-4 h-4"></i>
                                             </button>
                                         @endif
                                         
-                                        <button onclick="editUser({{ $user->id }})" class="btn btn-sm btn-info">
-                                            <i class="fas fa-edit"></i>
+                                        <button onclick="showUser({{ $user->id }})" class="btn btn-sm btn-primary" title="View Details">
+                                            <i data-lucide="eye" class="w-4 h-4"></i>
                                         </button>
                                         
-                                        <button onclick="deleteUser({{ $user->id }})" class="btn btn-sm btn-error">
-                                            <i class="fas fa-trash"></i>
+                                        <button onclick="editUser({{ $user->id }})" class="btn btn-sm btn-info" title="Edit User">
+                                            <i data-lucide="edit" class="w-4 h-4"></i>
                                         </button>
                                     </div>
                                 </td>
@@ -234,6 +234,191 @@
     </form>
 </x-modal>
 
+<!-- Show User Modal -->
+<x-modal id="showUserModal" title="User Details" size="lg">
+    <div id="showUserContent">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Avatar -->
+            <div class="md:col-span-2 flex justify-center">
+                <div class="avatar">
+                    <div class="w-32 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+                        <img id="show-avatar" src="" alt="User Avatar">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hash ID -->
+            <div class="md:col-span-2">
+                <div class="alert alert-info">
+                    <i class="fas fa-fingerprint"></i>
+                    <div>
+                        <div class="font-semibold">Hash ID</div>
+                        <code id="show-hash-id" class="text-sm">Loading...</code>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Name -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Full Name</span>
+                </label>
+                <div id="show-name" class="text-base">-</div>
+            </div>
+
+            <!-- Email -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Email</span>
+                </label>
+                <div id="show-email" class="text-base">-</div>
+            </div>
+
+            <!-- Employee ID -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Employee ID</span>
+                </label>
+                <code id="show-employee-id" class="badge badge-ghost badge-lg">-</code>
+            </div>
+
+            <!-- Type -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">User Type</span>
+                </label>
+                <div id="show-type" class="text-base">-</div>
+            </div>
+
+            <!-- Department -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Department</span>
+                </label>
+                <div id="show-department" class="text-base">-</div>
+            </div>
+
+            <!-- Status -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Account Status</span>
+                </label>
+                <div id="show-status" class="text-base">-</div>
+            </div>
+
+            <!-- Verification Status -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Verification Status</span>
+                </label>
+                <div id="show-verification-status" class="text-base">-</div>
+            </div>
+
+            <!-- Last Seen -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Last Seen</span>
+                </label>
+                <div id="show-last-seen" class="text-base">-</div>
+            </div>
+
+            <!-- Created At -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Created At</span>
+                </label>
+                <div id="show-created-at" class="text-base">-</div>
+            </div>
+
+            <!-- Updated At -->
+            <div>
+                <label class="label">
+                    <span class="label-text font-semibold">Updated At</span>
+                </label>
+                <div id="show-updated-at" class="text-base">-</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="flex justify-end gap-3 mt-6">
+        <button type="button" class="btn" onclick="window['showUserModal'].close()">Close</button>
+    </div>
+</x-modal>
+
+<!-- Edit User Modal -->
+<x-modal id="editUserModal" title="Edit User" size="lg">
+    <form id="editUserForm" method="POST" enctype="multipart/form-data">
+        @csrf
+        @method('PUT')
+        
+        <input type="hidden" id="edit-user-id" name="user_id">
+        
+        <!-- Avatar Preview -->
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Current Avatar</span>
+            </label>
+            <div class="flex items-center gap-4">
+                <div class="avatar">
+                    <div class="w-16 rounded-full">
+                        <img id="edit-avatar-preview" src="" alt="Avatar">
+                    </div>
+                </div>
+                <input type="file" name="avatar" id="edit-avatar" class="file-input file-input-bordered" accept="image/*">
+            </div>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Full Name *</span>
+            </label>
+            <input type="text" name="name" id="edit-name" class="input input-bordered" required>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Email *</span>
+            </label>
+            <input type="email" name="email" id="edit-email" class="input input-bordered" required>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Employee ID</span>
+            </label>
+            <input type="text" id="edit-employee-id" class="input input-bordered" disabled>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Department *</span>
+            </label>
+            <select name="department_id" id="edit-department" class="select select-bordered" required>
+                <option value="">Select Department</option>
+            </select>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Password (Leave blank to keep current)</span>
+            </label>
+            <input type="password" name="password" id="edit-password" class="input input-bordered" autocomplete="new-password">
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label cursor-pointer justify-start gap-3">
+                <input type="checkbox" name="status" id="edit-status" class="checkbox checkbox-primary" value="1">
+                <span class="label-text">Active Status</span>
+            </label>
+        </div>
+
+        <div class="flex justify-end gap-3">
+            <button type="button" class="btn" onclick="window['editUserModal'].close()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Update User</button>
+        </div>
+    </form>
+</x-modal>
+
 <script>
 function openCreateModal() {
     document.getElementById('createUserModal').showModal();
@@ -264,12 +449,78 @@ function resendVerification(userId) {
     }
 }
 
-function editUser(userId) {
-    // Your existing edit logic
+function showUser(userId) {
+    fetch(`/admin/users/${userId}/edit`)
+        .then(response => response.json())
+        .then(data => {
+            // Hash ID generation (using btoa for base64 encoding as a simple hash)
+            const hashId = btoa(data.id + '-' + data.employee_id + '-' + Date.now()).substring(0, 16);
+            
+            document.getElementById('show-hash-id').textContent = hashId;
+            document.getElementById('show-avatar').src = data.avatar_url;
+            document.getElementById('show-name').textContent = data.name;
+            document.getElementById('show-email').textContent = data.email;
+            document.getElementById('show-employee-id').textContent = data.employee_id;
+            document.getElementById('show-type').innerHTML = data.type === 'Head' 
+                ? '<span class="badge badge-primary">Head</span>' 
+                : '<span class="badge badge-ghost">' + data.type + '</span>';
+            document.getElementById('show-department').textContent = data.department_name || 'N/A';
+            document.getElementById('show-status').innerHTML = data.status 
+                ? '<span class="badge badge-success">Active</span>' 
+                : '<span class="badge badge-error">Inactive</span>';
+            document.getElementById('show-verification-status').innerHTML = data.verification_status;
+            document.getElementById('show-last-seen').textContent = data.last_seen || 'Never';
+            document.getElementById('show-created-at').textContent = new Date(data.created_at).toLocaleString();
+            document.getElementById('show-updated-at').textContent = new Date(data.updated_at).toLocaleString();
+            
+            window['showUserModal'].showModal();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to load user details');
+        });
 }
 
-function deleteUser(userId) {
-    // Your existing delete logic
+function editUser(userId) {
+    fetch(`/admin/users/${userId}/edit`)
+        .then(response => response.json())
+        .then(data => {
+            // Populate form fields
+            document.getElementById('edit-user-id').value = data.id;
+            document.getElementById('edit-name').value = data.name;
+            document.getElementById('edit-email').value = data.email;
+            document.getElementById('edit-employee-id').value = data.employee_id;
+            document.getElementById('edit-avatar-preview').src = data.avatar_url;
+            document.getElementById('edit-status').checked = data.status === 1;
+            document.getElementById('edit-password').value = '';
+            
+            // Populate department dropdown
+            const deptSelect = document.getElementById('edit-department');
+            deptSelect.innerHTML = '<option value="">Select Department</option>';
+            
+            data.available_departments.forEach(dept => {
+                const option = document.createElement('option');
+                option.value = dept.id;
+                option.textContent = `${dept.name} (${dept.code})`;
+                option.selected = dept.id === data.department_id;
+                deptSelect.appendChild(option);
+            });
+            
+            // Set form action
+            document.getElementById('editUserForm').action = `/admin/users/${userId}`;
+            
+            window['editUserModal'].showModal();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to load user data for editing');
+        });
 }
+
+    // Initialize Lucide icons for the current DOM
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+
 </script>
 @endsection

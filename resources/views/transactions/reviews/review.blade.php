@@ -105,6 +105,54 @@
                                 </dd>
                             </div>
                         @endif
+                        @php
+                            // Get current department's process time from workflow progress
+                            $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
+                            $processTimeValue = $currentStep['process_time_value'] ?? null;
+                            $processTimeUnit = $currentStep['process_time_unit'] ?? null;
+                            
+                            if ($processTimeValue && $processTimeUnit && $reviewer->created_at) {
+                                // Calculate deadline based on process time
+                                $deadline = clone $reviewer->created_at;
+                                switch($processTimeUnit) {
+                                    case 'minutes':
+                                        $deadline->addMinutes($processTimeValue);
+                                        break;
+                                    case 'hours':
+                                        $deadline->addHours($processTimeValue);
+                                        break;
+                                    case 'days':
+                                        $deadline->addDays($processTimeValue);
+                                        break;
+                                    case 'weeks':
+                                        $deadline->addWeeks($processTimeValue);
+                                        break;
+                                }
+                                $isProcessOverdue = now()->greaterThan($deadline);
+                            }
+                        @endphp
+                        @if (isset($deadline))
+                            <div>
+                                <dt class="text-sm text-gray-500">Department Processing Time</dt>
+                                <dd class="space-y-1">
+                                    <div class="font-medium text-sm">{{ $deadline->format('M d, Y h:i A') }}</div>
+                                    <div class="text-xs text-gray-500 mb-1">Allocated: {{ $processTimeValue }} {{ $processTimeUnit }}</div>
+                                    <div>
+                                        @if ($isProcessOverdue)
+                                            <span class="badge badge-error gap-1">
+                                                <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                                                <span class="font-semibold">Processing time exceeded by {{ $deadline->diffForHumans(null, true) }}</span>
+                                            </span>
+                                        @else
+                                            <span class="badge badge-success gap-1">
+                                                <i data-lucide="timer" class="w-3 h-3"></i>
+                                                <span class="font-semibold" id="process-countdown">{{ $deadline->diffForHumans() }}</span>
+                                            </span>
+                                        @endif
+                                    </div>
+                                </dd>
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Document Tags --}}
@@ -149,6 +197,50 @@
                             </dd>
                         </div>
                     @endif
+
+                    {{-- Additional Attachments (from previous reviewers) --}}
+                    <div class="mt-4 pt-4 border-t">
+                        <dt class="text-sm text-gray-500 mb-2">Additional Attachments (by Previous Reviewers)</dt>
+                        <dd>
+                            @php
+                                // Get all approved reviewers' attachments
+                                $allReviewerAttachments = collect();
+                                $approvedReviewers = $reviewer->transaction->reviewers
+                                    ->where('status', 'approved')
+                                    ->where('id', '!=', $reviewer->id);
+                                
+                                foreach ($approvedReviewers as $approvedReviewer) {
+                                    if ($approvedReviewer->custom_document_attach && is_array($approvedReviewer->custom_document_attach)) {
+                                        foreach ($approvedReviewer->custom_document_attach as $doc) {
+                                            $allReviewerAttachments->push([
+                                                'name' => $doc,
+                                                'reviewer' => $approvedReviewer->reviewer->name ?? 'Unknown',
+                                                'department' => $approvedReviewer->department->name ?? 'N/A'
+                                            ]);
+                                        }
+                                    }
+                                }
+                            @endphp
+                            @if($allReviewerAttachments->count() > 0)
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach ($allReviewerAttachments as $attachment)
+                                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-100 text-blue-800 border border-blue-300 group relative">
+                                            <i data-lucide="file-plus" class="w-4 h-4 mr-1.5"></i>
+                                            {{ $attachment['name'] }}
+                                            <span class="absolute hidden group-hover:block bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-800 text-white rounded whitespace-nowrap">
+                                                Added by: {{ $attachment['reviewer'] }} ({{ $attachment['department'] }})
+                                            </span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                                    <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
+                                    <p class="text-gray-500 text-sm">No attachment</p>
+                                </div>
+                            @endif
+                        </dd>
+                    </div>
 
                     @if ($reviewer->iteration_number > 1)
                         <div class="mt-4 p-3 bg-info/10 border border-info/30 rounded-lg">
@@ -218,6 +310,52 @@
                                     <label class="label">
                                         <span class="label-text-alt text-gray-500" id="action_description">Choose the action
                                             that best describes your decision</span>
+                                    </label>
+                                </div>
+
+                                {{-- Document Attachments --}}
+                                <div class="form-control mb-4">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Attached Documents</span>
+                                    </label>
+                                    <div class="space-y-2 max-h-48 overflow-y-auto border border-gray-300 rounded-lg p-3">
+                                        @php
+                                            $documentTypes = [
+                                                'Purchase Request (PR)', 'Project Procurement Management Plan (PPMP)', 'Annual Procurement Plan (APP)',
+                                                'APP Supplement', 'Certificate of Availability of Funds (CAF)', 'Request for Quotation (RFQ)',
+                                                'Abstract of Quotation', 'Abstract of Bids', 'Notice of Award', 'Purchase Order (PO)',
+                                                'Contract Agreement', 'Approved Contract', 'Program of Work (POW)', 'Detailed Engineering Design',
+                                                'Approved Budget for the Contract (ABC)', 'Notice to Proceed', 'Inspection and Acceptance Report (IAR)',
+                                                'Delivery Receipt', 'Sales Invoice', 'Official Receipt', 'Disbursement Voucher (DV)',
+                                                'Obligation Request and Status (ORS)', 'Payroll Register', 'Daily Time Record (DTR)',
+                                                'Job Order Request', 'Contract of Service', 'Personal Data Sheet (PDS)', 'Travel Order',
+                                                'Itinerary of Travel', 'Liquidation Report', 'Summary of Expenses', 'Billing Statement',
+                                                'Property Acknowledgement Receipt (PAR)', 'Stock Card', 'Progress Billing', 'Inspection Report',
+                                                'Certificate of Completion', 'Leave Application Form', 'Medical Certificate', 'Leave Ledger',
+                                                'Memorandum', 'Office Order', 'Routing Slip', 'Sanggunian Resolution'
+                                            ];
+                                        @endphp
+                                        @foreach($documentTypes as $docType)
+                                            <label class="flex items-center gap-2 hover:bg-gray-50 p-2 rounded cursor-pointer">
+                                                <input type="checkbox" name="document_attachments[]" value="{{ $docType }}" class="checkbox checkbox-sm checkbox-primary">
+                                                <span class="text-sm">{{ $docType }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <label class="label">
+                                        <span class="label-text-alt text-gray-500">Select all documents attached to this transaction</span>
+                                    </label>
+                                </div>
+
+                                {{-- Other Documents Field --}}
+                                <div class="form-control mb-4">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Other Documents (if any)</span>
+                                    </label>
+                                    <input type="text" name="other_documents" class="input input-bordered" 
+                                        placeholder="Enter other document names, separated by commas">
+                                    <label class="label">
+                                        <span class="label-text-alt text-gray-500">Add any additional documents not in the list above</span>
                                     </label>
                                 </div>
 
@@ -632,8 +770,65 @@
         </form>
     </x-modal>
 
+    @php
+        // Prepare reviewer attachments data for JavaScript
+        $reviewerAttachmentsData = $reviewer->transaction->reviewers
+            ->where('status', 'approved')
+            ->where('id', '!=', $reviewer->id)
+            ->map(function($rev) {
+                return [
+                    'id' => $rev->id,
+                    'reviewer_name' => $rev->reviewer->name ?? 'Unknown',
+                    'department_name' => $rev->department->name ?? 'N/A',
+                    'attachments' => $rev->custom_document_attach ?? [],
+                    'reviewed_at' => $rev->reviewed_at ? $rev->reviewed_at->format('M d, Y h:i A') : null
+                ];
+            })
+            ->values();
+    @endphp
+
     {{-- Confirmation Modals --}}
     <script>
+        // Reviewer attachments data - available for JavaScript
+        const reviewerAttachments = @json($reviewerAttachmentsData);
+
+        // Log attachments data to console for debugging
+        console.log('Reviewer Attachments:', reviewerAttachments);
+
+        // Function to get all attachments
+        function getAllAttachments() {
+            const allAttachments = [];
+            reviewerAttachments.forEach(reviewer => {
+                if (Array.isArray(reviewer.attachments) && reviewer.attachments.length > 0) {
+                    reviewer.attachments.forEach(doc => {
+                        allAttachments.push({
+                            document: doc,
+                            addedBy: reviewer.reviewer_name,
+                            department: reviewer.department_name,
+                            reviewedAt: reviewer.reviewed_at
+                        });
+                    });
+                }
+            });
+            return allAttachments;
+        }
+
+        // Function to display attachments count
+        function updateAttachmentCount() {
+            const attachments = getAllAttachments();
+            console.log(`Total attachments from previous reviewers: ${attachments.length}`);
+            return attachments.length;
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const count = updateAttachmentCount();
+            console.log('Attachment documents loaded successfully');
+            
+            // If you need to display the count somewhere, you can do it here
+            // For example: document.getElementById('attachment-count').textContent = count;
+        });
+
         // Action type descriptions
         const actionDescriptions = {
             'review': 'Checks correctness without assuming liability',
@@ -719,7 +914,7 @@
             document.getElementById('action_description').textContent = description;
         });
 
-        // Countdown timer
+        // Countdown timer for reviewer due date
         @if ($reviewer->due_date && !$reviewer->isOverdue())
             function updateCountdown() {
                 const dueDate = new Date('{{ $reviewer->due_date->toIso8601String() }}');
@@ -752,6 +947,40 @@
             // Update countdown every minute
             updateCountdown();
             setInterval(updateCountdown, 60000);
+        @endif
+
+        // Countdown timer for department processing time
+        @if (isset($deadline) && !$isProcessOverdue)
+            function updateProcessCountdown() {
+                const processDeadline = new Date('{{ $deadline->toIso8601String() }}');
+                const now = new Date();
+                const diff = processDeadline - now;
+
+                if (diff <= 0) {
+                    const processCountdownEl = document.getElementById('process-countdown');
+                    if (processCountdownEl) processCountdownEl.textContent = 'Time exceeded';
+                    return;
+                }
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+                let countdownText = '';
+                if (days > 0) countdownText += `${days}d `;
+                if (hours > 0) countdownText += `${hours}h `;
+                if (minutes > 0) countdownText += `${minutes}m `;
+                if (days === 0 && hours === 0) countdownText += `${seconds}s `;
+                countdownText += 'remaining';
+
+                const processCountdownEl = document.getElementById('process-countdown');
+                if (processCountdownEl) processCountdownEl.textContent = countdownText;
+            }
+
+            // Update process countdown every second for more accuracy
+            updateProcessCountdown();
+            setInterval(updateProcessCountdown, 1000);
         @endif
 
         document.getElementById('approve-form').addEventListener('submit', function(e) {
