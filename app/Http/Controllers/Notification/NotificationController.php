@@ -55,11 +55,38 @@ class NotificationController extends Controller
                 ->latest('created_at')
                 ->limit($limit)
                 ->get()
-                ->map(function ($notification) {
+                ->map(function ($notification) use ($user) {
+                    // Determine the correct route based on notification type and user role
+                    $route = null;
+                    $transactionHashid = $notification->transaction ? encodeId($notification->transaction_id) : null;
+                    
+                    if ($notification->transaction && $transactionHashid) {
+                        // For review-related notifications, check if user has a pending review
+                        if (in_array($notification->type, ['pending', 'received', 'rejected']) || $notification->action_type === 'pending_review') {
+                            // Find the reviewer record for this user and transaction
+                            $review = $notification->transaction->reviewers()
+                                ->where('reviewer_id', $user->id)
+                                ->where('status', 'pending')
+                                ->first();
+                            
+                            if ($review) {
+                                $reviewHashid = encodeId($review->id);
+                                // Route to the review page
+                                $route = "/transactions/reviews/{$reviewHashid}";
+                            } else {
+                                // Fallback to transaction detail page
+                                $route = "/transactions/{$transactionHashid}";
+                            }
+                        } else {
+                            // For other notification types, route to transaction detail
+                            $route = "/transactions/{$transactionHashid}";
+                        }
+                    }
+                    
                     return [
                         'id' => $notification->id,
                         'transaction_id' => $notification->transaction_id,
-                        'transaction_hashid' => $notification->transaction ? encodeId($notification->transaction_id) : null,
+                        'transaction_hashid' => $transactionHashid,
                         'transaction_code' => $notification->transaction?->transaction_code,
                         'type' => $notification->type,
                         'priority' => $notification->priority,
@@ -69,6 +96,7 @@ class NotificationController extends Controller
                         'created_at' => $notification->created_at->toDateTimeString(),
                         'actor_name' => $notification->actor?->name,
                         'actor_department' => $notification->actor_department,
+                        'route' => $route, // Add custom route
                     ];
                 });
 

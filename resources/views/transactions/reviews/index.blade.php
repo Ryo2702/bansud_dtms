@@ -11,11 +11,11 @@
                     <p class="text-gray-600 mt-1">Transactions received for your review</p>
                 </div>
                 <div class="flex gap-2">
-                    <a href="{{ route('transactions.index') }}" class="btn btn-outline">
+                    <a href="{{ route('transactions.index') }}" class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100">
                         <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                         Back to Transactions
                     </a>
-                    <a href="{{ route('transactions.reviews.overdue') }}" class="btn btn-error btn-outline">
+                    <a href="{{ route('transactions.reviews.overdue') }}" class="inline-flex items-center px-3 py-2 border border-red-600 text-red-600 text-sm font-medium rounded-lg hover:bg-red-50">
                         <i data-lucide="alert-triangle" class="w-4 h-4 mr-2"></i>
                         Overdue Reviews
                     </a>
@@ -59,37 +59,33 @@
             <form method="GET" action="{{ route('transactions.reviews.index') }}" class="flex flex-col md:flex-row gap-4 items-end">
                 <input type="hidden" name="tab" value="{{ $tab }}" />
                 <div class="flex-1">
-                    <label for="review_transaction_code" class="label">
-                        <span class="label-text">Transaction Number</span>
+                    <label for="review_transaction_code" class="block text-sm font-medium text-gray-700">
+                        Transaction Number
                     </label>
                     <input type="text" id="review_transaction_code" name="transaction_code" 
                            value="{{ request('transaction_code') }}"
                            placeholder="Search by transaction code..."
-                           class="input input-bordered w-full" />
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex-1">
-                    <label for="review_date_from" class="label">
-                        <span class="label-text">From Date</span>
-                    </label>
+                    <label for="review_date_from" class="block text-sm font-medium text-gray-700">From Date</label>
                     <input type="date" id="review_date_from" name="date_from" 
                            value="{{ request('date_from') }}"
-                           class="input input-bordered w-full" />
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex-1">
-                    <label for="review_date_to" class="label">
-                        <span class="label-text">To Date</span>
-                    </label>
+                    <label for="review_date_to" class="block text-sm font-medium text-gray-700">To Date</label>
                     <input type="date" id="review_date_to" name="date_to" 
                            value="{{ request('date_to') }}"
-                           class="input input-bordered w-full" />
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex gap-2">
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors">
                         <i data-lucide="search" class="w-4 h-4 mr-2"></i>
                         Filter
                     </button>
                     @if(request('date_from') || request('date_to') || request('transaction_code'))
-                        <a href="{{ route('transactions.reviews.index', ['tab' => $tab]) }}" class="btn btn-outline">
+                        <a href="{{ route('transactions.reviews.index', ['tab' => $tab]) }}" class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100">
                             <i data-lucide="x" class="w-4 h-4"></i>
                         </a>
                     @endif
@@ -112,36 +108,36 @@
 
                 @if ($pendingReviews->isEmpty())
                     <div class="p-8 text-center text-gray-500">
-                        <i data-lucide="check-circle" class="w-12 h-12 mx-auto mb-4 text-success"></i>
+                        <i data-lucide="check-circle" class="w-12 h-12 mx-auto mb-4 text-green-600"></i>
                         <p class="text-lg font-medium">All caught up!</p>
                         <p class="text-sm">No pending reviews at the moment.</p>
                     </div>
                 @else
                     <div class="overflow-x-auto">
-                        <table class="table w-full">
-                            <thead class="bg-primary text-white">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-blue-600 text-white">
                                 <tr>
-                                    <th class="px-4 py-3">Transaction Number</th>
-                                    <th class="px-4 py-3">Workflow</th>
-                                    <th class="px-4 py-3">Origin Department</th>
-                                    <th class="px-4 py-3">From</th>
-                                    <th class="px-4 py-3">Current Step</th>
-                                    <th class="px-4 py-3">Urgency</th>
-                                    <th class="px-4 py-3">Due Date</th>
-                                    <th class="px-4 py-3">Receiving Status</th>
-                                    <th class="px-4 py-3">Review Status</th>
-                                    <th class="px-4 py-3">Actions</th>
+                                    <th class="px-4 py-3 text-left">Transaction Number</th>
+                                    <th class="px-4 py-3 text-left">Workflow</th>
+                                    <th class="px-4 py-3 text-left">Origin Department</th>
+                                    <th class="px-4 py-3 text-left">From</th>
+                                    <th class="px-4 py-3 text-left">Current Step</th>
+                                    <th class="px-4 py-3 text-left">Urgency</th>
+                                    <th class="px-4 py-3 text-left">Due Date</th>
+                                    <th class="px-4 py-3 text-left">Receiving Status</th>
+                                    <th class="px-4 py-3 text-left">Review Status</th>
+                                    <th class="px-4 py-3 text-left">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody class="bg-white divide-y divide-gray-200">
                                 @foreach ($pendingReviews as $review)
                                     <tr class="hover:bg-gray-50 {{ $review->isOverdue() ? 'bg-red-50' : '' }}">
                                         <td class="px-4 py-3">
-                                            <a class="font-mono font-bold text-primary hover:underline">
+                                            <a class="font-mono font-bold text-blue-600 hover:underline">
                                                 {{ $review->transaction->transaction_code }}
                                             </a>
                                             @if ($review->iteration_number > 1)
-                                                <span class="badge badge-info badge-sm ml-1">Resubmission
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-cyan-800 bg-cyan-100 rounded ml-1">Resubmission
                                                     #{{ $review->iteration_number }}</span>
                                             @endif
                                         </td>
@@ -223,13 +219,13 @@
                                         </td>
                                         <td class="px-4 py-3">
                                             @if ($review->transaction->urgency === 'high')
-                                                <span class="badge badge-error">High</span>
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-red-700 bg-red-100 rounded">High</span>
                                             @elseif($review->transaction->urgency === 'medium')
-                                                <span class="badge badge-warning">Medium</span>
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded">Medium</span>
                                             @elseif($review->transaction->urgency === 'low')
-                                                <span class="badge badge-info">Low</span>
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-cyan-800 bg-cyan-100 rounded">Low</span>
                                             @else
-                                                <span class="badge badge-ghost">Normal</span>
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded">Normal</span>
                                             @endif
                                         </td>
                                         <td class="px-4 py-3">
@@ -295,25 +291,25 @@
                                             <div class="flex gap-1">
                                                 @if ($review->received_status === 'pending')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
-                                                        @if ($review->iteration_number > 1)
-                                                            {{-- Resubmit button for resubmissions --}}
+                                                        @if ($review->isResubmissionFromRejection())
+                                                            {{-- Resubmit button ONLY for direct resubmissions from rejections --}}
                                                             <button type="button"
                                                                 onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
-                                                                class="btn btn-sm btn-info" title="Mark as Resubmitted">
+                                                                class="inline-flex items-center px-2 py-1 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium rounded" title="Mark as Resubmitted">
                                                                 <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
                                                                 Resubmit
                                                             </button>
                                                         @else
-                                                            {{-- Regular Receive/Not Received for first submissions --}}
+                                                            {{-- Regular Receive/Not Received for first submissions AND subsequent steps in resubmission workflow --}}
                                                             <button type="button"
                                                                 onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                                                                class="btn btn-sm btn-success" title="Mark as Received">
+                                                                class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded" title="Mark as Received">
                                                                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                                                                 Receive
                                                             </button>
                                                             <button type="button"
                                                                 onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                                                                class="btn btn-sm btn-error" title="Mark as Not Received">
+                                                                class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded" title="Mark as Not Received">
                                                                 <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
                                                                 Not Received
                                                             </button>
@@ -584,26 +580,52 @@
                                             <div class="flex gap-1">
                                                 @if ($review->received_status === 'pending')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
-                                                        <button type="button"
-                                                            onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
-                                                            class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
-                                                            <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
-                                                            Resubmit
-                                                        </button>
+                                                        @if ($review->isResubmissionFromRejection())
+                                                            {{-- Resubmit button ONLY for direct resubmissions from rejections --}}
+                                                            <button type="button"
+                                                                onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
+                                                                class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
+                                                                <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
+                                                                Resubmit
+                                                            </button>
+                                                        @else
+                                                            {{-- Regular Receive/Not Received for subsequent steps in resubmission workflow --}}
+                                                            <button type="button"
+                                                                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
+                                                                class="px-3 py-2 text-sm font-medium bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors" title="Mark as Received">
+                                                                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                                                                Receive
+                                                            </button>
+                                                            <button type="button"
+                                                                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
+                                                                class="px-3 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors" title="Mark as Not Received">
+                                                                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
+                                                                Not Received
+                                                            </button>
+                                                        @endif
                                                     @else
                                                         <span class="badge badge-warning">
                                                             <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
-                                                            Awaiting Resubmission by Head/Staff
+                                                            Awaiting Receipt by Head/Staff
                                                         </span>
                                                     @endif
                                                 @elseif($review->received_status === 'not_received')
                                                     @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
-                                                        <button type="button"
-                                                            onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
-                                                            class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
-                                                            <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
-                                                            Resubmit
-                                                        </button>
+                                                        @if ($review->isResubmissionFromRejection())
+                                                            <button type="button"
+                                                                onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->iteration_number }})"
+                                                                class="px-3 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Mark as Resubmitted">
+                                                                <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
+                                                                Resubmit
+                                                            </button>
+                                                        @else
+                                                            <button type="button"
+                                                                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
+                                                                class="px-3 py-2 text-sm font-medium bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors" title="Mark as Received (Arrived Late)">
+                                                                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                                                                Mark Received
+                                                            </button>
+                                                        @endif
                                                     @endif
                                                 @elseif($review->status === 'pending' && $review->received_status === 'received')
                                                     <a href="{{ route('transactions.reviews.review', $review) }}"

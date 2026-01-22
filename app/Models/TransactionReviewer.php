@@ -106,6 +106,30 @@ class TransactionReviewer extends Model
         return $this->received_status === 'pending';
     }
 
+    /**
+     * Check if this reviewer is receiving a resubmission directly from a rejection
+     * (as opposed to being a subsequent step in a resubmission workflow)
+     */
+    public function isResubmissionFromRejection(): bool
+    {
+        if ($this->iteration_number <= 1) {
+            return false;
+        }
+
+        // Check if the previous reviewer rejected this transaction
+        if ($this->previous_reviewer_id) {
+            $previousReview = static::where('transaction_id', $this->transaction_id)
+                ->where('reviewer_id', $this->previous_reviewer_id)
+                ->where('iteration_number', $this->iteration_number - 1)
+                ->where('status', 'rejected')
+                ->exists();
+            
+            return $previousReview;
+        }
+
+        return false;
+    }
+
     public function getRouteKey()
     {
         return encodeId($this->id);

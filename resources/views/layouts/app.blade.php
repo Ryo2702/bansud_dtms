@@ -397,6 +397,7 @@
                      data-id="${notification.id}" 
                      data-transaction-id="${notification.transaction_id}"
                      data-transaction-hashid="${notification.transaction_hashid || ''}"
+                     data-route="${notification.route || ''}"
                      data-type="${notification.type}">
                     <div class="flex gap-3">
                         <div class="flex-shrink-0">
@@ -426,22 +427,26 @@
             document.querySelectorAll('.notification-item').forEach(item => {
                 item.addEventListener('click', function() {
                     const notificationId = this.dataset.id;
+                    const customRoute = this.dataset.route;
                     const transactionHashid = this.dataset.transactionHashid;
                     const type = this.dataset.type;
 
-                    debugLog(`Notification clicked: ID ${notificationId}, Hash ${transactionHashid}, Type ${type}`);
+                    debugLog(`Notification clicked: ID ${notificationId}, Type ${type}, Custom Route ${customRoute}`);
 
                     markAsRead(notificationId);
 
                     // Close the dropdown
                     closeNotificationDropdown();
 
-                    // Navigate to transaction using hashed ID
-                    if (transactionHashid) {
+                    // Navigate using custom route if available, otherwise fallback to transaction page
+                    if (customRoute) {
+                        debugLog(`Navigating to custom route: ${customRoute}`);
+                        window.location.href = customRoute;
+                    } else if (transactionHashid) {
                         debugLog(`Navigating to: /transactions/${transactionHashid}`);
                         window.location.href = `/transactions/${transactionHashid}`;
                     } else {
-                        console.error('No transaction hashid found for notification', notificationId);
+                        console.error('No route found for notification', notificationId);
                     }
                 });
             });

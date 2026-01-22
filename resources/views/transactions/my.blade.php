@@ -73,34 +73,30 @@
             <form method="GET" action="{{ route('transactions.my') }}" class="flex flex-col md:flex-row gap-4 items-end">
                 <input type="hidden" name="tab" value="{{ $tab }}" />
                 <div class="flex-1">
-                    <label for="transaction_code" class="label">
-                        <span class="label-text">Transaction Number</span>
+                    <label for="transaction_code" class="block text-sm font-medium text-gray-700">
+                        Transaction Number
                     </label>
                     <input type="text" id="transaction_code" name="transaction_code"
                         value="{{ request('transaction_code') }}" placeholder="Search by transaction code..."
-                        class="input input-bordered w-full" />
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex-1">
-                    <label for="date_from" class="label">
-                        <span class="label-text">From Date</span>
-                    </label>
+                    <label for="date_from" class="block text-sm font-medium text-gray-700">From Date</label>
                     <input type="date" id="date_from" name="date_from" value="{{ request('date_from') }}"
-                        class="input input-bordered w-full" />
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex-1">
-                    <label for="date_to" class="label">
-                        <span class="label-text">To Date</span>
-                    </label>
+                    <label for="date_to" class="block text-sm font-medium text-gray-700">To Date</label>
                     <input type="date" id="date_to" name="date_to" value="{{ request('date_to') }}"
-                        class="input input-bordered w-full" />
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
                 </div>
                 <div class="flex gap-2">
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors">
                         <i data-lucide="search" class="w-4 h-4 mr-2"></i>
                         Filter
                     </button>
                     @if (request('date_from') || request('date_to') || request('transaction_code'))
-                        <a href="{{ route('transactions.my', ['tab' => $tab]) }}" class="btn btn-outline">
+                        <a href="{{ route('transactions.my', ['tab' => $tab]) }}" class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100">
                             <i data-lucide="x" class="w-4 h-4"></i>
                         </a>
                     @endif
@@ -173,11 +169,11 @@
                                 'cancelled' => 'Cancelled',
                                 'overdue' => 'Overdue',
                             ]" :variants="[
-                                'draft' => 'badge-ghost',
-                                'in_progress' => 'badge-info',
-                                'completed' => 'badge-success',
-                                'cancelled' => 'badge-error',
-                                'overdue' => 'badge-warning',
+                                'draft' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded',
+                                'in_progress' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-blue-700 bg-blue-100 rounded',
+                                'completed' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-green-700 bg-green-100 rounded',
+                                'cancelled' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-red-700 bg-red-100 rounded',
+                                'overdue' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded',
                             ]" />
                             @if ($transaction->transaction_status === 'completed')
                                 @if ($transaction->receiving_status === 'pending')
@@ -230,11 +226,11 @@
                             @if ($transaction->transaction_status === 'completed' && $transaction->receiving_status)
                                 <div class="mt-1">
                                     @if ($transaction->receiving_status === 'pending')
-                                        <span class="badge badge-warning badge-sm">Awaiting Confirmation</span>
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded">Awaiting Confirmation</span>
                                     @elseif($transaction->receiving_status === 'received')
-                                        <span class="badge badge-success badge-sm">Received</span>
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-green-700 bg-green-100 rounded">Received</span>
                                     @elseif($transaction->receiving_status === 'not_received')
-                                        <span class="badge badge-error badge-sm">Not Received</span>
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-red-700 bg-red-100 rounded">Not Received</span>
                                     @endif
                                 </div>
                             @endif
@@ -256,9 +252,9 @@
                                 'urgent' => 'Urgent',
                                 'highly_urgent' => 'Highly Urgent',
                             ]" :variants="[
-                                'normal' => 'badge-ghost',
-                                'urgent' => 'badge-warning',
-                                'highly_urgent' => 'badge-error',
+                                'normal' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded',
+                                'urgent' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded',
+                                'highly_urgent' => 'inline-flex items-center px-2 py-0.5 text-xs font-semibold text-red-700 bg-red-100 rounded',
                             ]" />
                         </td>
                         <td class="px-4 py-3 text-gray-600 text-sm">
@@ -360,7 +356,7 @@
                             {{-- Cancel Transaction Modal --}}
                             @if ($transaction->transaction_status === 'in_progress')
                                 <x-modal id="cancel-modal-{{ $transaction->id }}" size="md">
-                                    <h3 class="font-bold text-lg text-error mb-4">Cancel Transaction</h3>
+                                    <h3 class="font-bold text-lg text-red-700 mb-4">Cancel Transaction</h3>
                                     <p class="mb-2">Are you sure you want to cancel this transaction?</p>
                                     <p class="text-sm text-gray-500 mb-4">Transaction:
                                         <strong>{{ $transaction->transaction_code }}</strong>
@@ -371,7 +367,7 @@
                                         @csrf
                                         <div class="mb-4">
                                             <label class="block text-sm font-medium text-gray-700 mb-2">
-                                                Reason for Cancellation <span class="text-error">*</span>
+                                                Reason for Cancellation <span class="text-red-600">*</span>
                                             </label>
                                             <textarea name="reason"
                                                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
@@ -379,11 +375,11 @@
                                         </div>
 
                                         <div class="flex justify-end gap-3 mt-6">
-                                            <button type="button" class="btn btn-ghost"
+                                            <button type="button" class="inline-flex items-center px-3 py-2 bg-transparent text-gray-700 hover:bg-gray-100 rounded-lg"
                                                 onclick="window['cancel-modal-{{ $transaction->id }}'].close()">
                                                 Cancel
                                             </button>
-                                            <button type="submit" class="btn btn-error">
+                                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg">
                                                 <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
                                                 Confirm Cancellation
                                             </button>
@@ -402,14 +398,14 @@
                                     </p>
 
                                     <div class="flex justify-end gap-3 mt-6">
-                                        <button type="button" class="btn btn-ghost"
+                                        <button type="button" class="inline-flex items-center px-3 py-2 bg-transparent text-gray-700 hover:bg-gray-100 rounded-lg"
                                             onclick="window['confirm-modal-{{ $transaction->id }}'].close()">
                                             Cancel
                                         </button>
                                         <form action="{{ route('transactions.confirm-received', $transaction) }}"
                                             method="POST" class="inline">
                                             @csrf
-                                            <button type="submit" class="btn btn-success">
+                                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg">
                                                 <i data-lucide="check" class="w-4 h-4 mr-2"></i>
                                                 Confirm Received
                                             </button>
@@ -424,20 +420,18 @@
                                     <form action="{{ route('transactions.mark-not-received', $transaction) }}"
                                         method="POST">
                                         @csrf
-                                        <div class="form-control mb-4">
-                                            <label class="label">
-                                                <span class="label-text">Reason <span class="text-error">*</span></span>
-                                            </label>
-                                            <textarea name="reason" class="textarea textarea-bordered" rows="3"
+                                        <div class="mb-4">
+                                            <label class="block text-sm font-medium text-gray-700">Reason <span class="text-red-600">*</span></label>
+                                            <textarea name="reason" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" rows="3"
                                                 placeholder="Explain why the transaction was not received..." required></textarea>
                                         </div>
 
                                         <div class="flex justify-end gap-3 mt-6">
-                                            <button type="button" class="btn btn-ghost"
+                                            <button type="button" class="inline-flex items-center px-3 py-2 bg-transparent text-gray-700 hover:bg-gray-100 rounded-lg"
                                                 onclick="window['not-received-modal-{{ $transaction->id }}'].close()">
                                                 Cancel
                                             </button>
-                                            <button type="submit" class="btn btn-error">
+                                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg">
                                                 <i data-lucide="x" class="w-4 h-4 mr-2"></i>
                                                 Mark Not Received
                                             </button>

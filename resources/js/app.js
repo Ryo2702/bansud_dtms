@@ -169,7 +169,8 @@ window.lucide = {
                 ClipboardCheck,
                 BarChart3,
                 Archive,
-                Activity
+                Activity,
+                Ban,
             },
         }),
 };

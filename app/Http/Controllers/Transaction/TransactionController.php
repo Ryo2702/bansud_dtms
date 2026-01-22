@@ -189,7 +189,10 @@ class TransactionController extends Controller
                 ->with('error', 'You do not have access to this workflow.');
         }
 
-        $assignStaff = AssignStaff::active()->get();
+        // Only show staff from the user's department
+        $assignStaff = AssignStaff::active()
+            ->where('department_id', $user->department_id)
+            ->get();
         
         // Get departments with head information for workflow editing
         $departments = Department::where('status', true)
@@ -254,7 +257,7 @@ class TransactionController extends Controller
             $user = $request->user();
             
             $workflow = Workflow::findOrFail($validated['workflow_id']);
-            
+
             // Parse workflow_snapshot from JSON string if provided
             if (isset($validated['workflow_snapshot']) && is_string($validated['workflow_snapshot']) && !empty($validated['workflow_snapshot'])) {
                 $validated['workflow_snapshot'] = json_decode($validated['workflow_snapshot'], true);
