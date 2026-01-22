@@ -70,21 +70,34 @@
                     @csrf
 
                     {{-- Transaction Name --}}
+                    @php $txnOptions = \App\Models\Workflow::TRANSACTION_NAMES; @endphp
+
                     <div class="form-control mb-6">
                         <label class="label">
                             <span class="label-text font-medium">Transaction Name</span>
                             <span class="label-text-alt text-error">*</span>
                         </label>
-                        <input type="text" name="transaction_name" 
-                               class="input input-bordered @error('transaction_name') input-error @enderror" 
-                               placeholder="e.g., Business Permit Application"
-                               value="{{ old('transaction_name') }}" 
-                               required>
-                        @error('transaction_name')
-                            <label class="label">
-                                <span class="label-text-alt text-error">{{ $message }}</span>
-                            </label>
-                        @enderror
+
+                        <select name="transaction_name" id="transactionNameSelect" required
+                                class="select select-bordered @error('transaction_name') select-error @enderror">
+                            @foreach($txnOptions as $option)
+                                <option value="{{ $option }}" {{ old('transaction_name', $workflow->transaction_name ?? '') === $option ? 'selected' : '' }}>
+                                    {{ $option === 'other' ? 'Other...' : $option }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <div id="otherTransactionNameWrap" style="display: none;" class="mt-3">
+                            <input type="text" name="transaction_name_other" id="transactionNameOther"
+                                   class="input input-bordered @error('transaction_name_other') input-error @enderror"
+                                   placeholder="Specify transaction name"
+                                   value="{{ old('transaction_name_other', $workflow->transaction_name_other ?? '') }}">
+                            @error('transaction_name_other')
+                                <label class="label">
+                                    <span class="label-text-alt text-error">{{ $message }}</span>
+                                </label>
+                            @enderror
+                        </div>
                     </div>
 
                     {{-- Description --}}
@@ -915,7 +928,7 @@
                                 <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                                 </svg>
-                            `;
+                        `;
                         }
                         html += `
                             <div class="flex flex-col items-center">
@@ -967,6 +980,18 @@
                 const saveBtn = document.getElementById('saveBtn');
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<span class="loading loading-spinner loading-sm"></span> Creating...';
+            });
+
+            function toggleOtherField() {
+                const sel = document.getElementById('transactionNameSelect');
+                const otherWrap = document.getElementById('otherTransactionNameWrap');
+                otherWrap.style.display = sel?.value === 'other' ? 'block' : 'none';
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const sel = document.getElementById('transactionNameSelect');
+                sel?.addEventListener('change', toggleOtherField);
+                toggleOtherField();
             });
         </script>
     @endpush

@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('document_tags', function (Blueprint $table) {
-            $table->boolean('created_by_head')->default(false)->after('status');
-            $table->boolean('created_by_admin')->default(false)->after('created_by_head');
+            $table->boolean('created_by_head')->default(false);
+            $table->boolean('created_by_admin')->default(false);
         });
     }
 

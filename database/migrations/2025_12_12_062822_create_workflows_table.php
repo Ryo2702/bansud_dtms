@@ -13,7 +13,26 @@ return new class extends Migration
     {
         Schema::create('workflows', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->string('transaction_name');
+            $table->enum('transaction_name', [
+                'Purchase Request',
+                'Disbursement Voucher',
+                'Travel Order',
+                'Obligation Request and Status',
+                'Payroll Processing',
+                'Job Order / Contract of Service',
+                'Purchase Order',
+                'Inspection and Acceptance Report',
+                'Property Acknowledgement Receipt',
+                'Liquidation Report',
+                'Infrastructure Project Processing',
+                'Leave Application',
+                'Voucher for Utilities and Services',
+                'Memorandum / Office Order',
+                'Annual Procurement Plan Update',
+                'other'
+            ])->default('Purchase Request');
+
+            $table->string('transaction_name_other')->nullable();
             $table->text('description')->nullable();
             $table->enum('difficulty', ['simple', 'complex', 'highly_technical'])->default('simple');
             $table->json('workflow_config')->nullable();

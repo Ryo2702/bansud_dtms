@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\Departments\DepartmentController;
 use App\Http\Controllers\DocumentTagController;
 use App\Http\Controllers\Admin\TransactionLogController;
 use App\Http\Controllers\Admin\Users\UserController;
+use App\Http\Controllers\Stat\StatController;
 use App\Http\Controllers\Transaction\WorkflowConfigController;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +77,9 @@ Route::middleware(['auth'])->group(function () {
             });
         });
 
-
+        Route::prefix('stats')->name('stats.')->group(function () {
+            Route::get('/workflow-usage', [StatController::class, 'workflowUsage'])->name('workflow-usage');
+            Route::get('/workflow-usage/export', [StatController::class, 'exportWorkflowUsage'])->name('workflow-usage.export');
+        });
     });
 });

@@ -27,6 +27,20 @@ class DatabaseSeeder extends Seeder
                 'status' => true,
             ]
         );
+
+
+        $department = Department::firstOrCreate(
+            ['code' => 'GSO'],
+            [
+                'name' => '
+General Services Office',
+                'description' => ' ',
+                'logo' => null,
+                'status' => true,
+            ]
+        );
+
+
         $employeeIdGenerate = app(UserService::class);
         $adminEmployeeId = $employeeIdGenerate->generate($department, 'Admin');
 
@@ -44,7 +58,6 @@ class DatabaseSeeder extends Seeder
         );
         $admin->assignRole('Admin');
 
-      
 
         $this->call(DepartmentSeeder::class);
     }

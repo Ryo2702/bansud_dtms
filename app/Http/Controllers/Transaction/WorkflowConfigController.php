@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Transaction;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Transaction\WorkflowConfigRequest;
 use App\Models\Department;
 use App\Models\DocumentTag;
 use App\Models\Workflow;
@@ -10,6 +11,7 @@ use App\Services\Transaction\WorkflowConfigService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class WorkflowConfigController extends Controller
 {
@@ -32,7 +34,7 @@ class WorkflowConfigController extends Controller
             ->get();
         $availableDocumentTags = DocumentTag::where('status', true)->get();
 
-        return view('workflows.index', compact('workflows','availableDocumentTags'));
+        return view('workflows.index', compact('workflows', 'availableDocumentTags'));
     }
 
     /**
@@ -40,7 +42,9 @@ class WorkflowConfigController extends Controller
      */
     public function create(Request $request)
     {
-        $departments = Department::where('status', 1)->get();
+        $departments = Department::where('status', 1)
+            ->where('name', '!=', 'System Administrator')
+            ->get();
         $documentTags = DocumentTag::where('status', true)->with('departments')->get();
         $currentConfig = ['steps' => [], 'transitions' => [], 'difficulty' => 'simple'];
 
@@ -50,38 +54,27 @@ class WorkflowConfigController extends Controller
     /**
      * Store a new workflow
      */
-    public function store(Request $request)
+    public function store(WorkflowConfigRequest $request)
     {
-        $request->validate([
-            'transaction_name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'difficulty' => 'required|in:simple,complex,highly_technical',
-            'steps' => 'required|array|min:1',
-            'steps.*.department_id' => 'required|exists:departments,id',
-            'steps.*.document_tags' => 'nullable|array',
-            'steps.*.document_tags.*' => 'exists:document_tags,id',
-        ]);
 
         try {
             DB::beginTransaction();
 
-            // Build the workflow configuration with document tags per step
             $steps = $request->input('steps');
             $config = $this->configService->buildWorkflowConfig($steps);
             $config['difficulty'] = $request->input('difficulty');
 
-            // Validate the configuration
+            // validate config-level rules from service
             $errors = $this->configService->validateConfig($config);
             if (!empty($errors)) {
                 return back()->withErrors(['workflow' => $errors])->withInput();
             }
 
-            // Process origin departments
             $originDepartments = array_values(array_unique(array_map('intval', $request->input('origin_departments', []))));
 
-            // Create the workflow
             $workflow = Workflow::create([
                 'transaction_name' => $request->input('transaction_name'),
+                'transaction_name_other' => $request->input('transaction_name_other'),
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,
@@ -89,7 +82,7 @@ class WorkflowConfigController extends Controller
                 'status' => true,
             ]);
 
-            // Collect all document tags from all steps
+            // Collect and sync document tags (unchanged)
             $allDocumentTags = [];
             foreach ($steps as $stepIndex => $step) {
                 if (isset($step['document_tags']) && is_array($step['document_tags'])) {
@@ -97,11 +90,11 @@ class WorkflowConfigController extends Controller
                         if (!isset($allDocumentTags[$tagId])) {
                             $allDocumentTags[$tagId] = [
                                 'id' => $tagId,
-                                'is_required' => true, // Tags selected in steps are considered required
+                                'is_required' => true,
                                 'steps' => []
                             ];
                         }
-                        $allDocumentTags[$tagId]['steps'][] = $stepIndex + 1; // Store which step uses this tag
+                        $allDocumentTags[$tagId]['steps'][] = $stepIndex + 1;
                     }
                 }
             }
@@ -112,9 +105,7 @@ class WorkflowConfigController extends Controller
 
             DB::commit();
 
-            return redirect()
-                ->route('admin.workflows.index')
-                ->with('success', "Workflow created successfully!");
+            return redirect()->route('admin.workflows.index')->with('success', "Workflow created successfully!");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', $e->getMessage())->withInput();
@@ -126,7 +117,9 @@ class WorkflowConfigController extends Controller
      */
     public function edit(Workflow $workflow)
     {
-        $departments = Department::where('status', 1)->get();
+        $departments = Department::where('status', 1)
+            ->where('name', '!=', 'System Administrator')
+            ->get();
         $documentTags = DocumentTag::where('status', true)->with('departments')->get();
         $currentConfig = $workflow->workflow_config ?? ['steps' => [], 'transitions' => [], 'difficulty' => 'simple'];
 
@@ -145,19 +138,9 @@ class WorkflowConfigController extends Controller
     /**
      * Update workflow configuration
      */
-    public function update(Request $request, Workflow $workflow)
+    public function update(WorkflowConfigRequest $request, Workflow $workflow)
     {
-        $request->validate([
-            'transaction_name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'difficulty' => 'required|in:simple,complex,highly_technical',
-            'steps' => 'required|array|min:1',
-            'steps.*.department_id' => 'required|exists:departments,id',
-            'steps.*.document_tags' => 'nullable|array',
-            'steps.*.document_tags.*' => 'exists:document_tags,id',
-            'origin_departments' => 'nullable|array',
-            'origin_departments.*' => 'exists:departments,id',
-        ]);
+        // Validation handled by WorkflowConfigRequest
 
         try {
             DB::beginTransaction();
@@ -178,6 +161,7 @@ class WorkflowConfigController extends Controller
 
             $workflow->update([
                 'transaction_name' => $request->input('transaction_name'),
+                'transaction_name_other' => $request->input('transaction_name_other'),
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,
@@ -209,9 +193,7 @@ class WorkflowConfigController extends Controller
 
             DB::commit();
 
-            return redirect()
-                ->route('admin.workflows.index')
-                ->with('success', "Workflow '{$workflow->transaction_name}' updated successfully!");
+            return redirect()->route('admin.workflows.index')->with('success', "Workflow '{$workflow->display_transaction_name}' updated successfully!");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', $e->getMessage())->withInput();
