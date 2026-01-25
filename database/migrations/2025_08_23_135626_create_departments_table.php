@@ -15,12 +15,13 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('code', 10)->unique();
-            $table->text('description')->nullable();
             $table->string('logo')->nullable();
             $table->boolean('status')->default(1);
+            $table->boolean('is_archive')->default(false);
             $table->timestamps();
 
             $table->index(['code', 'status']);
+
         });
     }
 

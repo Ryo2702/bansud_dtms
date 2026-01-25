@@ -45,7 +45,7 @@ class User extends Authenticatable
             'is_account_setup' => 'boolean',
         ];
     }
-    
+
     public function isOnline(): bool
     {
         return $this->last_activity && $this->last_activity->gt(now()->subMinutes(1));
@@ -71,8 +71,12 @@ class User extends Authenticatable
         return $query->where('type', 'Head');
     }
 
+    public function scopeByStaff($query)
+    {
+        return $query->where('type', 'Staff');
+    }
     // === NEW VERIFICATION SCOPES ===
-    
+
     public function scopeUnverified($query)
     {
         return $query->whereNull('email_verified_at');
@@ -95,7 +99,7 @@ class User extends Authenticatable
     }
 
     // === VERIFICATION HELPER METHODS ===
-    
+
     public function hasVerifiedEmail(): bool
     {
         return !is_null($this->email_verified_at);
@@ -116,8 +120,8 @@ class User extends Authenticatable
 
     public function isFullyActive(): bool
     {
-        return $this->hasVerifiedEmail() 
-            && $this->hasCompletedSetup() 
+        return $this->hasVerifiedEmail()
+            && $this->hasCompletedSetup()
             && $this->status == 1;
     }
 
@@ -146,11 +150,6 @@ class User extends Authenticatable
         return $this->belongsTo(Department::class);
     }
 
-    public function assignTransactions()
-    {
-        return $this->hasMany(Transaction::class, 'assign_staff_id');
-    }
-
     public function reviews()
     {
         return $this->hasMany(TransactionReviewer::class, 'reviewer_id');
@@ -164,6 +163,11 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->type === 'Admin';
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->type === 'Staff';
     }
 
     public function getIsActiveAttribute(): bool
@@ -187,45 +191,46 @@ class User extends Authenticatable
     }
 
     // === UPDATED FORMATTED ATTRIBUTES ===
-    
+
     public function getVerificationStatusAttribute(): string
     {
         if ($this->trashed()) {
-            return '<span class="badge badge-ghost">Deleted</span>';
+            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Deleted</span>';
         }
-        
+
         if ($this->isFullyActive()) {
-            return '<span class="badge badge-success">🟢 Active</span>';
+            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">🟢 Active</span>';
         }
-        
+
         if ($this->hasVerifiedEmail() && !$this->hasCompletedSetup()) {
-            return '<span class="badge badge-warning">🟡 Setup Incomplete</span>';
+            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">🟡 Setup Incomplete</span>';
         }
-        
+
         if (!$this->hasVerifiedEmail()) {
             if ($this->isTokenExpired()) {
-                return '<span class="badge badge-error">🔴 Expired</span>';
+                return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">🔴 Expired</span>';
             }
-            return '<span class="badge badge-error">🔴 Pending</span>';
+            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">🔴 Pending</span>';
         }
-        
-        return '<span class="badge badge-ghost">Inactive</span>';
+
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Inactive</span>';
     }
 
     public function getFormattedTypeAttribute(): string
     {
         return match ($this->type) {
-            'Admin' => '<span class="badge badge-error">Admin</span>',
-            'Head' => '<span class="badge badge-warning">Head</span>',
-            default => '<span class="badge badge-warning">'.$this->type.'</span>'
+            'Admin' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Admin</span>',
+            'Head' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Head</span>',
+            'Staff' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Staff</span>',
+            default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">'.$this->type.'</span>'
         };
     }
 
     public function getFormattedStatusAttribute(): string
     {
         return $this->status
-            ? '<span class="badge badge-success">Active</span>'
-            : '<span class="badge badge-error">Inactive</span>';
+            ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Active</span>'
+            : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Inactive</span>';
     }
 
     public function hasValidMunicipalId(): bool
@@ -261,7 +266,7 @@ class User extends Authenticatable
         if ($this->avatar) {
             return asset('storage/' . $this->avatar);
         }
-        
+
         // Default avatar based on user type
         return $this->getDefaultAvatar();
     }
@@ -279,7 +284,7 @@ class User extends Authenticatable
             'Staff' => '3b82f6',
             default => '6b7280'
         };
-        
+
         return "https://ui-avatars.com/api/?name={$name}&background={$background}&color=fff&size=200";
     }
 }

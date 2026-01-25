@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('password');
             $table->string('avatar')->nullable();
             $table->unsignedBigInteger('department_id')->nullable();
-            $table->enum('type', ['Head', 'Admin'])->default('Head');
+            $table->enum('type', ['Head', 'Admin', 'Staff'])->default('Staff');
             $table->timestamp('last_activity')->nullable();
             $table->boolean('status')->default(1);
             $table->rememberToken();

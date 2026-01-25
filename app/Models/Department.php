@@ -19,6 +19,7 @@ class Department extends Model
         'description',
         'logo',
         'status',
+        'is_archive',
     ];
 
     protected function casts(): array
@@ -124,7 +125,7 @@ class Department extends Model
     }
 
     public function getWorkflowsWithTags() {
-        
+
         return Workflow::whereHas('documentTags', function ($query) {
             $query->where('department_id', $this->id);
         });

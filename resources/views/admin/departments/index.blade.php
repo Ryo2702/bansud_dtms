@@ -84,102 +84,6 @@
         </x-data-table>
     </div>
 
-    {{-- Create Department Modal --}}
-    <x-modal id="departmentModal" title="Create Department" size="lg">
-        <form id="departmentForm" action="{{ route('admin.departments.store') }}" method="POST"
-            enctype="multipart/form-data" class="space-y-4">
-            @csrf
-
-            {{-- Logo Field --}}
-            <div class="form-control">
-                <label class="label">
-                    <span class="label-text font-medium">Department Logo</span>
-                </label>
-                <input type="file" id="logo" name="logo" accept="image/*"
-                    class="file-input file-input-bordered" />
-                <label class="label">
-                    <span class="label-text-alt">Accepted formats: JPG, PNG, GIF (Max 2MB)</span>
-                </label>
-                @error('logo')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
-
-            {{-- Name Field --}}
-            <div class="form-control">
-                <label class="label">
-                    <span class="label-text font-medium">Department Name</span>
-                </label>
-                <input id="name" name="title" placeholder="Enter department name" class="input input-bordered">
-                @error('name')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
-
-            {{-- Description Field --}}
-            <div class="form-control">
-                <label class="label">
-                    <span class="label-text font-medium">Description</span>
-                </label>
-                <textarea id="description" name="description" rows="3" placeholder="Enter department description"
-                    class="textarea textarea-bordered"></textarea>
-                @error('description')
-                    <label class="label">
-                        <span class="label-text-alt text-error">{{ $message }}</span>
-                    </label>
-                @enderror
-            </div>
-
-
-            {{-- Status Field --}}
-            <div class="form-control">
-                <label class="cursor-pointer label">
-                    <input type="checkbox" id="status" name="status" value="1" checked
-                        class="checkbox checkbox-primary" />
-                    <span class="label-text ml-2">Active</span>
-                </label>
-            </div>
-
-            {{-- Document Tags Field --}}
-            @if (isset($availableDocumentTags) && $availableDocumentTags->count() > 0)
-                <div class="form-control">
-                    <label class="label">
-                        <span class="label-text font-medium">Attach Document Tags</span>
-                        <span class="label-text-alt text-gray-500">Optional</span>
-                    </label>
-                    <div class="border rounded-lg p-3 bg-gray-50 max-h-48 overflow-y-auto">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            @foreach ($availableDocumentTags as $tag)
-                                <label
-                                    class="flex items-center gap-2 cursor-pointer p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
-                                    <input type="checkbox" name="document_tags[]" value="{{ $tag->id }}"
-                                        class="checkbox checkbox-sm checkbox-primary">
-                                    <span class="text-sm">{{ $tag->name }}</span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
-                    <label class="label">
-                        <span class="label-text-alt">Select document tags to associate with this department</span>
-                    </label>
-                </div>
-            @endif
-        </form>
-
-        @slot('actions')
-            <button type="button" class="btn btn-ghost" onclick="departmentModal.close()">
-                Cancel
-            </button>
-            <button type="submit" form="departmentForm" class="btn btn-primary" id="submitBtn">
-                Create Department
-            </button>
-        @endslot
-    </x-modal>
-
     {{-- Edit Department Modal --}}
     <x-modal id="editDepartmentModal" title="Edit Department" size="lg">
         <form id="editDepartmentForm" method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -617,7 +521,7 @@
                                                 <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').content}">
                                                 <input type="hidden" name="_method" value="DELETE">
                                                 <input type="hidden" name="user_id" value="${user.id}">
-                                                <button type="submit" 
+                                                <button type="submit"
                                                         onclick="return confirm('Remove this user from the department?')"
                                                         class="btn btn-error btn-sm">
                                                     Remove

@@ -22,7 +22,6 @@ class DatabaseSeeder extends Seeder
             ['code' => 'ADM'],
             [
                 'name' => 'System Administrator',
-                'description' => 'Default department for Admin users',
                 'logo' => null,
                 'status' => true,
             ]

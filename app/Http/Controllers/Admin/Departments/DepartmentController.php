@@ -39,46 +39,6 @@ class DepartmentController extends Controller
         return view('admin.departments.index', compact('departments', 'availableDocumentTags'));
     }
 
-    /**
-     * @param DepartmentRequest|\Illuminate\Http\Request $request
-     */
-    public function store(DepartmentRequest $request)
-    {
-        try {
-
-            $code = $this->generateCodeTitle($request->input('title'));
-
-            $data = [
-                'name' => $request->input('title'),
-                'code' => $code,
-                'description' => $request->input('description'),
-                'status' => $request->has('status') ? 1 : 0
-            ];
-
-            if ($request->hasFile('logo')) {
-                $logoPath = $request->file('logo')->store('departments/logos', 'public');
-                $data['logo'] = $logoPath;
-            }
-
-            $department = Department::create($data);
-
-            // Sync document tags (many-to-many)
-            if ($request->has('document_tags')) {
-                $tagIds = array_filter($request->input('document_tags', []));
-                $department->documentTags()->sync($tagIds);
-            }
-
-            return redirect()
-                ->route('admin.departments.index')
-                ->with('success', 'Department created successfully.');
-        } catch (\Exception $e) {
-            Log::error('Department creation failed: ' . $e->getMessage());
-            return back()
-                ->withInput()
-                ->with('error', 'Department creation failed.');
-        }
-    }
-
     public function edit($id)
     {
         $department = Department::findOrFail($id);
@@ -143,7 +103,7 @@ class DepartmentController extends Controller
 
             $tagIds = array_filter($request->input('document_tags', []));
             $department->documentTags()->sync($tagIds);
-            
+
             return redirect()
                 ->route('admin.departments.index')
                 ->with('success', 'Department updated successfully');
@@ -154,42 +114,6 @@ class DepartmentController extends Controller
                 ->with('error', 'Department update failed');
         }
     }
-
-    private function generateCodeTitle(string $title): string
-    {
-        $words = explode(' ', $title);
-        $code = '';
-
-        foreach ($words as $word) {
-            if (!empty($word)) {
-                $code .= strtoupper(substr($word, 0, 1));
-            }
-        }
-
-        return $code ?: 'DEPT';
-    }
-
-    public function users($id)
-    {
-        $department = Department::findOrFail($id);
-        $users = $department->users()->paginate(10);
-        $availableUsers = User::whereNull('department_id')
-            ->where('name', 'not like', '%Admin%')
-            ->orWhere('department_id', '!=', $id)
-            ->get();
-
-
-        return response()->json([
-            'department' => [
-                'id' => $department->id,
-                'name'  => $department->name,
-                'code' => $department->code
-            ],
-            'users' => $users,
-            'available_users' => $availableUsers
-        ]);
-    }
-
 
     public function assignUser(Request $request, $id)
     {
