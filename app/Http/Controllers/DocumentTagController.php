@@ -51,16 +51,13 @@ class DocumentTagController extends Controller
     public function create()
     {
         $departments = Department::where('status', 1)->get();
-        
+
         // Return JSON for AJAX/modal request
         if (request()->wantsJson() || request()->ajax()) {
             return response()->json([
                 'departments' => $departments
             ]);
         }
-        
-        // Fallback to view if needed
-        return view('admin.document-tags.create', compact('departments'));
     }
 
     /**
@@ -71,7 +68,6 @@ class DocumentTagController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'slug' => 'nullable|string|max:255|unique:document_tags,slug',
-            'description' => 'nullable|string',
             'department_ids' => 'nullable|array',
             'department_ids.*' => 'exists:departments,id',
         ]);
@@ -79,7 +75,7 @@ class DocumentTagController extends Controller
         try {
             // Generate slug from name if not provided
             $slug = $request->input('slug') ?: Str::slug($request->input('name'));
-            
+
             // Ensure unique slug
             $originalSlug = $slug;
             $count = 1;
@@ -92,7 +88,7 @@ class DocumentTagController extends Controller
             $user = Auth::user();
             $createdByHead = false;
             $createdByAdmin = false;
-            
+
             if ($user && $user->hasRole('Admin')) {
                 $createdByAdmin = true;
             } elseif ($user && $user->hasRole('Department Head')) {
@@ -102,7 +98,6 @@ class DocumentTagController extends Controller
             $documentTag = DocumentTag::create([
                 'name' => $request->input('name'),
                 'slug' => $slug,
-                'description' => $request->input('description'),
                 'status' => $request->has('status') ? true : false,
                 'created_by_head' => $createdByHead,
                 'created_by_admin' => $createdByAdmin,
@@ -131,7 +126,7 @@ class DocumentTagController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             // Return JSON error for AJAX/modal request
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -158,7 +153,6 @@ class DocumentTagController extends Controller
             'id' => $documentTag->id,
             'name' => $documentTag->name,
             'slug' => $documentTag->slug,
-            'description' => $documentTag->description,
             'status' => $documentTag->status,
             'departments' => $documentTag->departments,
             'workflows' => $documentTag->workflows,
@@ -173,14 +167,13 @@ class DocumentTagController extends Controller
      */
     public function edit(DocumentTag $documentTag)
     {
-        
+
         $documentTag->load('departments');
-        
+
         return response()->json([
             'id' => $documentTag->id,
             'name' => $documentTag->name,
             'slug' => $documentTag->slug,
-            'description' => $documentTag->description,
             'department_ids' => $documentTag->departments->pluck('id')->toArray(),
             'status' => $documentTag->status,
         ]);
@@ -193,7 +186,6 @@ class DocumentTagController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
             'department_ids' => 'nullable|array',
             'department_ids.*' => 'exists:departments,id',
             'status' => 'boolean',
@@ -202,7 +194,6 @@ class DocumentTagController extends Controller
         try {
             $data = [
                 'name' => $request->input('name'),
-                'description' => $request->input('description'),
                 'status' => $request->boolean('status', true),
             ];
 
@@ -238,7 +229,7 @@ class DocumentTagController extends Controller
                 ->with('success', 'Document tag updated successfully.');
         } catch (\Exception $e) {
             Log::error('Document tag update failed: ' . $e->getMessage());
-            
+
             // Return JSON error for AJAX/modal request
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([

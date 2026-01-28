@@ -8,8 +8,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Helpers\NotificationHelper;
 use Illuminate\Support\Facades\DB;
-
-use function Symfony\Component\Clock\now;
+use Carbon\Carbon;
 
 class TrasactionService
 {
@@ -88,15 +87,14 @@ class TrasactionService
         return DB::transaction(function () use ($data, $creator) {
             $workflow = Workflow::findOrFail($data['workflow_id']);
 
-            // Use custom workflow_snapshot if provided (Head user modified it)
-            // Otherwise use the default from workflow
-            $workflowSnapshot = $data['workflow_snapshot'] ?? $workflow->workflow_config;
-            
+            // Always use the default workflow config from the workflow template
+            $workflowSnapshot = $workflow->workflow_config;
+
             // Normalize steps - ensure order is set based on array index
             if (isset($workflowSnapshot['steps'])) {
                 $workflowSnapshot['steps'] = $this->normalizeWorkflowSteps($workflowSnapshot['steps']);
             }
-            
+
             // Calculate total steps from the snapshot
             $workflowSteps = $workflowSnapshot['steps'] ?? $workflow->getWorkflowSteps();
             $totalSteps = count($workflowSteps);
@@ -114,6 +112,20 @@ class TrasactionService
                 })->toArray();
             }
 
+            // Parse requested_by field (format: user_X or staff_X)
+            $requestedByUserId = $creator->id;
+            $requestedByStaffId = null;
+
+            if (isset($data['requested_by'])) {
+                if (preg_match('/^user_(\d+)$/', $data['requested_by'], $matches)) {
+                    $requestedByUserId = $matches[1];
+                } elseif (preg_match('/^staff_(\d+)$/', $data['requested_by'], $matches)) {
+                    $requestedByStaffId = $matches[1];
+                    // For staff, we still need a user_id, so keep creator's ID
+                    $requestedByUserId = $creator->id;
+                }
+            }
+
             $transaction = Transaction::create([
                 'transaction_code' => Transaction::generateTransactionCode(),
                 'workflow_id' => $data['workflow_id'],
@@ -124,8 +136,11 @@ class TrasactionService
                 'origin_department_id' => $data['department_id'] ?? $creator->department_id,
                 'level_of_urgency' => $data['level_of_urgency'] ?? 'normal',
                 'created_by' => $creator->id,
+                'requested_by' => $requestedByUserId,
+                'requested_by_staff_id' => $requestedByStaffId,
                 'current_workflow_step' => 1,
-                'submitted_at' => now(),
+                'submitted_at' => Carbon::now(),
+                'due_date' => Carbon::now()->addDays($workflow->getTotalEstimatedDays()),
                 'custom_document_tags' => $customDocumentTags
             ]);
 
@@ -134,7 +149,7 @@ class TrasactionService
             // Create initial reviewer based on the workflow_snapshot (could be customized by Head)
             $this->createInitialReviewer($transaction, $workflowSteps);
 
-            return $transaction->fresh(['workflow', 'creator', 'department', 'reviewers']);
+            return $transaction->fresh(['workflow', 'creator', 'requester', 'requestedByStaff', 'department', 'reviewers']);
         });
     }
 
@@ -157,27 +172,6 @@ class TrasactionService
 
             if (isset($data['department_id'])) {
                 $updateData['department_id'] = $data['department_id'];
-            }
-
-            // Allow workflow_snapshot update only if transaction is still at initial state (step 1)
-            if (isset($data['workflow_snapshot']) && (int) $transaction->current_workflow_step === 1) {
-                $newSnapshot = $data['workflow_snapshot'];
-                
-                // Normalize steps - ensure order is set based on array index
-                if (isset($newSnapshot['steps'])) {
-                    $newSnapshot['steps'] = $this->normalizeWorkflowSteps($newSnapshot['steps']);
-                }
-                
-                $newSteps = $newSnapshot['steps'] ?? [];
-                $updateData['workflow_snapshot'] = $newSnapshot;
-                $updateData['total_workflow_steps'] = count($newSteps);
-                
-                // Check if first step's department changed - need to update reviewer
-                $oldSteps = $transaction->workflow_snapshot['steps'] ?? [];
-                if ($this->hasFirstStepChanged($oldSteps, $newSteps)) {
-                    // Delete current pending reviewer and create new one based on new first step
-                    $this->recreateInitialReviewer($transaction, $newSteps);
-                }
             }
 
             if (!empty($updateData)) {
@@ -208,7 +202,7 @@ class TrasactionService
     {
         $oldFirstDept = $oldSteps[0]['department_id'] ?? null;
         $newFirstDept = $newSteps[0]['department_id'] ?? null;
-        
+
         return $oldFirstDept != $newFirstDept;
     }
 
@@ -221,7 +215,7 @@ class TrasactionService
         $transaction->reviewers()
             ->where('status', 'pending')
             ->delete();
-        
+
         // Create new reviewer based on updated first step
         $this->createInitialReviewer($transaction, $workflowSteps);
     }
@@ -231,6 +225,8 @@ class TrasactionService
         return $transaction->load([
             'workflow',
             'creator',
+            'requester',
+            'requestedByStaff',
             'department',
             'assignStaff',
             'reviewers.reviewer',
@@ -289,16 +285,17 @@ class TrasactionService
         $dueDate = $this->calculateDueDate($firstStep);
 
         $reviewerId = $this->getReviewerForDepartment($firstStep['department_id']);
-        
+
         $reviewer = TransactionReviewer::create([
             'transaction_id' => $transaction->id,
             'reviewer_id' => $reviewerId,
             'department_id' => $firstStep['department_id'],
+            'requested_by' => $transaction->requested_by,
             'status' => 'pending',
             'due_date' => $dueDate,
             'iteration_number' => 1,
         ]);
-        
+
         // Send notification to the initial reviewer
         $reviewerUser = User::find($reviewerId);
         if ($reviewerUser) {
@@ -320,18 +317,19 @@ class TrasactionService
         $dueDate = $this->calculateDueDate($nextStep);
 
         $reviewerId = $this->getReviewerForDepartment($nextStep['department_id']);
-        
+
         $reviewer = TransactionReviewer::create([
             'transaction_id' => $transaction->id,
             'reviewer_id' => $reviewerId,
             'department_id' => $nextStep['department_id'],
+            'requested_by' => $transaction->requested_by,
             'status' => 'pending',
             'due_date' => $dueDate,
             'iteration_number' => $transaction->revision_number,
         ]);
 
         $transaction->increment('current_workflow_step');
-        
+
         // Send notification to the next reviewer
         $reviewerUser = User::find($reviewerId);
         if ($reviewerUser) {
@@ -361,7 +359,7 @@ class TrasactionService
 
         $currentReviewer->update([
             'status' => $statusMap[$action] ?? 'pending',
-            'reviewed_at' => now(),
+            'reviewed_at' => Carbon::now(),
             'rejection_reason' => $action === 'reject' ? $remarks : null,
         ]);
     }
@@ -371,7 +369,7 @@ class TrasactionService
         $value = $step['process_time_value'] ?? 3;
         $unit = $step['process_time_unit'] ?? 'minutes';
 
-        $dueDate = now();
+        $dueDate = Carbon::now();
 
         return match ($unit) {
             'days' => $dueDate->modify("+{$value} days"),

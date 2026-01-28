@@ -11,7 +11,8 @@
                         <li>Configure</li>
                     </ul>
                 </nav>
-                <h1 class="text-2xl font-bold text-gray-900">Edit Workflow: <span class="text-primary">{{ $workflow->id }}</span></h1>
+                <h1 class="text-2xl font-bold text-gray-900">Edit Workflow: <span
+                        class="text-primary">{{ $workflow->id }}</span></h1>
                 <p class="text-gray-600 mt-1">{{ $workflow->transaction_name }}</p>
             </div>
         </div>
@@ -74,15 +75,20 @@
                     {{-- Transaction Name --}}
                     <div class="form-control mb-6">
                         <label class="label">
-                            <span class="label-text font-medium">Transaction Name</span>
+                            <span class="label-text font-medium">Transaction Type</span>
                             <span class="label-text-alt text-error">*</span>
                         </label>
-                        <input type="text" name="transaction_name" 
-                               class="input input-bordered @error('transaction_name') input-error @enderror" 
-                               placeholder="e.g., Business Permit Application"
-                               value="{{ old('transaction_name', $workflow->transaction_name) }}" 
-                               required>
-                        @error('transaction_name')
+                        <select name="transaction_type_id" required
+                            class="select select-bordered @error('transaction_type_id') select-error @enderror">
+                            <option value="">Select transaction type...</option>
+                            @foreach ($transactionTypes as $type)
+                                <option value="{{ $type->id }}"
+                                    {{ old('transaction_type_id', $workflow->transaction_type_id) == $type->id ? 'selected' : '' }}>
+                                    {{ $type->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('transaction_type_id')
                             <label class="label">
                                 <span class="label-text-alt text-error">{{ $message }}</span>
                             </label>
@@ -103,31 +109,35 @@
                         <div class="flex items-center justify-between mb-3">
                             <div>
                                 <h4 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                     </svg>
                                     Origin Departments
                                 </h4>
-                                <p class="text-xs text-gray-500 mt-1">Select departments where this transaction can originate. The workflow will be visible to all selected departments.</p>
+                                <p class="text-xs text-gray-500 mt-1">Select departments where this transaction can
+                                    originate. The workflow will be visible to all selected departments.</p>
                             </div>
                             <span id="originDeptCount" class="badge badge-info badge-sm">0 selected</span>
                         </div>
-                        
+
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
-                            @foreach($departments as $department)
-                                <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
-                                    <input type="checkbox" 
-                                           name="origin_departments[]" 
-                                           value="{{ $department->id }}" 
-                                           class="checkbox checkbox-sm checkbox-info origin-dept-checkbox"
-                                           {{ in_array($department->id, old('origin_departments', $originDepartmentIds ?? [])) ? 'checked' : '' }}>
-                                    <span class="text-sm truncate" title="{{ $department->name }}">{{ $department->name }}</span>
+                            @foreach ($departments as $department)
+                                <label
+                                    class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
+                                    <input type="checkbox" name="origin_departments[]" value="{{ $department->id }}"
+                                        class="checkbox checkbox-sm checkbox-info origin-dept-checkbox"
+                                        {{ in_array($department->id, old('origin_departments', $originDepartmentIds ?? [])) ? 'checked' : '' }}>
+                                    <span class="text-sm truncate"
+                                        title="{{ $department->name }}">{{ $department->name }}</span>
                                 </label>
                             @endforeach
                         </div>
 
                         {{-- Selected Origin Departments Summary --}}
-                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-blue-200" style="display: none;">
+                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-blue-200"
+                            style="display: none;">
                             <h5 class="text-xs font-medium text-gray-600 mb-1">Selected Origin Departments:</h5>
                             <div id="originDeptList" class="flex flex-wrap gap-1">
                                 {{-- Populated by JS --}}
@@ -178,57 +188,64 @@
                     <div class="mt-6 pt-6 border-t border-gray-200">
                         <h3 class="text-lg font-semibold text-gray-900 mb-2">Document Tags</h3>
                         <p class="text-sm text-gray-500 mb-4">Select document tags required for this workflow.</p>
-                        
+
                         <div id="documentTagsContainer" class="space-y-4">
-                            @if($documentTags->count() > 0)
+                            @if ($documentTags->count() > 0)
                                 <div class="border rounded-lg p-4 bg-gray-50">
                                     <div class="flex items-center justify-between mb-3">
                                         <h4 class="font-medium text-gray-900 flex items-center gap-2">
-                                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                                             </svg>
                                             Available Document Tags
                                         </h4>
                                         <span class="badge badge-ghost badge-sm">{{ $documentTags->count() }} tags</span>
                                     </div>
-                                    
+
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        @foreach($documentTags as $tag)
+                                        @foreach ($documentTags as $tag)
                                             @php
                                                 $isSelected = $selectedTags->contains('id', $tag->id);
-                                                $isRequired = $selectedTags->where('id', $tag->id)->first()['is_required'] ?? false;
+                                                $isRequired =
+                                                    $selectedTags->where('id', $tag->id)->first()['is_required'] ??
+                                                    false;
                                             @endphp
-                                            <div class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
+                                            <div
+                                                class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
                                                 <label class="flex items-center gap-2 cursor-pointer flex-1">
-                                                    <input type="checkbox" 
-                                                           name="document_tags[{{ $loop->index }}][id]" 
-                                                           value="{{ $tag->id }}" 
-                                                           class="checkbox checkbox-sm checkbox-primary document-tag-checkbox"
-                                                           data-tag-id="{{ $tag->id }}"
-                                                           data-department-ids="{{ $tag->departments->pluck('id')->join(',') }}"
-                                                           {{ $isSelected ? 'checked' : '' }}>
+                                                    <input type="checkbox" name="document_tags[{{ $loop->index }}][id]"
+                                                        value="{{ $tag->id }}"
+                                                        class="checkbox checkbox-sm checkbox-primary document-tag-checkbox"
+                                                        data-tag-id="{{ $tag->id }}"
+                                                        data-department-ids="{{ $tag->departments->pluck('id')->join(',') }}"
+                                                        {{ $isSelected ? 'checked' : '' }}>
                                                     <div>
                                                         <span class="text-sm">{{ $tag->name }}</span>
-                                                        @if($tag->departments->count() > 0)
+                                                        @if ($tag->departments->count() > 0)
                                                             <div class="flex flex-wrap gap-1 mt-1">
-                                                                @foreach($tag->departments->take(2) as $dept)
-                                                                    <span class="badge badge-ghost badge-xs">{{ $dept->name }}</span>
+                                                                @foreach ($tag->departments->take(2) as $dept)
+                                                                    <span
+                                                                        class="badge badge-ghost badge-xs">{{ $dept->name }}</span>
                                                                 @endforeach
-                                                                @if($tag->departments->count() > 2)
-                                                                    <span class="badge badge-ghost badge-xs">+{{ $tag->departments->count() - 2 }}</span>
+                                                                @if ($tag->departments->count() > 2)
+                                                                    <span
+                                                                        class="badge badge-ghost badge-xs">+{{ $tag->departments->count() - 2 }}</span>
                                                                 @endif
                                                             </div>
                                                         @endif
                                                     </div>
                                                 </label>
-                                                <label class="flex items-center gap-1 cursor-pointer" title="Mark as required">
-                                                    <input type="checkbox" 
-                                                           name="document_tags[{{ $loop->index }}][is_required]" 
-                                                           value="1" 
-                                                           class="checkbox checkbox-xs checkbox-warning required-checkbox"
-                                                           data-tag-id="{{ $tag->id }}"
-                                                           {{ $isSelected ? '' : 'disabled' }}
-                                                           {{ $isRequired ? 'checked' : '' }}>
+                                                <label class="flex items-center gap-1 cursor-pointer"
+                                                    title="Mark as required">
+                                                    <input type="checkbox"
+                                                        name="document_tags[{{ $loop->index }}][is_required]"
+                                                        value="1"
+                                                        class="checkbox checkbox-xs checkbox-warning required-checkbox"
+                                                        data-tag-id="{{ $tag->id }}"
+                                                        {{ $isSelected ? '' : 'disabled' }}
+                                                        {{ $isRequired ? 'checked' : '' }}>
                                                     <span class="text-xs text-gray-500">Required</span>
                                                 </label>
                                             </div>
@@ -237,11 +254,14 @@
                                 </div>
                             @else
                                 <div class="text-center py-6 text-gray-500">
-                                    <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                                    <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                                     </svg>
                                     <p>No document tags available.</p>
-                                    <a href="{{ route('admin.document-tags.index') }}" class="btn btn-sm btn-primary mt-2">
+                                    <a href="{{ route('admin.document-tags.index') }}"
+                                        class="btn btn-sm btn-primary mt-2">
                                         Manage Document Tags
                                     </a>
                                 </div>
@@ -249,7 +269,8 @@
                         </div>
 
                         {{-- Selected Tags Summary --}}
-                        <div id="selectedTagsSummary" class="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20" style="{{ $selectedTags->count() > 0 ? '' : 'display: none;' }}">
+                        <div id="selectedTagsSummary" class="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20"
+                            style="{{ $selectedTags->count() > 0 ? '' : 'display: none;' }}">
                             <h5 class="text-sm font-medium text-gray-700 mb-2">Selected Tags:</h5>
                             <div id="selectedTagsList" class="flex flex-wrap gap-2">
                                 {{-- Populated by JS --}}
@@ -261,7 +282,8 @@
                         <a href="{{ route('admin.workflows.index') }}" class="btn btn-ghost">Cancel</a>
                         <button type="submit" class="btn btn-primary" id="saveBtn">
                             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7" />
                             </svg>
                             Save Workflow
                         </button>
@@ -278,6 +300,14 @@
                     <h4 class="text-sm font-medium text-gray-700 mb-3">Visual Flow</h4>
                     <div id="visualFlow" class="flex flex-wrap items-center gap-2">
                         <span class="text-gray-400 text-sm">Add steps to see the flow</span>
+                    </div>
+                </div>
+
+                {{-- Step Details --}}
+                <div class="mt-6">
+                    <h4 class="text-sm font-medium text-gray-700 mb-3">Step Details</h4>
+                    <div id="stepDetails" class="space-y-3">
+                        <span class="text-gray-400 text-sm">Add steps to see details</span>
                     </div>
                 </div>
 
@@ -324,7 +354,7 @@
             function toggleCollapse(index) {
                 const content = document.querySelector(`.collapse-content-${index}`);
                 const chevron = document.querySelector(`.chevron-icon-${index}`);
-                
+
                 if (content && chevron) {
                     content.classList.toggle('hidden');
                     chevron.classList.toggle('rotate-180');
@@ -337,17 +367,18 @@
                 const container = document.getElementById('connectedDepartments');
 
                 if (!container || selectedCheckboxes.length === 0) {
-                    if (container) container.innerHTML = '<span class="text-gray-400 text-sm">Select document tags to see connected departments</span>';
+                    if (container) container.innerHTML =
+                        '<span class="text-gray-400 text-sm">Select document tags to see connected departments</span>';
                     return;
                 }
 
                 const departmentTagMap = new Map();
-                
+
                 selectedCheckboxes.forEach(checkbox => {
                     const tagId = checkbox.dataset.tagId;
                     const stepIndex = checkbox.dataset.stepIndex;
                     const tag = documentTags.find(t => t.id == tagId);
-                    
+
                     if (tag && tag.departments && tag.departments.length > 0) {
                         tag.departments.forEach(dept => {
                             if (!departmentTagMap.has(dept.id)) {
@@ -368,7 +399,7 @@
                 departmentTagMap.forEach((info, deptId) => {
                     const stepsArray = Array.from(info.steps).sort((a, b) => a - b);
                     const stepsText = stepsArray.map(s => `Step ${s}`).join(', ');
-                    
+
                     html += `
                         <div class="p-2 bg-white rounded border border-gray-200">
                             <div class="flex items-center justify-between">
@@ -388,15 +419,16 @@
                 document.querySelectorAll('.document-tag-checkbox').forEach(checkbox => {
                     checkbox.addEventListener('change', function() {
                         const tagId = this.dataset.tagId;
-                        const requiredCheckbox = document.querySelector(`.required-checkbox[data-tag-id="${tagId}"]`);
-                        
+                        const requiredCheckbox = document.querySelector(
+                            `.required-checkbox[data-tag-id="${tagId}"]`);
+
                         if (requiredCheckbox) {
                             requiredCheckbox.disabled = !this.checked;
                             if (!this.checked) {
                                 requiredCheckbox.checked = false;
                             }
                         }
-                        
+
                         updateSelectedTagsSummary();
                     });
                 });
@@ -422,7 +454,7 @@
                     const tagId = checkbox.dataset.tagId;
                     const tag = documentTags.find(t => t.id == tagId);
                     const isRequired = document.querySelector(`.required-checkbox[data-tag-id="${tagId}"]`)?.checked;
-                    
+
                     if (tag) {
                         const badge = document.createElement('span');
                         badge.className = `badge ${isRequired ? 'badge-warning' : 'badge-primary'} gap-1`;
@@ -459,17 +491,21 @@
                 if (documentTags && documentTags.length > 0) {
                     const tagCheckboxes = documentTags.map(tag => {
                         const isChecked = selectedTags.includes(tag.id);
-                        const deptBadges = tag.departments && tag.departments.length > 0 
-                            ? tag.departments.slice(0, 2).map(d => `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">${d.name}</span>`).join('') +
-                              (tag.departments.length > 2 ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">+${tag.departments.length - 2}</span>` : '')
-                            : '';
-                        
+                        const deptBadges = tag.departments && tag.departments.length > 0 ?
+                            tag.departments.slice(0, 2).map(d =>
+                                `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">${d.name}</span>`
+                                ).join('') +
+                            (tag.departments.length > 2 ?
+                                `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">+${tag.departments.length - 2}</span>` :
+                                '') :
+                            '';
+
                         return `
                             <div class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors">
                                 <label class="flex items-center gap-2 cursor-pointer flex-1">
-                                    <input type="checkbox" 
-                                           name="steps[${index}][document_tags][]" 
-                                           value="${tag.id}" 
+                                    <input type="checkbox"
+                                           name="steps[${index}][document_tags][]"
+                                           value="${tag.id}"
                                            class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 step-tag-checkbox"
                                            data-step-index="${index}"
                                            data-tag-id="${tag.id}"
@@ -482,10 +518,10 @@
                             </div>
                         `;
                     }).join('');
-                    
+
                     tagsHtml = `
                         <div class="mt-3 bg-gray-100 rounded-lg border border-gray-200">
-                            <button type="button" 
+                            <button type="button"
                                     class="w-full px-4 py-3 text-sm font-medium flex items-center justify-between cursor-pointer hover:bg-gray-200 transition-colors rounded-t-lg"
                                     onclick="toggleCollapse(${index})">
                                 <div class="flex items-center gap-2">
@@ -566,11 +602,11 @@
                                 <label class="label">
                                     <span class="label-text font-medium">Process Time</span>
                                 </label>
-                                <input type="number" 
-                                       name="steps[${index}][process_time_value]" 
-                                       class="input input-bordered input-sm process-time-value" 
-                                       value="${processTimeValue}" 
-                                       min="1" 
+                                <input type="number"
+                                       name="steps[${index}][process_time_value]"
+                                       class="input input-bordered input-sm process-time-value"
+                                       value="${processTimeValue}"
+                                       min="1"
                                        required
                                        placeholder="e.g., 3">
                             </div>
@@ -592,12 +628,12 @@
                                 <span class="label-text font-medium">Instructions/Notes</span>
                                 <span class="label-text-alt text-gray-400">Optional</span>
                             </label>
-                            <textarea name="steps[${index}][notes]" 
-                                      class="textarea textarea-bordered textarea-sm step-notes" 
-                                      rows="2" 
+                            <textarea name="steps[${index}][notes]"
+                                      class="textarea textarea-bordered textarea-sm step-notes"
+                                      rows="2"
                                       placeholder="e.g., Review budget allocation and verify fund availability...">${notes}</textarea>
                         </div>
-                        
+
                         ${tagsHtml}
                     </div>
                 `;
@@ -754,6 +790,7 @@
                 if (typeof updateConnectedDepartments === 'function') {
                     updateConnectedDepartments();
                 }
+                updateStepDetails();
             });
 
             // Origin Departments functionality
@@ -783,7 +820,7 @@
                 selectedCheckboxes.forEach(checkbox => {
                     const deptId = checkbox.value;
                     const dept = departments.find(d => d.id == deptId);
-                    
+
                     if (dept) {
                         const badge = document.createElement('span');
                         badge.className = 'badge badge-info gap-1';
@@ -911,7 +948,7 @@
                         updateStepCountAndDifficulty();
                     }, 500);
                 });
-                
+
                 // Step tag checkboxes
                 document.querySelectorAll('.step-tag-checkbox').forEach(checkbox => {
                     checkbox.onchange = function() {
@@ -921,14 +958,16 @@
                         if (typeof updateConnectedDepartments === 'function') {
                             updateConnectedDepartments();
                         }
+                        updateStepDetails();
                     };
                 });
-                
+
                 // Select all tags per step
                 document.querySelectorAll('.select-all-tags').forEach(checkbox => {
                     checkbox.onchange = function() {
                         const stepIndex = this.dataset.stepIndex;
-                        const stepCheckboxes = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]`);
+                        const stepCheckboxes = document.querySelectorAll(
+                            `.step-tag-checkbox[data-step-index="${stepIndex}"]`);
                         stepCheckboxes.forEach(cb => {
                             cb.checked = this.checked;
                         });
@@ -938,7 +977,7 @@
                         }
                     };
                 });
-                
+
                 // Initialize tag counts and select all states for existing steps
                 document.querySelectorAll('.step-item').forEach(item => {
                     const stepIndex = item.dataset.index;
@@ -950,8 +989,9 @@
             function updateStepSelectAllState(stepIndex) {
                 const selectAllCheckbox = document.querySelector(`.select-all-tags[data-step-index="${stepIndex}"]`);
                 const checkboxes = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]`);
-                const checkedCount = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]:checked`).length;
-                
+                const checkedCount = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]:checked`)
+                    .length;
+
                 if (selectAllCheckbox) {
                     selectAllCheckbox.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
                     selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
@@ -986,26 +1026,26 @@
 
                     const notes = item.querySelector('.step-notes');
                     if (notes) notes.name = `steps[${index}][notes]`;
-                    
+
                     // Update document tag inputs
                     const tagCheckboxes = item.querySelectorAll('.step-tag-checkbox');
                     tagCheckboxes.forEach(checkbox => {
                         checkbox.name = `steps[${index}][document_tags][]`;
                         checkbox.dataset.stepIndex = index;
                     });
-                    
+
                     // Update tag count element
                     const tagCount = item.querySelector('.step-tag-count');
                     if (tagCount) {
                         tagCount.dataset.stepIndex = index;
                     }
-                    
+
                     // Update select all checkbox
                     const selectAllTags = item.querySelector('.select-all-tags');
                     if (selectAllTags) {
                         selectAllTags.dataset.stepIndex = index;
                     }
-                    
+
                     // Re-initialize tag count for this step
                     updateStepTagCount(index);
                     updateStepSelectAllState(index);
@@ -1119,9 +1159,67 @@
                 `;
 
                 container.innerHTML = html || '<span class="text-gray-400 text-sm">Add steps to see the flow</span>';
+                updateStepDetails();
             }
 
-            document.getElementById('refreshPreviewBtn').addEventListener('click', updatePreview);
+            function updateStepDetails() {
+                const container = document.getElementById('stepDetails');
+                const steps = document.querySelectorAll('.step-item');
+
+                if (steps.length === 0) {
+                    container.innerHTML = '<span class="text-gray-400 text-sm">Add steps to see details</span>';
+                    return;
+                }
+
+                let html = '';
+                steps.forEach((step, index) => {
+                    const select = step.querySelector('.department-select');
+                    const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
+                    const timeValue = step.querySelector('.process-time-value')?.value || '';
+                    const timeUnit = step.querySelector('.process-time-unit')?.value || '';
+                    const notes = step.querySelector('.step-notes')?.value || '';
+
+                    // Get selected tags for this step
+                    const selectedTags = [];
+                    step.querySelectorAll('.step-tag-checkbox:checked').forEach(checkbox => {
+                        const tagId = checkbox.dataset.tagId;
+                        const tag = documentTags.find(t => t.id == tagId);
+                        if (tag) {
+                            selectedTags.push(tag.name);
+                        }
+                    });
+
+                    html += `
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="badge badge-sm badge-primary">Step ${index + 1}</span>
+                                <span class="font-medium text-gray-700">${deptName}</span>
+                                ${timeValue ? `<span class="text-xs text-gray-500">(${timeValue} ${timeUnit})</span>` : ''}
+                            </div>
+
+                            ${selectedTags.length > 0 ? `
+                                        <div class="mb-2">
+                                            <p class="text-xs font-medium text-gray-600 mb-1">Document Tags:</p>
+                                            <div class="flex flex-wrap gap-1">
+                                                ${selectedTags.map(tag => `
+                                            <span class="badge badge-xs badge-outline badge-info">${tag}</span>
+                                        `).join('')}
+                                            </div>
+                                        </div>
+                                    ` : '<p class="text-xs text-gray-400 mb-2">No tags selected</p>'}
+
+                            ${notes ? `
+                                        <div class="mt-2">
+                                            <p class="text-xs font-medium text-gray-600 mb-1">Notes:</p>
+                                            <p class="text-xs text-gray-500 italic">${notes}</p>
+                                        </div>
+                                    ` : ''}
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html;
+            }
 
             // Form submission
             document.getElementById('workflowForm').addEventListener('submit', function(e) {

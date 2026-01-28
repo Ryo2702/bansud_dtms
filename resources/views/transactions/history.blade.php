@@ -7,7 +7,7 @@
         {{-- Breadcrumb --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                <a href="{{ route('transactions.index') }}" class="hover:text-primary">Transactions</a>
+                <a href="{{ route('transactions.list') }}" class="hover:text-primary">My Transactions</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <a href="{{ route('transactions.show', $transaction) }}" class="hover:text-primary">{{ $transaction->transaction_code }}</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
@@ -39,8 +39,8 @@
                         <div>
                             <dt class="text-sm text-gray-500">Status</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$transaction->transaction_status" 
+                                <x-status-badge
+                                    :status="$transaction->transaction_status"
                                     :labels="[
                                         'draft' => 'Draft',
                                         'in_progress' => 'In Progress',
@@ -121,11 +121,11 @@
                                         ];
                                         $bgColor = $actionColors[strtolower($log->action)] ?? 'bg-gray-400';
                                         $icon = $actionIcons[strtolower($log->action)] ?? 'activity';
-                                        
+
                                         // Determine card background and border color based on action
                                         $bgCardColor = 'bg-white';
                                         $borderColor = 'border-gray-200';
-                                        
+
                                         $action = strtolower($log->action);
                                         if (in_array($action, ['approve', 'approved', 'completed', 'confirm_received'])) {
                                             $bgCardColor = 'bg-green-50';
@@ -141,7 +141,7 @@
                                             $borderColor = 'border-blue-200';
                                         }
                                     @endphp
-                                    
+
                                     <div class="relative flex items-start gap-4 pl-2">
                                         {{-- Icon --}}
                                         <div class="relative z-10 flex-shrink-0 w-10 h-10 rounded-full {{ $bgColor }} text-white flex items-center justify-center">
@@ -234,8 +234,8 @@
                                             <td>{{ $reviewer->reviewer->full_name ?? 'Unknown' }}</td>
                                             <td>{{ $reviewer->department->name ?? 'N/A' }}</td>
                                             <td>
-                                                <x-status-badge 
-                                                    :status="$reviewer->status" 
+                                                <x-status-badge
+                                                    :status="$reviewer->status"
                                                     :labels="['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected']"
                                                     :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
                                                 />
@@ -248,8 +248,8 @@
                                             <td>{{ $reviewer->received_by ? $reviewer->receivedBy->full_name : '-' }}</td>
                                             <td>
                                                 @if($reviewer->received_status)
-                                                    <x-status-badge 
-                                                        :status="$reviewer->received_status" 
+                                                    <x-status-badge
+                                                        :status="$reviewer->received_status"
                                                         :labels="['pending' => 'Pending', 'received' => 'Received']"
                                                         :variants="['pending' => 'badge-warning', 'received' => 'badge-success']"
                                                     />

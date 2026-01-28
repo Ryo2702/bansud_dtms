@@ -46,9 +46,10 @@ class WorkflowConfigController extends Controller
             ->where('name', '!=', 'System Administrator')
             ->get();
         $documentTags = DocumentTag::where('status', true)->with('departments')->get();
+        $transactionTypes = \App\Models\TransactionType::where('is_active', true)->orderBy('name')->get();
         $currentConfig = ['steps' => [], 'transitions' => [], 'difficulty' => 'simple'];
 
-        return view('workflows.create', compact('departments', 'documentTags', 'currentConfig'));
+        return view('workflows.create', compact('departments', 'documentTags', 'transactionTypes', 'currentConfig'));
     }
 
     /**
@@ -73,8 +74,7 @@ class WorkflowConfigController extends Controller
             $originDepartments = array_values(array_unique(array_map('intval', $request->input('origin_departments', []))));
 
             $workflow = Workflow::create([
-                'transaction_name' => $request->input('transaction_name'),
-                'transaction_name_other' => $request->input('transaction_name_other'),
+                'transaction_type_id' => $request->input('transaction_type_id'),
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,
@@ -131,8 +131,9 @@ class WorkflowConfigController extends Controller
         });
 
         $originDepartmentIds = $workflow->getOriginDepartmentIds();
+        $transactionTypes = \App\Models\TransactionType::where('is_active', true)->orderBy('name')->get();
 
-        return view('workflows.edit', compact('workflow', 'departments', 'currentConfig', 'documentTags', 'selectedTags', 'originDepartmentIds'));
+        return view('workflows.edit', compact('workflow', 'departments', 'currentConfig', 'documentTags', 'selectedTags', 'originDepartmentIds', 'transactionTypes'));
     }
 
     /**
@@ -160,8 +161,7 @@ class WorkflowConfigController extends Controller
             $originDepartments = array_values(array_unique(array_map('intval', $request->input('origin_departments', []))));
 
             $workflow->update([
-                'transaction_name' => $request->input('transaction_name'),
-                'transaction_name_other' => $request->input('transaction_name_other'),
+                'transaction_type_id' => $request->input('transaction_type_id'),
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,

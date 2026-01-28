@@ -17,7 +17,7 @@ return new class extends Migration
         });
 
         Schema::table('users', function (Blueprint $table) {
-            $table->enum('type', ['Head', 'Admin'])->nullable()->after('department_id');
+            $table->enum('type', ['Head', 'Admin', ])->nullable()->after('department_id');
         });
     }
 
@@ -31,7 +31,7 @@ return new class extends Migration
         });
 
         Schema::table('users', function (Blueprint $table) {
-            $table->enum('type', ['Staff', 'Head'])->nullable()->after('department_id');
+            $table->enum('type', ['Admin', 'Head'])->nullable()->after('department_id');
         });
     }
 };

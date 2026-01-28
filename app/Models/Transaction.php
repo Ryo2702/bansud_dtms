@@ -12,20 +12,22 @@ class Transaction extends Model
         'transaction_code',
         'level_of_urgency',
         'workflow_id',
-        'workflow_snapshot',
         'total_workflow_steps',
         'assign_staff_id',
         'department_id',
         'origin_department_id',
-        'current_workflow_step', 
+        'current_workflow_step',
         'transaction_status',
         'receiving_status',
         'current_state',
         'revision_number',
         'created_by',
+        'requested_by',
+        'requested_by_staff_id',
         'submitted_at',
         'completed_at',
         'received_at',
+        'due_date',
         'workflow_history',
         'custom_document_attach',
     ];
@@ -36,7 +38,7 @@ class Transaction extends Model
             'submitted_at' => 'datetime',
             'completed_at' => 'datetime',
             'received_at' => 'datetime',
-            'workflow_snapshot' => 'array',
+            'due_date' => 'datetime',
             'workflow_history' => 'array',
             'custom_document_attach' => 'array'
         ];
@@ -47,6 +49,18 @@ class Transaction extends Model
         return $this->belongsTo(Workflow::class);
     }
 
+    public function transactionType()
+    {
+        return $this->hasOneThrough(
+            TransactionType::class,
+            Workflow::class,
+            'id', // Foreign key on workflows table
+            'id', // Foreign key on transaction_types table
+            'workflow_id', // Local key on transactions table
+            'transaction_type_id' // Local key on workflows table
+        );
+    }
+
     public function assignStaff()
     {
         return $this->belongsTo(AssignStaff::class);
@@ -55,6 +69,16 @@ class Transaction extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function requester()
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function requestedByStaff()
+    {
+        return $this->belongsTo(AssignStaff::class, 'requested_by_staff_id');
     }
 
     public function documentTags() {
@@ -107,6 +131,11 @@ class Transaction extends Model
     }
 
     // Scopes
+    public function scopeRequestedBy($query, $userId)
+    {
+        return $query->where('requested_by', $userId);
+    }
+
     public function scopeInProgress($query)
     {
         return $query->where('transaction_status', 'in_progress');
@@ -167,18 +196,19 @@ class Transaction extends Model
     public function isHighlyUrgent() {
         return $this->level_of_urgency === 'highly_urgent';
     }
-
-    /**
-     * Get due date from current reviewer
-     */
-    public function getDueDateAttribute()
+    public function isRequestedBy($userId)
     {
-        $currentReviewer = $this->reviewers()
-            ->where('status', 'pending')
-            ->orderBy('created_at', 'desc')
-            ->first();
-        
-        return $currentReviewer?->due_date;
+        return $this->requested_by === $userId;
+    }
+
+    public function isCreatedBy($userId)
+    {
+        return $this->created_by === $userId;
+    }
+
+    public function isRelatedTo($userId)
+    {
+        return $this->isCreatedBy($userId) || $this->isRequestedBy($userId);
     }
 
     /**
@@ -201,6 +231,14 @@ class Transaction extends Model
 
     public function getTransitions() {
         return $this->workflow_snapshot['transitions'] ?? $this->workflow?->getTransition();
+    }
+
+    /**
+     * Get transaction type name
+     */
+    public function getTransactionTypeName(): string
+    {
+        return $this->transactionType?->name ?? $this->workflow?->transactionType?->name ?? 'N/A';
     }
 
     /**

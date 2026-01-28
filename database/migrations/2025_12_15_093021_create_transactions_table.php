@@ -29,16 +29,17 @@ return new class extends Migration
             $table->string('current_state')->default('pending');
             $table->integer('revision_number')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users');
+            $table->foreignId('requested_by')->nullable()->constrained('users');
+            $table->foreignId('requested_by_staff_id')->nullable()->constrained('assign_staff');
 
             $table->integer('current_workflow_step')->default(1);
             $table->integer('total_workflow_steps')->default(1);
             $table->timestamp('submitted_at')->useCurrent();
+            $table->timestamp('due_date')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('received_at')->nullable();
 
-
             $table->json('workflow_history')->nullable();
-            $table->json('workflow_snapshot')->nullable();
             // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
             // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
             // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
@@ -61,16 +62,17 @@ return new class extends Migration
             $table->foreignId('transaction_id')->constrained('transactions')->onDelete('cascade');
             $table->foreignId('reviewer_id')->constrained('users');
             $table->foreignId('department_id')->constrained('departments');
-            $table->enum('status', ['pending', 're_submit', 'return_to_orginating', 'approved', 'rejected', 'cancelled'])->default('pending');
+            $table->foreignId('requested_by')->required()->constrained('users');
+            $table->enum('status', ['pending', 're_submit', 'return_to_orginating', 'approved', 'cancelled'])->default('pending');
             $table->enum('action_type', [
                 'review',           // Checks correctness without assuming liability
                 'validate',         // Confirms compliance with rules, plans, or law
                 'approve',          // Exercises legal authority. This is a binding signature
                 'certify',          // Attests to a specific fact (funds, delivery, inspection)
                 'return_revision',  // Sends document back with findings; keeps it alive
-                'resubmit'          // Re-enters the approval path after corrections
+                'resubmit',          // Re-enters the approval path after corrections
             ])->nullable();
-    
+
             // Add remarks field
             $table->text('remarks')->nullable();
             $table->timestamp('due_date');
@@ -116,7 +118,6 @@ return new class extends Migration
             $table->timestamps();
         });
     }
-
 
     /**
      * Reverse the migrations.

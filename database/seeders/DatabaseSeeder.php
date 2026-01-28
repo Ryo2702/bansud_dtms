@@ -58,5 +58,7 @@ class DatabaseSeeder extends Seeder
 
 
         $this->call(DepartmentSeeder::class);
+        $this->call(DocumentTagSeeder::class);
+        $this->call(TransactionTypeSeeder::class);
     }
 }

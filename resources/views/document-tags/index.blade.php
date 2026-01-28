@@ -33,7 +33,7 @@
         </div>
 
         {{-- Data Table --}}
-        <x-data-table :headers="['Tag Name', 'Slug', 'Description', 'Department', 'Status', 'Actions']" :paginator="$documentTags" emptyMessage="No document tags found.">
+        <x-data-table :headers="['Tag Name', 'Slug', 'Department', 'Status', 'Actions']" :paginator="$documentTags" emptyMessage="No document tags found.">
             @forelse($documentTags as $tag)
                 <tr class="hover">
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -44,9 +44,6 @@
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="badge badge-ghost">{{ $tag->slug }}</span>
-                    </td>
-                    <td class="px-6 py-4 text-gray-600 max-w-xs truncate">
-                        {{ $tag->description ?? '-' }}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         @if ($tag->departments->count() > 0)
@@ -440,7 +437,7 @@
             const checkboxes = document.querySelectorAll(checkboxSelector);
             const allChecked = Array.from(checkboxes).every(cb => cb.checked);
             const someChecked = Array.from(checkboxes).some(cb => cb.checked);
-            
+
             if (selectAll) {
                 selectAll.checked = allChecked;
                 selectAll.indeterminate = someChecked && !allChecked;

@@ -3,6 +3,9 @@
 namespace App\Http\Requests\Transaction;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+use App\Models\User;
+use App\Models\AssignStaff;
 
 class TransactionRequest extends FormRequest
 {
@@ -31,16 +34,11 @@ class TransactionRequest extends FormRequest
             // Always optional
             'department_id' => 'nullable|exists:departments,id',
             'level_of_urgency' => 'nullable|in:normal,urgent,highly_urgent',
+            'requested_by' => 'nullable|string',
 
-            // Workflow snapshot rules - can be JSON string or array
-            'workflow_snapshot' => 'nullable|json',
-            
             // Document tags - array of tag IDs
             'document_tag_ids' => 'nullable|array',
             'document_tag_ids.*' => 'nullable|exists:document_tags,id',
-            
-            // Flag to update workflow default (Head users only)
-            'update_workflow_default' => 'nullable|boolean',
         ];
     }
 
@@ -53,7 +51,43 @@ class TransactionRequest extends FormRequest
             'assign_staff_id.exists' => 'The selected staff member is invalid.',
             'level_of_urgency.in' => 'Invalid urgency level selected.',
             'department_id.exists' => 'The selected department is invalid.',
+            'requested_by.regex' => 'The requested by field format is invalid.',
         ];
+    }
+
+    /**
+     * Configure the validator instance.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $requestedBy = $this->input('requested_by');
+
+            if ($requestedBy) {
+                // Check if it's in format user_X or staff_X
+                if (preg_match('/^(user|staff)_(\d+)$/', $requestedBy, $matches)) {
+                    $type = $matches[1];
+                    $id = $matches[2];
+
+                    if ($type === 'user') {
+                        // Validate user exists
+                        if (!User::find($id)) {
+                            $validator->errors()->add('requested_by', 'The selected user does not exist.');
+                        }
+                    } elseif ($type === 'staff') {
+                        // Validate staff exists
+                        $staff = AssignStaff::find($id);
+                        if (!$staff) {
+                            $validator->errors()->add('requested_by', 'The selected staff member does not exist.');
+                        } elseif (!$staff->is_active) {
+                            $validator->errors()->add('requested_by', 'The selected staff member is not active.');
+                        }
+                    }
+                } else {
+                    $validator->errors()->add('requested_by', 'Invalid format for requested by field.');
+                }
+            }
+        });
     }
 
     /**

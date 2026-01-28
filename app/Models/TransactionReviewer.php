@@ -11,6 +11,7 @@ class TransactionReviewer extends Model
         'transaction_id',
         'reviewer_id',
         'department_id',
+        'requested_by',
         'status',
         'action_type',
         'due_date',
@@ -125,7 +126,7 @@ class TransactionReviewer extends Model
                 ->where('iteration_number', $this->iteration_number - 1)
                 ->where('status', 'rejected')
                 ->exists();
-            
+
             return $previousReview;
         }
 

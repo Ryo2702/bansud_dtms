@@ -320,7 +320,7 @@
                                     <p class="text-sm text-gray-500">Start a new document workflow</p>
                                 </div>
                             </a>
-                            <a href="{{ route('transactions.index') }}"
+                            <a href="{{ route('transactions.create') }}"
                                 class="flex items-center p-4 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors duration-200">
                                 <div class="w-10 h-10 bg-gray-500 rounded-lg flex items-center justify-center mr-4">
                                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor"

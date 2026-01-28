@@ -64,7 +64,7 @@
                                         {{-- Transaction Name Column --}}
                                         <td>
                                             <div>
-                                                <div class="font-medium">{{ $workflow->transaction_name }}</div>
+                                                <div class="font-medium">{{ $workflow->transactionType->name ?? $workflow->transaction_name }}</div>
                                                 @if ($workflow->description)
                                                     <div class="text-xs text-gray-500">
                                                         {{ Str::limit($workflow->description, 50) }}</div>

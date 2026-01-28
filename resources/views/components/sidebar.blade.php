@@ -57,7 +57,7 @@
                         <a href="{{ route('admin.audit-logs.index') }}"
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.audit-logs') ? 'bg-white/20' : '' }}">
                             <i data-lucide="shield-check" class="w-5 h-5"></i>
-                            <span>Audit Logs</span>
+                            <span>User Logs</span>
                         </a>
                     </li>
 
@@ -65,7 +65,7 @@
                         <a href="{{ route('admin.transaction-logs.index') }}"
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.transaction-logs') ? 'bg-white/20' : '' }}">
                             <i data-lucide="activity" class="w-5 h-5"></i>
-                            <span>Transaction Logs</span>
+                            <span>Logs</span>
                         </a>
                     </li>
 
@@ -102,16 +102,16 @@
                     </li>
 
                     <li class="mb-1">
-                        <a href="{{ route('transactions.index') }}"
-                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.index' || request()->route()->getName() === 'transactions.create' ? 'bg-white/20' : '' }}">
+                        <a href="{{ route('transactions.create') }}"
+                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.create' ? 'bg-white/20' : '' }}">
                             <i data-lucide="file-text" class="w-5 h-5"></i>
                             <span>Create Transactions</span>
                         </a>
                     </li>
 
                     <li class="mb-1">
-                        <a href="{{ route('transactions.my') }}"
-                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.my' ? 'bg-white/20' : '' }}">
+                        <a href="{{ route('transactions.list') }}"
+                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.list' ? 'bg-white/20' : '' }}">
                             <i data-lucide="folder-open" class="w-5 h-5"></i>
                             <span>Transactions</span>
                             @php

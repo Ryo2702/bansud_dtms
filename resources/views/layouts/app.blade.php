@@ -335,7 +335,7 @@
         // Fetch and display notifications
         function fetchNotifications() {
             debugLog('Fetching notifications...');
-            
+
             fetch('{{ route('notifications.list') }}', {
                     method: 'GET',
                     headers: {
@@ -372,7 +372,7 @@
         // Render notifications in dropdown
         function renderNotifications(notifications) {
             debugLog('Rendering notifications:', notifications);
-            
+
             if (!notifications || notifications.length === 0) {
                 notificationList.innerHTML = `
                 <div class="p-4 text-center text-sm text-gray-500">
@@ -393,8 +393,8 @@
                 const timeAgo = formatTimeAgo(notification.created_at);
 
                 return `
-                <div class="notification-item p-4 hover:bg-gray-100 cursor-pointer transition ${unreadClass}" 
-                     data-id="${notification.id}" 
+                <div class="notification-item p-4 hover:bg-gray-100 cursor-pointer transition ${unreadClass}"
+                     data-id="${notification.id}"
                      data-transaction-id="${notification.transaction_id}"
                      data-transaction-hashid="${notification.transaction_hashid || ''}"
                      data-route="${notification.route || ''}"
@@ -468,7 +468,7 @@
         // Mark notification as read
         function markAsRead(notificationId) {
             debugLog(`Marking notification ${notificationId} as read`);
-            
+
             fetch('{{ route('notifications.mark-read') }}', {
                     method: 'POST',
                     headers: {
@@ -561,7 +561,7 @@
         // Fetch only unread count on load (without showing dropdown)
         function fetchUnreadCount() {
             debugLog('Fetching unread count...');
-            
+
             fetch('{{ route('notifications.list') }}', {
                     method: 'GET',
                     headers: {
@@ -601,7 +601,7 @@
         debugLog('User type: {{ $user->type ?? "unknown" }}');
         debugLog('Notification bell element:', notificationBell ? 'Found' : 'NOT FOUND');
         debugLog('Notification dropdown element:', notificationDropdown ? 'Found' : 'NOT FOUND');
-        
+
         fetchUnreadCount();
         setInterval(fetchUnreadCount, 30000);
 

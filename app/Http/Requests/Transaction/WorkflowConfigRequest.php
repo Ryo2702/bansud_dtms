@@ -4,7 +4,6 @@ namespace App\Http\Requests\Transaction;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Models\Workflow;
 
 class WorkflowConfigRequest extends FormRequest
 {
@@ -17,38 +16,14 @@ class WorkflowConfigRequest extends FormRequest
     }
 
     /**
-     * Trim and normalize inputs before validation.
-     */
-    protected function prepareForValidation()
-    {
-        // Always trim transaction_name_other if it exists, even if it's whitespace-only
-        if ($this->has('transaction_name_other')) {
-            $value = $this->input('transaction_name_other');
-            $this->merge([
-                'transaction_name_other' => is_string($value) ? trim($value) : $value,
-            ]);
-        }
-    }
-
-    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        // Prevent choosing a custom name that matches any predefined option
-        $notInList = array_values(array_filter(Workflow::TRANSACTION_NAMES, fn($v) => $v !== 'other'));
-
         return [
-            'transaction_name' => ['required', Rule::in(Workflow::TRANSACTION_NAMES)],
-            'transaction_name_other' => [
-                'nullable',
-                'required_if:transaction_name,other',
-                'string',
-                'max:255',
-                Rule::notIn($notInList),
-            ],
+            'transaction_type_id' => 'required|exists:transaction_types,id',
             'description' => 'nullable|string',
             'difficulty' => 'required|in:simple,complex,highly_technical',
             'steps' => 'required|array|min:1',
@@ -63,12 +38,8 @@ class WorkflowConfigRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'transaction_name.required' => 'Transaction name is required.',
-            'transaction_name.in' => 'Selected transaction name is invalid.',
-            'transaction_name_other.required_if' => 'Please specify the transaction name when "Other" is selected.',
-            'transaction_name_other.string' => 'The transaction name must be valid text.',
-            'transaction_name_other.max' => 'The transaction name may not be greater than :max characters.',
-            'transaction_name_other.not_in' => 'The transaction name must not duplicate an existing predefined name.',
+            'transaction_type_id.required' => 'Transaction type is required.',
+            'transaction_type_id.exists' => 'Selected transaction type is invalid.',
             'description.string' => 'The description must be valid text.',
             'difficulty.required' => 'Difficulty is required.',
             'difficulty.in' => 'Selected difficulty is invalid.',

@@ -7,7 +7,7 @@
         {{-- Breadcrumb --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                <a href="{{ route('transactions.index') }}" class="hover:text-primary">Transactions</a>
+                <a href="{{ route('transactions.list') }}" class="hover:text-primary">My Transactions</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <a href="{{ route('transactions.show', $transaction) }}" class="hover:text-primary">{{ $transaction->transaction_code }}</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
@@ -33,15 +33,15 @@
                 <x-card title="Progress Overview">
                     <div class="text-center mb-4">
                         @php
-                            $progress = $transaction->total_workflow_steps > 0 
-                                ? round(($transaction->current_workflow_step / $transaction->total_workflow_steps) * 100) 
+                            $progress = $transaction->total_workflow_steps > 0
+                                ? round(($transaction->current_workflow_step / $transaction->total_workflow_steps) * 100)
                                 : 0;
                         @endphp
                         <div class="radial-progress text-primary" style="--value:{{ $progress }}; --size:8rem; --thickness:8px;" role="progressbar">
                             <span class="text-2xl font-bold">{{ $progress }}%</span>
                         </div>
                     </div>
-                    
+
                     <dl class="space-y-3">
                         <div class="flex justify-between">
                             <dt class="text-sm text-gray-500">Current Step</dt>
@@ -50,8 +50,8 @@
                         <div class="flex justify-between">
                             <dt class="text-sm text-gray-500">Status</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$transaction->transaction_status" 
+                                <x-status-badge
+                                    :status="$transaction->transaction_status"
                                     :labels="[
                                         'draft' => 'Draft',
                                         'in_progress' => 'In Progress',
@@ -72,8 +72,8 @@
                         <div class="flex justify-between">
                             <dt class="text-sm text-gray-500">Urgency</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$transaction->level_of_urgency" 
+                                <x-status-badge
+                                    :status="$transaction->level_of_urgency"
                                     :labels="['normal' => 'Normal', 'urgent' => 'Urgent', 'highly_urgent' => 'Highly Urgent']"
                                     :variants="['normal' => 'badge-ghost', 'urgent' => 'badge-warning', 'highly_urgent' => 'badge-error']"
                                 />
@@ -124,7 +124,7 @@
                                         $isCurrent = $step['status'] === 'current';
                                         $isPending = $step['status'] === 'pending';
                                     @endphp
-                                    
+
                                     <div class="relative flex items-start gap-4 pl-2">
                                         {{-- Step Indicator --}}
                                         <div class="relative z-10 flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center
@@ -164,7 +164,7 @@
                                                         <span class="text-gray-500">Expected Time:</span>
                                                         <span class="ml-1">{{ $step['process_time_value'] ?? 0 }} {{ $step['process_time_unit'] ?? 'days' }}</span>
                                                     </div>
-                                                    
+
                                                     @if($isCompleted && isset($step['completed_at']))
                                                         <div>
                                                             <span class="text-gray-500">Completed:</span>

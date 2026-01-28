@@ -1,5 +1,5 @@
 <?php
-
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
@@ -25,7 +25,7 @@ Route::get('/verify-email/{token}', [EmailVerificationController::class, 'show']
 
 Route::get('/profile/verify-email/{token}', [ProfileController::class, 'verifyEmail'])
     ->name('profile.verify-email');
-    
+
 Route::post('/complete-registration', [EmailVerificationController::class, 'completeRegistration'])->name('complete.registration');
 
 require __DIR__.'/auth.php';

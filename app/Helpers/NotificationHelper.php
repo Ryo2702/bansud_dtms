@@ -320,7 +320,7 @@ class NotificationHelper
         $dueDate = $transaction->due_date;
         $now = now();
         $hoursOverdue = $dueDate ? $now->diffInHours($dueDate) : 0;
-        
+
         $notification = Notification::create([
             'user_id' => $reviewer->id,
             'transaction_id' => $transaction->id,
@@ -345,7 +345,7 @@ class NotificationHelper
 
         // Send email notification
         self::sendEmailNotification($reviewer, $transaction, 'overdue', $reviewer, null, $reviewerRecord);
-        
+
         return $notification;
     }
 
@@ -410,5 +410,54 @@ class NotificationHelper
             ->latest('created_at')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * Notify requester when transaction is created for them
+     */
+    public static function notifyTransactionCreatedForRequester(Transaction $transaction)
+    {
+        // Only notify if the requester is different from the creator
+        if ($transaction->requested_by_staff_id) {
+            // Transaction was requested for a staff member
+            $staff = $transaction->requestedByStaff;
+
+            if ($staff) {
+                // Create notification for the staff (if they have a user account linked)
+                // For now, we'll just log it or skip since staff might not have user accounts
+                // You can extend this later if staff members have user accounts
+            }
+        } elseif ($transaction->requested_by && $transaction->requested_by !== $transaction->created_by) {
+            // Transaction was requested for a different user
+            Notification::create([
+                'user_id' => $transaction->requested_by,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'created_for_you',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'created',
+                'actor_id' => $transaction->created_by,
+                'actor_department' => $transaction->creator?->department?->name,
+                'title' => 'Transaction Created For You',
+                'message' => "{$transaction->creator?->name} has created a transaction ({$transaction->transaction_code}) on your behalf.",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'creator_name' => $transaction->creator?->name,
+                    'workflow_name' => $transaction->workflow?->transaction_name,
+                    'created_at' => $transaction->created_at?->toDateTimeString(),
+                ],
+            ]);
+
+            // Send email notification if requester has email
+            if ($transaction->requester && $transaction->requester->email) {
+                self::sendEmailNotification(
+                    $transaction->requester,
+                    $transaction,
+                    'created_for_you',
+                    $transaction->creator
+                );
+            }
+        }
     }
 }

@@ -56,7 +56,9 @@
                     </label>
 
                     <div class="mt-2 text-center">
-                        <a href="{{ route('password.request') }}" class="text-sm link link-primary">Forgot password?</a>
+                        <div class="flex justify-center gap-4 text-sm">
+                            <a href="{{ route('password.request') }}" class="link link-primary">Forgot password?</a>
+                        </div>
                     </div>
                     <button type="submit" class="btn btn-primary mt-6 w-full" id="loginButton">
                         <span id="buttonText">Login</span>

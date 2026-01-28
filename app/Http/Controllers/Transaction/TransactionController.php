@@ -24,70 +24,7 @@ class TransactionController extends Controller
         protected TransactionPrintService $printService
     ) {}
 
-    /**
-     * Display available workflows for creating transactions
-     */
-    public function index(Request $request)
-    {
-        $user = $request->user();
-        $dateFrom = $request->get('date_from');
-        $dateTo = $request->get('date_to');
-        $tab = $request->get('tab', 'all');
-        
-        // Get active workflows - filter by user's department if origin_departments is set
-        $workflows = Workflow::where('status', true)
-            ->with(['documentTags' => function ($query) {
-                $query->where('status', true);
-            }])
-            ->get()
-            ->filter(function ($workflow) use ($user) {
-                // If no origin departments set, workflow is available to all
-                if (empty($workflow->origin_departments)) {
-                    return true;
-                }
-                // Check if user's department is in origin departments
-                return in_array($user->department_id, $workflow->origin_departments);
-            });
 
-        // Get departments for workflow route editing (Head users can edit route)
-        $departments = Department::where('status', true)->orderBy('name')->get();
-        
-        // Check if user can edit workflow route (Head role only, not Admin)
-        $canEditRoute = $user->hasRole('Head');
-
-        // Build base query for user's transactions
-        $query = Transaction::where('created_by', $user->id)
-            ->with(['workflow', 'assignStaff', 'department']);
-
-        // Filter by status tab
-        $transactions = match($tab) {
-            'in_progress' => $query->clone()
-                ->where('transaction_status', 'in_progress')
-                ->where(function($q) {
-                    $q->whereNull('current_state')
-                      ->orWhere('current_state', 'not like', 'returned_to_%');
-                }),
-            'completed' => $query->clone()->where('transaction_status', 'completed'),
-            'pending_receipt' => $query->clone()->where('transaction_status', 'completed')->where('receiving_status', 'pending'),
-            'cancelled' => $query->clone()->where('transaction_status', 'cancelled'),
-            'rejected' => $query->clone()->where('transaction_status', 'in_progress')->where('current_state', 'like', 'returned_to_%'),
-            default => $query->clone()->where('transaction_status', '!=', 'completed'),
-        };
-
-        // Apply date filters
-        if ($dateFrom) {
-            $transactions->whereDate('created_at', '>=', $dateFrom);
-        }
-        if ($dateTo) {
-            $transactions->whereDate('created_at', '<=', $dateTo);
-        }
-
-        $transactions = $transactions
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
-
-        return view('transactions.index', compact('workflows', 'departments', 'canEditRoute', 'transactions'));
-    }
 
     /**
      * Display user's own transactions
@@ -95,15 +32,25 @@ class TransactionController extends Controller
     public function my(Request $request)
     {
         $user = $request->user();
-        
+
         $tab = $request->get('tab', 'all');
+        $view = $request->get('view', 'created'); // 'created' or 'requested'
         $dateFrom = $request->get('date_from');
         $dateTo = $request->get('date_to');
         $transactionCode = $request->get('transaction_code');
-        
-        // Build base query for user's transactions
-        $query = Transaction::where('created_by', $user->id)
-            ->with(['workflow', 'assignStaff', 'department', 'currentReviewer', 'originDepartment', 'reviewers' => function($query) {
+        $transactionType = $request->get('transaction_type');
+        $workflowId = $request->get('workflow_id');
+        $sortBy = $request->get('sort_by', 'created_at');
+        $sortOrder = $request->get('sort_order', 'desc');
+
+        // Build base query based on view
+        $query = match($view) {
+            'requested' => Transaction::where('requested_by', $user->id), // Transactions requested by user
+            default => Transaction::where('created_by', $user->id), // Transactions created by user
+        };
+
+        $query->with(['workflow', 'transactionType', 'assignStaff', 'department', 'currentReviewer', 'originDepartment',
+                      'creator', 'requester', 'requestedByStaff', 'reviewers' => function($query) {
                 $query->where('status', 'rejected')->latest('reviewed_at');
             }, 'reviewers.reviewer', 'reviewers.department']);
 
@@ -122,9 +69,21 @@ class TransactionController extends Controller
             default => $query->clone()->where('transaction_status', '!=', 'completed'),
         };
 
+        // Apply workflow_id (TS#) filter
+        if ($workflowId) {
+            $transactions->where('workflow_id', 'like', '%' . $workflowId . '%');
+        }
+
         // Apply transaction code filter
         if ($transactionCode) {
             $transactions->where('transaction_code', 'like', '%' . $transactionCode . '%');
+        }
+
+        // Apply transaction type filter
+        if ($transactionType) {
+            $transactions->whereHas('workflow', function($q) use ($transactionType) {
+                $q->where('transaction_name', 'like', '%' . $transactionType . '%');
+            });
         }
 
         // Apply date filters
@@ -135,115 +94,142 @@ class TransactionController extends Controller
             $transactions->whereDate('created_at', '<=', $dateTo);
         }
 
-        $transactions = $transactions->orderBy('created_at', 'desc')->paginate(15);
+        // Apply sorting
+        $this->applySorting($transactions, $sortBy, $sortOrder);
 
-        // Stats for tabs
+        $transactions = $transactions->paginate(15);
+
+        // Stats for tabs - separate for created and requested
+        $baseQuery = match($view) {
+            'requested' => Transaction::where('requested_by', $user->id),
+            default => Transaction::where('created_by', $user->id),
+        };
+
         $stats = [
-            'all' => Transaction::where('created_by', $user->id)->where('transaction_status', '!=', 'completed')->count(),
-            'in_progress' => Transaction::where('created_by', $user->id)
+            'all' => $baseQuery->clone()->where('transaction_status', '!=', 'completed')->count(),
+            'in_progress' => $baseQuery->clone()
                 ->where('transaction_status', 'in_progress')
                 ->where(function($q) {
                     $q->whereNull('current_state')
                       ->orWhere('current_state', 'not like', 'returned_to_%');
                 })
                 ->count(),
-            'rejected' => Transaction::where('created_by', $user->id)
+            'rejected' => $baseQuery->clone()
                 ->where('transaction_status', 'in_progress')
                 ->where('current_state', 'like', 'returned_to_%')
                 ->count(),
-            'pending_receipt' => Transaction::where('created_by', $user->id)
+            'pending_receipt' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')
                 ->where('receiving_status', 'pending')
                 ->count(),
-            'completed' => Transaction::where('created_by', $user->id)
+            'completed' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')
                 ->count(),
-            'cancelled' => Transaction::where('created_by', $user->id)->where('transaction_status', 'cancelled')->count(),
+            'cancelled' => $baseQuery->clone()->where('transaction_status', 'cancelled')->count(),
         ];
 
-        return view('transactions.my', compact('transactions', 'stats', 'tab'));
+        return view('transactions.list', compact('transactions', 'stats', 'tab', 'view', 'sortBy', 'sortOrder'));
     }
 
     /**
-     * Show form for creating a new transaction based on selected workflow
+     * Show form for creating a new transaction
      */
     public function create(Request $request)
     {
-        $workflowId = $request->get('workflow_id');
-        
-        if (!$workflowId) {
-            return redirect()->route('transactions.index')
-                ->with('error', 'Please select a workflow first.');
-        }
-
-        $workflow = Workflow::where('status', true)
-            ->with('documentTags')
-            ->findOrFail($workflowId);
-
         $user = $request->user();
-        
-        // Verify user can access this workflow
-        if (!empty($workflow->origin_departments) && 
-            !in_array($user->department_id, $workflow->origin_departments)) {
-            return redirect()->route('transactions.index')
-                ->with('error', 'You do not have access to this workflow.');
-        }
+
+        // Get active workflows - filter by user's department if origin_departments is set
+        $workflows = Workflow::where('status', true)
+            ->with([
+                'documentTags' => function ($query) {
+                    $query->where('status', true);
+                },
+                'transactionType'
+            ])
+            ->get()
+            ->filter(function ($workflow) use ($user) {
+                // If no origin departments set, workflow is available to all
+                if (empty($workflow->origin_departments)) {
+                    return true;
+                }
+                // Check if user's department is in origin departments
+                return in_array($user->department_id, $workflow->origin_departments);
+            })
+            ->values();
 
         // Only show staff from the user's department
         $assignStaff = AssignStaff::active()
             ->where('department_id', $user->department_id)
             ->get();
-        
+
         // Get departments with head information for workflow editing
-        $departments = Department::where('status', true)
+        $departmentsCollection = Department::where('status', true)
             ->with('head')
             ->orderBy('name')
-            ->get()
-            ->map(function($dept) {
-                return [
-                    'id' => $dept->id,
-                    'name' => $dept->name,
-                    'code' => $dept->code,
-                    'head_name' => $dept->head ? $dept->head->name : null,
-                    'logo_url' => $dept->getLogoUrl()
-                ];
-            });
-        
+            ->get();
+
+        $departments = $departmentsCollection->map(function($dept) {
+            return [
+                'id' => $dept->id,
+                'name' => $dept->name,
+                'code' => $dept->code,
+                'head_name' => $dept->head ? $dept->head->name : null,
+                'logo_url' => $dept->getLogoUrl()
+            ];
+        })->values()->all();
+
         // Get all active document tags for heads to attach
         $documentTags = \App\Models\DocumentTag::where('status', true)
             ->orderBy('name')
             ->get();
-        
-        $workflowConfig = $workflow->workflow_config;
-        
-        // Enrich workflow config with head names and logo URLs from departments
-        if (isset($workflowConfig['steps']) && is_array($workflowConfig['steps'])) {
+
+        // Build workflows data with all details
+        $workflowsData = $workflows->map(function($workflow) use ($departments) {
+            // Enrich workflow steps with head names and logo URLs from departments
+            $workflowSteps = $workflow->getWorkflowSteps();
+
             $deptMap = [];
             foreach ($departments as $dept) {
                 $deptMap[$dept['id']] = [
                     'head_name' => $dept['head_name'],
-                    'logo_url' => $dept['logo_url']
+                    'logo_url' => $dept['logo_url'],
+                    'name' => $dept['name']
                 ];
             }
-            
-            foreach ($workflowConfig['steps'] as &$step) {
+
+            foreach ($workflowSteps as &$step) {
                 if (isset($step['department_id']) && isset($deptMap[$step['department_id']])) {
                     $step['department_head'] = $deptMap[$step['department_id']]['head_name'];
                     $step['department_logo'] = $deptMap[$step['department_id']]['logo_url'];
+                    $step['department_name'] = $deptMap[$step['department_id']]['name'];
                 }
             }
             unset($step);
-        }
-        
-        $workflowSteps = $workflow->getWorkflowSteps();
+
+            return [
+                'id' => $workflow->id,
+                'transaction_name' => $workflow->transactionType?->name ?? $workflow->display_transaction_name,
+                'description' => $workflow->description,
+                'difficulty' => $workflow->difficulty,
+                'steps' => $workflowSteps,
+                'document_tags' => $workflow->documentTags
+            ];
+        })->keyBy('id');
+
+        // Debug logging
+        \Log::info('=== CREATE TRANSACTION DEBUG ===');
+        \Log::info('User Department ID: ' . $user->department_id);
+        \Log::info('Workflows Count: ' . $workflows->count());
+        \Log::info('Workflows: ', $workflows->toArray());
+        \Log::info('WorkflowsData Count: ' . $workflowsData->count());
+        \Log::info('WorkflowsData: ', $workflowsData->toArray());
 
         return view('transactions.create', compact(
-            'workflow',
+            'workflows',
+            'workflowsData',
             'assignStaff',
             'departments',
-            'documentTags',
-            'workflowConfig',
-            'workflowSteps'
+            'documentTags'
         ));
     }
 
@@ -255,42 +241,21 @@ class TransactionController extends Controller
         try {
             $validated = $request->validated();
             $user = $request->user();
-            
-            $workflow = Workflow::findOrFail($validated['workflow_id']);
 
-            // Parse workflow_snapshot from JSON string if provided
-            if (isset($validated['workflow_snapshot']) && is_string($validated['workflow_snapshot']) && !empty($validated['workflow_snapshot'])) {
-                $validated['workflow_snapshot'] = json_decode($validated['workflow_snapshot'], true);
-                
-                // Check if it's marked as custom and has steps
-                if (isset($validated['workflow_snapshot']['is_custom']) && 
-                    $validated['workflow_snapshot']['is_custom'] && 
-                    !empty($validated['workflow_snapshot']['steps'])) {
-                    
-                    // This is a CUSTOM workflow route
-                    // Check if user wants to update workflow default (Head users only)
-                    if (isset($validated['update_workflow_default']) && $validated['update_workflow_default']) {
-                        // Verify user can update workflow
-                        if ($user->can('update', $workflow)) {
-                            // Update the workflow's default configuration
-                            $workflow->update([
-                                'workflow_config' => $validated['workflow_snapshot']
-                            ]);
-                        }
-                    }
-                } else {
-                    // Invalid custom workflow, fall back to default
-                    $validated['workflow_snapshot'] = $workflow->workflow_config;
-                }
-            } else {
-                // No workflow_snapshot or empty string - use default from workflow template
-                $validated['workflow_snapshot'] = $workflow->workflow_config;
+            // If requested_by is not provided, default to the creator
+            if (!isset($validated['requested_by'])) {
+                $validated['requested_by'] = 'user_' . $user->id;
             }
 
             $transaction = $this->transactionService->createTransaction(
                 $validated,
                 $user
             );
+
+            // Send notification to requester if different from creator
+            if ($transaction->requested_by !== $transaction->created_by || $transaction->requested_by_staff_id) {
+                NotificationHelper::notifyTransactionCreatedForRequester($transaction);
+            }
 
             // Print receipt
             $this->printService->printReceipt($transaction);
@@ -317,7 +282,7 @@ class TransactionController extends Controller
             $transaction,
             request()->user()
         );
-    
+
 
         // If AJAX request, return JSON with rendered HTML for modal
         if ($request->ajax() || $request->wantsJson()) {
@@ -338,61 +303,6 @@ class TransactionController extends Controller
             'transaction',
             'workflowProgress',
             'availableActions'
-        ));
-    }
-
-    /**
-     * Show form for editing the transaction
-     */
-    public function edit(Request $request, Transaction $transaction)
-    {
-        if ($transaction->isCompleted() || $transaction->isCancelled()) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'error' => 'Cannot edit a completed or cancelled transaction.'
-                ], 400);
-            }
-            return redirect()
-                ->route('transactions.show', $transaction)
-                ->with('error', 'Cannot edit a completed or cancelled transaction.');
-        }
-
-        $transaction = $this->transactionService->getTransactionDetails($transaction);
-        $assignStaff = AssignStaff::active()->get();
-        $departments = Department::where('status', true)->orderBy('name')->get();
-        $documentTags = \App\Models\DocumentTag::with('departments')->where('status', true)->orderBy('name')->get();
-
-        $canEditWorkflow = (int) $transaction->current_workflow_step === 1;
-        $workflowConfig = $transaction->workflow_snapshot ?? $transaction->workflow->workflow_config;
-        $workflowSteps = $workflowConfig['steps'] ?? [];
-
-        // If AJAX request, return JSON with rendered HTML for modal
-        if ($request->ajax() || $request->wantsJson()) {
-            $html = view('transactions.partials.edit-form', compact(
-                'transaction',
-                'assignStaff',
-                'departments',
-                'documentTags',
-                'canEditWorkflow',
-                'workflowConfig',
-                'workflowSteps'
-            ))->render();
-
-            return response()->json([
-                'success' => true,
-                'html' => $html,
-                'transaction' => $transaction
-            ]);
-        }
-
-        return view('transactions.edit', compact(
-            'transaction',
-            'assignStaff',
-            'departments',
-            'documentTags',
-            'canEditWorkflow',
-            'workflowConfig',
-            'workflowSteps'
         ));
     }
 
@@ -484,7 +394,7 @@ class TransactionController extends Controller
     public function getDefaultWorkflowConfig(Transaction $transaction)
     {
         $workflow = $transaction->workflow;
-        
+
         return response()->json([
             'success' => true,
             'workflow_config' => $workflow->workflow_config,
@@ -544,15 +454,15 @@ class TransactionController extends Controller
             'action_by' => $user->id,
             'remarks' => $validated['reason'],
         ]);
-        
+
         // Send notification when transaction is cancelled
         NotificationHelper::notifyTransactionCancelled(
-            $transaction, 
-            $user, 
+            $transaction,
+            $user,
             $validated['reason']
         );
 
-        return redirect()->route('transactions.my')
+        return redirect()->route('transactions.list')
             ->with('success', 'Transaction has been cancelled successfully.');
     }
 
@@ -675,11 +585,11 @@ class TransactionController extends Controller
             // Priority 1: Send back to the reviewer who rejected it
             // Priority 2: If not available, find department head
             $nextReviewerUser = null;
-            
+
             if ($lastRejectedReviewer->reviewer_id) {
                 $nextReviewerUser = \App\Models\User::find($lastRejectedReviewer->reviewer_id);
             }
-            
+
             if (!$nextReviewerUser) {
                 $nextReviewerUser = \App\Models\User::where('department_id', $lastRejectedReviewer->department_id)
                     ->where('type', 'Head')
@@ -702,16 +612,49 @@ class TransactionController extends Controller
                 $transaction->update([
                     'department_id' => $nextReviewerUser->department_id,
                 ]);
-                
+
                 // Send notification to the reviewer
                 \App\Helpers\NotificationHelper::notifyNewReview($transaction, $nextReviewerUser, $reviewer);
             }
 
-            return redirect()->route('transactions.my', ['tab' => 'in_progress'])
+            return redirect()->route('transactions.list', ['tab' => 'in_progress'])
                 ->with('success', 'Transaction resubmitted successfully and sent back for review.');
 
         } catch (\Exception $e) {
             return redirect()->back()
                 ->with('error', 'Failed to resubmit transaction: ' . $e->getMessage());
         }
-    }}
+    }
+
+    /**
+     * Apply sorting to the query based on sort parameters
+     */
+    protected function applySorting($query, string $sortBy, string $sortOrder): void
+    {
+        $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? strtolower($sortOrder) : 'desc';
+
+        switch ($sortBy) {
+            case 'id':
+                $query->orderBy('transactions.id', $sortOrder);
+                break;
+            case 'workflow_id':
+                $query->orderBy('transactions.workflow_id', $sortOrder);
+                break;
+            case 'transaction_code':
+                $query->orderBy('transactions.transaction_code', $sortOrder);
+                break;
+            case 'urgency':
+                $query->orderBy('transactions.urgency', $sortOrder);
+                break;
+            case 'status':
+                $query->orderBy('transactions.transaction_status', $sortOrder);
+                break;
+            case 'due_date':
+                $query->orderBy('transactions.due_date', $sortOrder);
+                break;
+            case 'created_at':
+            default:
+                $query->orderBy('transactions.created_at', $sortOrder);
+        }
+    }
+}

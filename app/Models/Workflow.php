@@ -6,28 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Workflow extends Model
 {
-    public const TRANSACTION_NAMES = [
-        'Purchase Request',
-        'Disbursement Voucher',
-        'Travel Order',
-        'Obligation Request and Status',
-        'Payroll Processing',
-        'Job Order / Contract of Service',
-        'Purchase Order',
-        'Inspection and Acceptance Report',
-        'Property Acknowledgement Receipt',
-        'Liquidation Report',
-        'Infrastructure Project Processing',
-        'Leave Application',
-        'Voucher for Utilities and Services',
-        'Memorandum / Office Order',
-        'Annual Procurement Plan Update',
-        'other',
-    ];
-
     protected $fillable = [
-        'transaction_name',
-        'transaction_name_other',
+        'transaction_type_id',
         'description',
         'difficulty',
         'workflow_config',
@@ -140,12 +120,14 @@ class Workflow extends Model
             default => 'badge-success'
         };
     }
+    public function transactionType()
+    {
+        return $this->belongsTo(TransactionType::class);
+    }
+
     public function getDisplayTransactionNameAttribute(): string
     {
-        if ($this->transaction_name === 'other' && !empty($this->transaction_name_other)) {
-            return $this->transaction_name_other;
-        }
-        return $this->transaction_name;
+        return $this->transactionType?->name ?? 'N/A';
     }
     public function getTotalEstimatedDays(): float
     {

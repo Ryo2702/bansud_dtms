@@ -7,7 +7,7 @@
         {{-- Breadcrumb --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                <a href="{{ route('transactions.index') }}" class="hover:text-primary">Transactions</a>
+                <a href="{{ route('transactions.list') }}" class="hover:text-primary">My Transactions</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <span>{{ $transaction->transaction_code }}</span>
             </div>
@@ -39,6 +39,28 @@
                 {{-- Transaction Info --}}
                 <x-card title="Transaction Information">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{-- Primary Information --}}
+                        <div>
+                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dd class="font-medium text-lg">{{ $transaction->creator->full_name ?? 'N/A' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm text-gray-500">TS# (By Workflow ID)</dt>
+                            <dd class="font-mono font-bold text-primary text-lg">
+                                {{ $transaction->id }}
+                            </dd>
+                        </div>
+                        <div class="md:col-span-2">
+                            <dt class="text-sm text-gray-500">Transaction Type</dt>
+                            <dd class="font-semibold text-lg text-blue-600">
+                                {{ $transaction->workflow->transaction_name ?? 'N/A' }}
+                            </dd>
+                        </div>
+
+                        {{-- Divider --}}
+                        <div class="md:col-span-2 border-t border-gray-200 my-2"></div>
+
+                        {{-- Additional Details --}}
                         <div>
                             <dt class="text-sm text-gray-500">Transaction Code</dt>
                             <dd class="font-mono font-bold text-primary">
@@ -115,8 +137,26 @@
                                 <dd class="font-medium">{{ $transaction->assignStaff->full_name }}</dd>
                             </div>
                         @endif
+                        <div>
+                            <dt class="text-sm text-gray-500">Created At</dt>
+                            <dd class="font-medium">{{ $transaction->created_at->format('M d, Y h:i A') }}</dd>
+                        </div>
+                        @if ($transaction->submitted_at)
+                            <div>
+                                <dt class="text-sm text-gray-500">Submitted At</dt>
+                                <dd class="font-medium">{{ $transaction->submitted_at->format('M d, Y h:i A') }}</dd>
+                            </div>
+                        @endif
+                        @if ($transaction->completed_at)
+                            <div>
+                                <dt class="text-sm text-gray-500">Completed At</dt>
+                                <dd class="font-medium">{{ $transaction->completed_at->format('M d, Y h:i A') }}</dd>
+                            </div>
+                        @endif
+
+                        {{-- Document Attachments --}}
                         @if ($transaction->workflow && $transaction->workflow->documentTags && $transaction->workflow->documentTags->count() > 0)
-                            <div class="md:col-span-2">
+                            <div class="md:col-span-2 mt-2">
                                 <dt class="text-sm text-gray-500 mb-2">Default Document Attachment</dt>
                                 <dd class="flex flex-wrap gap-2">
                                     @foreach ($transaction->workflow->documentTags as $tag)
@@ -153,29 +193,8 @@
                                 @else
                                     <span class="text-gray-400 text-xs">No Additional Attachment</span>
                                 @endif
-
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-sm text-gray-500">Created By</dt>
-                            <dd class="font-medium">{{ $transaction->creator->full_name ?? 'N/A' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-sm text-gray-500">Created At</dt>
-                            <dd class="font-medium">{{ $transaction->created_at->format('M d, Y h:i A') }}</dd>
-                        </div>
-                        @if ($transaction->submitted_at)
-                            <div>
-                                <dt class="text-sm text-gray-500">Submitted At</dt>
-                                <dd class="font-medium">{{ $transaction->submitted_at->format('M d, Y h:i A') }}</dd>
-                            </div>
-                        @endif
-                        @if ($transaction->completed_at)
-                            <div>
-                                <dt class="text-sm text-gray-500">Completed At</dt>
-                                <dd class="font-medium">{{ $transaction->completed_at->format('M d, Y h:i A') }}</dd>
-                            </div>
-                        @endif
                     </div>
                 </x-card>
 

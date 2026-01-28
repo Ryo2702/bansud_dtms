@@ -165,10 +165,6 @@ class User extends Authenticatable
         return $this->type === 'Admin';
     }
 
-    public function isStaff(): bool
-    {
-        return $this->type === 'Staff';
-    }
 
     public function getIsActiveAttribute(): bool
     {
@@ -221,7 +217,6 @@ class User extends Authenticatable
         return match ($this->type) {
             'Admin' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Admin</span>',
             'Head' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Head</span>',
-            'Staff' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Staff</span>',
             default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">'.$this->type.'</span>'
         };
     }
@@ -281,7 +276,6 @@ class User extends Authenticatable
         $background = match($this->type) {
             'Admin' => 'ef4444',
             'Head' => 'f59e0b',
-            'Staff' => '3b82f6',
             default => '6b7280'
         };
 

@@ -31,6 +31,28 @@
                 {{-- Review Information --}}
                 <x-card title="Review Information">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{-- Primary Information --}}
+                        <div>
+                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dd class="font-medium text-lg">{{ $reviewer->transaction->creator->full_name ?? 'N/A' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm text-gray-500">TS# (By Workflow ID)</dt>
+                            <dd class="font-mono font-bold text-primary text-lg">
+                                {{ $reviewer->transaction->id }}
+                            </dd>
+                        </div>
+                        <div class="md:col-span-2">
+                            <dt class="text-sm text-gray-500">Transaction Type</dt>
+                            <dd class="font-semibold text-lg text-blue-600">
+                                {{ $reviewer->transaction->workflow->transaction_name ?? 'N/A' }}
+                            </dd>
+                        </div>
+
+                        {{-- Divider --}}
+                        <div class="md:col-span-2 border-t border-gray-200 my-2"></div>
+
+                        {{-- Additional Details --}}
                         <div>
                             <dt class="text-sm text-gray-500">Transaction Code</dt>
                             <dd>
@@ -38,10 +60,6 @@
                                     {{ $reviewer->transaction->transaction_code }}
                                 </a>
                             </dd>
-                        </div>
-                        <div>
-                            <dt class="text-sm text-gray-500">Workflow</dt>
-                            <dd class="font-medium">{{ $reviewer->transaction->workflow->transaction_name ?? 'N/A' }}</dd>
                         </div>
                         <div>
                             <dt class="text-sm text-gray-500">Origin Department</dt>
@@ -53,10 +71,10 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-sm text-gray-500">Status</dt>
+                            <dt class="text-sm text-gray-500">Review Status</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$reviewer->status" 
+                                <x-status-badge
+                                    :status="$reviewer->status"
                                     :labels="['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected']"
                                     :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
                                 />
@@ -188,7 +206,7 @@
                                     $isCurrent = $step['status'] === 'current';
                                     $isReturned = $step['status'] === 'returned';
                                 @endphp
-                                
+
                                 {{-- Step Item --}}
                                 <div class="flex items-center {{ $index < count($workflowProgress['steps']) - 1 ? 'flex-1' : '' }}">
                                     <div class="flex flex-col items-center min-w-[120px]">
@@ -206,7 +224,7 @@
                                                 {{ $index + 1 }}
                                             @endif
                                         </div>
-                                        
+
                                         {{-- Step Label --}}
                                         <div class="mt-2 px-3 py-1.5 rounded-lg text-center max-w-[140px]
                                             {{ $isCompleted ? 'bg-blue-50 border border-blue-200' : '' }}
@@ -234,7 +252,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    
+
                                     {{-- Arrow Connector --}}
                                     @if($index < count($workflowProgress['steps']) - 1)
                                         <div class="hidden lg:flex flex-1 items-center justify-center px-2">
@@ -322,7 +340,7 @@
                             $allReviewerAttachments = collect();
                             $allReviewers = $reviewer->transaction->reviewers
                                 ->where('status', 'approved');
-                            
+
                             foreach ($allReviewers as $rev) {
                                 if ($rev->custom_document_attach && is_array($rev->custom_document_attach)) {
                                     foreach ($rev->custom_document_attach as $doc) {
@@ -419,8 +437,8 @@
                         <div>
                             <dt class="text-sm text-gray-500">Transaction Status</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$reviewer->transaction->transaction_status" 
+                                <x-status-badge
+                                    :status="$reviewer->transaction->transaction_status"
                                     :labels="[
                                         'draft' => 'Draft',
                                         'in_progress' => 'In Progress',
@@ -445,8 +463,8 @@
                         <div>
                             <dt class="text-sm text-gray-500">Urgency</dt>
                             <dd>
-                                <x-status-badge 
-                                    :status="$reviewer->transaction->level_of_urgency" 
+                                <x-status-badge
+                                    :status="$reviewer->transaction->level_of_urgency"
                                     :labels="['normal' => 'Normal', 'urgent' => 'Urgent', 'highly_urgent' => 'Highly Urgent']"
                                     :variants="['normal' => 'badge-ghost', 'urgent' => 'badge-warning', 'highly_urgent' => 'badge-error']"
                                 />
@@ -503,59 +521,59 @@
             // Countdown Timer - Only starts if transaction is received
             (function() {
                 const dueDate = new Date('{{ $reviewer->due_date->toIso8601String() }}').getTime();
-                
+
                 function updateCountdown() {
                     const now = new Date().getTime();
                     const distance = dueDate - now;
-                    
+
                     if (distance < 0) {
                         // Timer expired
                         document.getElementById('countdown-timer').classList.remove('from-blue-50', 'to-indigo-50', 'border-blue-200');
                         document.getElementById('countdown-timer').classList.add('from-red-50', 'to-red-100', 'border-red-300');
-                        
+
                         document.getElementById('days').textContent = '00';
                         document.getElementById('hours').textContent = '00';
                         document.getElementById('minutes').textContent = '00';
                         document.getElementById('seconds').textContent = '00';
-                        
+
                         document.querySelectorAll('#countdown-display .text-blue-600').forEach(el => {
                             el.classList.remove('text-blue-600');
                             el.classList.add('text-red-600');
                         });
-                        
-                        document.getElementById('countdown-message').innerHTML = 
+
+                        document.getElementById('countdown-message').innerHTML =
                             '<span class="text-red-600 font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mr-1"></i>DEADLINE EXCEEDED!</span>';
-                        
+
                         // Re-render lucide icons
                         if (typeof lucide !== 'undefined') {
                             lucide.createIcons();
                         }
-                        
+
                         clearInterval(countdownInterval);
                         return;
                     }
-                    
+
                     // Calculate time units
                     const days = Math.floor(distance / (1000 * 60 * 60 * 24));
                     const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
                     const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
                     const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-                    
+
                     // Update display
                     document.getElementById('days').textContent = String(days).padStart(2, '0');
                     document.getElementById('hours').textContent = String(hours).padStart(2, '0');
                     document.getElementById('minutes').textContent = String(minutes).padStart(2, '0');
                     document.getElementById('seconds').textContent = String(seconds).padStart(2, '0');
-                    
+
                     // Update message based on time remaining
                     let message = '';
                     let colorClass = 'text-blue-600';
-                    
+
                     if (days === 0 && hours < 1) {
                         message = '<span class="text-red-600 font-semibold animate-pulse">⚠️ URGENT: Less than 1 hour remaining!</span>';
                         document.getElementById('countdown-timer').classList.remove('from-blue-50', 'to-indigo-50', 'border-blue-200');
                         document.getElementById('countdown-timer').classList.add('from-red-50', 'to-red-100', 'border-red-300');
-                        
+
                         document.querySelectorAll('#countdown-display .text-blue-600').forEach(el => {
                             el.classList.remove('text-blue-600');
                             el.classList.add('text-red-600');
@@ -564,7 +582,7 @@
                         message = '<span class="text-orange-600 font-semibold">⏰ Less than 6 hours remaining</span>';
                         document.getElementById('countdown-timer').classList.remove('from-blue-50', 'to-indigo-50', 'border-blue-200');
                         document.getElementById('countdown-timer').classList.add('from-orange-50', 'to-yellow-50', 'border-orange-200');
-                        
+
                         document.querySelectorAll('#countdown-display .text-blue-600').forEach(el => {
                             el.classList.remove('text-blue-600');
                             el.classList.add('text-orange-600');
@@ -576,13 +594,13 @@
                     } else {
                         message = `<span class="${colorClass}">Timer started since receipt on {{ $reviewer->received_at->format('M d, Y h:i A') }}</span>`;
                     }
-                    
+
                     document.getElementById('countdown-message').innerHTML = message;
                 }
-                
+
                 // Update immediately
                 updateCountdown();
-                
+
                 // Update every second
                 const countdownInterval = setInterval(updateCountdown, 1000);
             })();

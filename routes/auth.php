@@ -31,12 +31,13 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::prefix('transactions')->name('transactions.')->group(function () {
-        Route::get('/', [TransactionController::class, 'index'])->name('index');
-        Route::get('/my', [TransactionController::class, 'my'])->name('my');
+        Route::get('/', function () {
+            return redirect()->route('transactions.list');
+        })->name('index');        Route::get('/list', [TransactionController::class, 'my'])->name('list');        Route::get('/my', [TransactionController::class, 'my'])->name('my');
         Route::get('/create', [TransactionController::class, 'create'])->name('create');
         Route::post('/', [TransactionController::class, 'store'])->name('store');
         Route::post('/{transaction}/creator-resubmit', [TransactionController::class, 'creatorResubmit'])->name('creator-resubmit');
-        
+
         // Archive routes
         Route::prefix('archive')->name('archive.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Transaction\ArchiveController::class, 'index'])->name('index');

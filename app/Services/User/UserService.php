@@ -18,15 +18,15 @@ class UserService
     public function generate(?Department $department, string $type): string
     {
         $deptCode = $department ? $department->code : 'UKN';
-        
+
         // Get type initial (first letter of type)
         $typeInitial = strtoupper(substr($type, 0, 1));
-        
+
         $year = now()->year;
-        
+
         // Generate random 3-digit number (100-999)
         $randomNumber = rand(100, 999);
-        
+
         return "{$deptCode}{$typeInitial}-{$year}-{$randomNumber}";
     }
 
@@ -53,13 +53,13 @@ class UserService
         if (!$this->validate($employeeId)) {
             return null;
         }
-        
+
         preg_match('/^([A-Z]{2,5})([A-Z])-(\d{4})-(\d{3})$/', $employeeId, $matches);
-        
+
         if (count($matches) !== 5) {
             return null;
         }
-        
+
         return [
             'department_code' => $matches[1],
             'type_initial' => $matches[2],

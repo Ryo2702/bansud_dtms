@@ -10,7 +10,6 @@ class DocumentTag extends Model
     protected $fillable = [
         'name',
         'slug',
-        'description',
         'status',
         'created_by_head',
         'created_by_admin'
@@ -49,7 +48,7 @@ class DocumentTag extends Model
         return $this->belongsToMany(Workflow::class, 'document_tag_workflow')
             ->withPivot('is_required')
             ->withTimestamps();
-    
+
     }
 
 

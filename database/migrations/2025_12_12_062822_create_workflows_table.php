@@ -11,27 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
+        Schema::create('transaction_types', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->unique();
+            $table->string('slug')->unique();
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
         Schema::create('workflows', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->enum('transaction_name', [
-                'Purchase Request',
-                'Disbursement Voucher',
-                'Travel Order',
-                'Obligation Request and Status',
-                'Payroll Processing',
-                'Job Order / Contract of Service',
-                'Purchase Order',
-                'Inspection and Acceptance Report',
-                'Property Acknowledgement Receipt',
-                'Liquidation Report',
-                'Infrastructure Project Processing',
-                'Leave Application',
-                'Voucher for Utilities and Services',
-                'Memorandum / Office Order',
-                'Annual Procurement Plan Update',
-                'other'
-            ])->default('Purchase Request');
-
+            $table->string('transaction_type_id')->constrained('transaction_types');
             $table->string('transaction_name_other')->nullable();
             $table->text('description')->nullable();
             $table->enum('difficulty', ['simple', 'complex', 'highly_technical'])->default('simple');
@@ -47,7 +36,6 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('slug')->unique();
-            $table->text('description')->nullable();
             $table->boolean('status')->default(true);
             $table->timestamps();
 
@@ -91,5 +79,6 @@ return new class extends Migration
         Schema::dropIfExists('document_tag_workflow');
         Schema::dropIfExists('document_tags');
         Schema::dropIfExists('workflows');
+        Schema::dropIfExists('transaction_types');
     }
 };
