@@ -4,7 +4,7 @@
     <div class="p-4 sm:p-6">
         <x-page-header title="My Profile" subtitle="View and manage your profile information" />
 
-        <div class="max-w-7xl mx-auto">
+        <div class="mx-auto">
             <!-- Profile Information Card -->
             <div class="lg:col-span-2">
                 <div class="bg-white rounded-lg shadow-lg overflow-hidden">

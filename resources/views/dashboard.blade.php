@@ -1,53 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mx-auto sm:px-6 lg:px-8 py-8">
         {{-- Page Header --}}
         <div class="mb-8">
-            <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
-            <p class="mt-2 text-sm text-gray-600">Welcome to DTMS - Document Tracking Management System</p>
-        </div>
-
-        {{-- Welcome Card --}}
-        <div class="mb-8 bg-white rounded-lg shadow-lg overflow-hidden">
-            <div class="p-6">
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                    <div class="flex items-center gap-4">
-                        <div class="flex-shrink-0">
-                            <div
-                                class="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-2xl font-bold">
-                                {{ strtoupper(substr(auth()->user()->name, 0, 2)) }}
-                            </div>
-                        </div>
-                        <div>
-                            <h2 class="text-2xl font-bold text-gray-900">
-                                Welcome back,
-                                @if (auth()->user()->hasRole('Admin'))
-                                    System Administrator!
-                                @else
-                                    {{ auth()->user()->name }}!
-                                @endif
-                            </h2>
-                            <p class="text-sm text-gray-600 mt-1">{{ auth()->user()->employee_id }} - Employee ID</p>
-                            <p class="text-sm text-gray-600">
-                                @if (auth()->user()->hasRole('Admin'))
-                                    System Administrator Role
-                                @else
-                                    {{ auth()->user()->getRoleNames()->implode(', ') }} Role
-                                @endif
-                            </p>
-                        </div>
-                    </div>
-                    <div class="text-left md:text-right">
-                        <div class="text-sm text-gray-600">
-                            Today's Date
-                        </div>
-                        <div class="text-lg font-semibold text-gray-900 mt-1">
-                            {{ now()->format('F d, Y') }}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <h1 class="text-3xl font-bold text-gray-900">
+                Welcome, {{ auth()->user()->name }}!
+                @if (!auth()->user()->hasRole('Admin'))
+                    <span class="text-lg font-normal text-gray-600 ml-2">{{ auth()->user()->employee_id }}</span>
+                @endif
+            </h1>
+            <p class="mt-2 text-sm text-gray-600">Document Tracking Management System</p>
         </div>
 
         @php
@@ -58,17 +21,23 @@
         @if ($user->hasRole('Admin'))
             @php
                 // Admin Statistics
-                $totalUsers = \App\Models\User::count();
-                $totalStaff = \App\Models\AssignStaff::count();
+                $totalUsers = \App\Models\User::whereDoesntHave('roles', function($q) {
+                    $q->where('name', 'Admin');
+                })->count();
+
+                // Count unique user requesters only (from created_by field)
+                $totalRequesters = \App\Models\Transaction::distinct('created_by')->count('created_by');
+
+                $totalDepartments = \App\Models\Department::where('status', 1)->count();
+                $totalDocumentTags = \App\Models\Transaction::whereNotNull('custom_document_attach')->count();
                 $totalTransactions = \App\Models\Transaction::count();
-                $pendingTransactions = \App\Models\Transaction::where('transaction_status', 'pending')->count();
             @endphp
 
             {{-- Stats Grid --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                {{-- Total Users Card --}}
+                {{-- Total Users Card (excluding admins) --}}
                 <a href="{{ route('admin.users.index') }}"
-                    class="block bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden group">
+                    class="block bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden group cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
@@ -76,81 +45,81 @@
                                 <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalUsers }}</p>
                             </div>
                             <div
-                                class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                class="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                                 </svg>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">System users</span>
+                            <span class="text-xs text-gray-500">Excluding admins</span>
                         </div>
                     </div>
                 </a>
 
-                {{-- Total Staff Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                {{-- Total Requesters Card --}}
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Total Staff</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalStaff }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Requesters</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalRequesters }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-emerald-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Assigned staff</span>
+                            <span class="text-xs text-gray-500">Unique requesters</span>
                         </div>
                     </div>
                 </div>
 
-                {{-- Total Transactions Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                {{-- Total Departments Card --}}
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Total Transactions</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Departments</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalDepartments }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-violet-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                 </svg>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">All documents</span>
+                            <span class="text-xs text-gray-500">Active departments</span>
                         </div>
                     </div>
                 </div>
 
-                {{-- Pending Transactions Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                {{-- Total Document Attachments Card --}}
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Pending</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $pendingTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">Document Tags</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalDocumentTags }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-orange-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-orange-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                 </svg>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Awaiting action</span>
+                            <span class="text-xs text-gray-500">Total attachments</span>
                         </div>
                     </div>
                 </div>
@@ -173,13 +142,41 @@
                 </a>
             </div>
 
-            <div class="bg-white rounded-lg shadow-md overflow-hidden mt-6">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">Top Workflows</h3>
-                    <p class="text-sm text-gray-500 mt-1">Most used workflows (by transactions)</p>
+            {{-- Charts Section --}}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {{-- Top Workflows Chart --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">Top Workflows</h3>
+                        <p class="text-sm text-gray-500 mt-1">Most used workflows (by transactions)</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="workflowUsageChart" height="120"></canvas>
+                    </div>
                 </div>
-                <div class="p-6">
-                    <canvas id="workflowUsageChart" height="120"></canvas>
+
+                {{-- Department Requests Chart --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">Department Transaction Requests</h3>
+                        <p class="text-sm text-gray-500 mt-1">Transaction requests by department</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="departmentRequestsChart" height="120"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Transaction Status Chart (Full Width) --}}
+            <div class="grid grid-cols-1 gap-6 mb-6">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">Transaction Status</h3>
+                        <p class="text-sm text-gray-500 mt-1">By status (excluding admins)</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="transactionStatusChart" height="100"></canvas>
+                    </div>
                 </div>
             </div>
 
@@ -208,7 +205,7 @@
             {{-- Head/Staff Dashboard --}}
             @php
                 // Get user-specific statistics
-                $myTransactions = \App\Models\Transaction::where('created_by', $user->id)->count();
+                $allTransactions = \App\Models\Transaction::count();
                 $pendingReviews = \App\Models\Transaction::whereHas('reviewers', function ($q) use ($user) {
                     $q->where('reviewer_id', $user->id)->where('status', 'pending');
                 })
@@ -219,23 +216,23 @@
                     ->where('transaction_status', 'completed')
                     ->count();
 
-                $rejectedTransactions = \App\Models\Transaction::where('created_by', $user->id)
-                    ->where('transaction_status', 'cancelled')
+                $resubmittedTransactions = \App\Models\Transaction::where('created_by', $user->id)
+                    ->where('transaction_status', 'resubmitted')
                     ->count();
             @endphp
 
             {{-- Stats Grid --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                {{-- My Transactions Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                {{-- All Transactions Card --}}
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">My Transactions</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $myTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">All Transactions</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $allTransactions }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -243,21 +240,21 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Created by you</span>
+                            <span class="text-xs text-gray-500">Total system transactions</span>
                         </div>
                     </div>
                 </div>
 
                 {{-- Pending Reviews Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-sm font-medium text-gray-600">Pending Reviews</p>
                                 <p class="text-3xl font-bold text-gray-900 mt-2">{{ $pendingReviews }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-amber-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -271,15 +268,15 @@
                 </div>
 
                 {{-- Completed Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-sm font-medium text-gray-600">Completed</p>
                                 <p class="text-3xl font-bold text-gray-900 mt-2">{{ $completedTransactions }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-emerald-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -292,24 +289,24 @@
                     </div>
                 </div>
 
-                {{-- Rejected Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300 overflow-hidden">
+                {{-- Resubmitted Card --}}
+                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Rejected</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $rejectedTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">Resubmitted</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $resubmittedTransactions }}</p>
                             </div>
-                            <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor"
+                            <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-violet-500" fill="none" stroke="currentColor"
                                     viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                 </svg>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Requires attention</span>
+                            <span class="text-xs text-gray-500">Pending resubmission</span>
                         </div>
                     </div>
                 </div>
@@ -414,6 +411,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // Workflow Usage Chart
             const endpoint = '{{ route('admin.stats.workflow-usage') }}';
             fetch(endpoint, {
                     credentials: 'same-origin'
@@ -461,7 +459,144 @@
                 .catch(err => {
                     console.error('Failed to load workflow usage stats', err);
                 });
+
+            // Department Requests Pie Chart
+            const deptEndpoint = '{{ route('admin.stats.department-requests') }}';
+            fetch(deptEndpoint, {
+                    credentials: 'same-origin'
+                })
+                .then(r => r.json())
+                .then(json => {
+                    const labels = json.data.map(d => d.department);
+                    const data = json.data.map(d => d.count);
+
+                    // Generate colors for pie chart
+                    const colors = [
+                        '#6366F1', '#8B5CF6', '#EC4899', '#F59E0B',
+                        '#10B981', '#3B82F6', '#EF4444', '#14B8A6',
+                        '#F97316', '#06B6D4', '#84CC16', '#A855F7'
+                    ];
+
+                    const ctx = document.getElementById('departmentRequestsChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'pie',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'Requests',
+                                data,
+                                backgroundColor: colors.slice(0, labels.length),
+                                borderWidth: 2,
+                                borderColor: '#fff'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'right',
+                                    labels: {
+                                        padding: 15,
+                                        font: {
+                                            size: 12
+                                        },
+                                        generateLabels: function(chart) {
+                                            const data = chart.data;
+                                            if (data.labels.length && data.datasets.length) {
+                                                return data.labels.map((label, i) => {
+                                                    const value = data.datasets[0].data[i];
+                                                    const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                                    const percentage = ((value / total) * 100).toFixed(1);
+                                                    return {
+                                                        text: `${label}: ${value} (${percentage}%)`,
+                                                        fillStyle: data.datasets[0].backgroundColor[i],
+                                                        hidden: false,
+                                                        index: i
+                                                    };
+                                                });
+                                            }
+                                            return [];
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            const label = context.label || '';
+                                            const value = context.parsed;
+                                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                            const percentage = ((value / total) * 100).toFixed(1);
+                                            return `${label}: ${value} requests (${percentage}%)`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(err => {
+                    console.error('Failed to load department requests stats', err);
+                });
+
+            // Transaction Status Bar Chart
+            const statusEndpoint = '{{ route('admin.stats.transaction-status') }}';
+            fetch(statusEndpoint, {
+                    credentials: 'same-origin'
+                })
+                .then(r => r.json())
+                .then(json => {
+                    const labels = json.data.map(d => d.status);
+                    const data = json.data.map(d => d.count);
+
+                    // Colors for status
+                    const statusColors = {
+                        'Completed': '#10B981',
+                        'Resubmitted': '#8B5CF6',
+                        'Cancelled': '#EF4444'
+                    };
+                    const backgroundColors = labels.map(label => statusColors[label] || '#6B7280');
+
+                    const ctx = document.getElementById('transactionStatusChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'Transactions',
+                                data,
+                                backgroundColor: backgroundColors,
+                                borderRadius: 6,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        precision: 0
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    display: false
+                                },
+                                tooltip: {
+                                    mode: 'index',
+                                    intersect: false
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(err => {
+                    console.error('Failed to load transaction status stats', err);
+                });
         });
+
 
 
         document.addEventListener('DOMContentLoaded', function() {

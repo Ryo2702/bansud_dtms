@@ -27,9 +27,14 @@ class TransactionReportExport implements FromCollection, WithHeadings, WithMappi
     {
         return [
             'Transaction Code',
+            'TS#',
             'Type',
-            'Department',
             'Requested By',
+            'Workflow Route',
+            'Department',
+            'Last Step Department',
+            'Revision #',
+            'Resubmits',
             'Status',
             'Urgency Level',
             'Created Date',
@@ -42,11 +47,28 @@ class TransactionReportExport implements FromCollection, WithHeadings, WithMappi
 
     public function map($transaction): array
     {
+        // Get workflow route departments
+        $routeDepartments = $transaction->getWorkflowRouteDepartments();
+        $workflowRoute = !empty($routeDepartments) ? implode(' → ', $routeDepartments) : 'N/A';
+
+        // Get requested by
+        $requestedBy = 'N/A';
+        if ($transaction->requestedByStaff) {
+            $requestedBy = $transaction->requestedByStaff->full_name . ' (Staff)';
+        } elseif ($transaction->creator) {
+            $requestedBy = $transaction->creator->name;
+        }
+
         return [
             $transaction->transaction_code,
+            $transaction->workflow_id ?? 'N/A',
             $transaction->transactionType->name ?? 'N/A',
+            $requestedBy,
+            $workflowRoute,
             $transaction->department->name ?? 'N/A',
-            $transaction->creator->name ?? 'N/A',
+            $transaction->getLastStepDepartment() ?? 'N/A',
+            $transaction->revision_number ?? 0,
+            $transaction->getResubmitCount(),
             $transaction->transaction_status,
             $transaction->level_of_urgency,
             $transaction->created_at ? $transaction->created_at->format('Y-m-d H:i:s') : '',

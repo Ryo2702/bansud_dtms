@@ -107,5 +107,78 @@ class StatController extends Controller
         $response->headers->set('Content-Disposition',"attachment; filename=\"{$filename}\"");
         return $response;
     }
-    
+
+    public function departmentRequests(Request $r)
+    {
+        $cacheKey = "stats:department-requests";
+        $resp = Cache::remember($cacheKey, 300, function () {
+            // Get transaction counts by department
+            // Option 1: Count by the department_id directly on transactions table
+            $rows = DB::table('transactions')
+                ->join('departments', 'transactions.department_id', '=', 'departments.id')
+                ->select('departments.name as department_name', 'departments.id as department_id', DB::raw('count(*) as total'))
+                ->whereNotNull('transactions.department_id')
+                ->groupBy('departments.id', 'departments.name')
+                ->orderByDesc('total')
+                ->get();
+
+            $data = $rows->map(function ($r) {
+                return [
+                    'department' => $r->department_name,
+                    'count' => (int) $r->total,
+                ];
+            })->values();
+
+            return [
+                'data' => $data,
+            ];
+        });
+
+        return response()->json($resp);
+    }
+
+    public function transactionStatus(Request $r)
+    {
+        $cacheKey = "stats:transaction-status";
+        $resp = Cache::remember($cacheKey, 300, function () {
+            // Get transaction counts by status, excluding transactions created by admin users
+            $rows = DB::table('transactions')
+                ->join('users', 'transactions.created_by', '=', 'users.id')
+                ->leftJoin('model_has_roles', function($join) {
+                    $join->on('users.id', '=', 'model_has_roles.model_id')
+                         ->where('model_has_roles.model_type', '=', 'App\\Models\\User');
+                })
+                ->leftJoin('roles', 'model_has_roles.role_id', '=', 'roles.id')
+                ->select('transactions.transaction_status', DB::raw('count(*) as total'))
+                ->whereNotNull('transactions.transaction_status')
+                ->where(function($query) {
+                    $query->whereNull('roles.name')
+                          ->orWhere('roles.name', '!=', 'Admin');
+                })
+                ->whereIn('transactions.transaction_status', ['completed', 'resubmitted', 'cancelled'])
+                ->groupBy('transactions.transaction_status')
+                ->orderByDesc('total')
+                ->get();
+
+            $statusMap = [
+                'completed' => 'Completed',
+                'resubmitted' => 'Resubmitted',
+                'cancelled' => 'Cancelled'
+            ];
+
+            $data = $rows->map(function ($r) use ($statusMap) {
+                return [
+                    'status' => $statusMap[$r->transaction_status] ?? ucfirst($r->transaction_status),
+                    'count' => (int) $r->total,
+                ];
+            })->values();
+
+            return [
+                'data' => $data,
+            ];
+        });
+
+        return response()->json($resp);
+    }
+
 }

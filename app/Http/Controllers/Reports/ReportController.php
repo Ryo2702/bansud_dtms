@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
 use App\Models\Department;
+use App\Models\AssignStaff;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -39,7 +40,19 @@ class ReportController extends Controller
         $departments = Department::orderBy('name')->get();
 
         // Get all users who have created transactions for filter dropdown
-        $requesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+        $userRequesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+
+        // Get all assign staff who have been set as requesters
+        $staffRequesters = AssignStaff::whereHas('transactionsRequested')
+            ->where('is_active', true)
+            ->orderBy('full_name')
+            ->get();
+
+        // Combine both into a single collection for the dropdown
+        $requesters = collect([
+            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
+            ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
+        ]);
 
         // Get statistics
         $stats = $this->getStatistics($filters);
@@ -96,12 +109,21 @@ class ReportController extends Controller
             ->pluck('count', 'name')
             ->toArray();
 
+        // Get completed transactions with detailed information
+        $completedTransactions = (clone $query)
+            ->with(['workflow.transactionType', 'assignStaff', 'department', 'creator', 'requestedByStaff'])
+            ->where('transaction_status', 'completed')
+            ->orderBy('completed_at', 'desc')
+            ->limit(50)
+            ->get();
+
         return [
             'total_transactions' => $totalTransactions,
             'status_counts' => $statusCounts,
             'type_counts' => $typeCounts,
             'unique_requesters' => $uniqueRequesters,
             'department_counts' => $departmentCounts,
+            'completed_transactions' => $completedTransactions,
         ];
     }
 
@@ -136,10 +158,22 @@ class ReportController extends Controller
         $departments = Department::orderBy('name')->get();
 
         // Get all users who have created transactions for filter dropdown
-        $requesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+        $userRequesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+
+        // Get all assign staff who have been set as requesters
+        $staffRequesters = AssignStaff::whereHas('transactionsRequested')
+            ->where('is_active', true)
+            ->orderBy('full_name')
+            ->get();
+
+        // Combine both into a single collection for the dropdown
+        $requesters = collect([
+            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
+            ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
+        ]);
 
         // Build query with filters
-        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department'])
+        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department', 'requestedByStaff'])
             ->orderBy('created_at', 'desc');
 
         $query = $this->applyFilters($query, $filters);
@@ -150,6 +184,14 @@ class ReportController extends Controller
         // Get requesters list for this report
         $requestersList = $this->getRequestersList($filters);
 
+        // Get completed transactions with detailed information
+        $completedTransactions = (clone $query)
+            ->with(['workflow.transactionType', 'assignStaff', 'department', 'creator', 'requestedByStaff'])
+            ->where('transaction_status', 'completed')
+            ->orderBy('completed_at', 'desc')
+            ->limit(50)
+            ->get();
+
         return view('reports.show', compact(
             'transactionType',
             'transactionTypes',
@@ -158,6 +200,7 @@ class ReportController extends Controller
             'transactions',
             'filters',
             'requestersList',
+            'completedTransactions',
             'user'
         ));
     }
@@ -220,7 +263,17 @@ class ReportController extends Controller
 
         // Filter by requester
         if (!empty($filters['requested_by'])) {
-            $query->where('created_by', $filters['requested_by']);
+            // Parse the requested_by value to determine type and id
+            if (strpos($filters['requested_by'], 'user_') === 0) {
+                $userId = str_replace('user_', '', $filters['requested_by']);
+                $query->where('created_by', $userId);
+            } elseif (strpos($filters['requested_by'], 'staff_') === 0) {
+                $staffId = str_replace('staff_', '', $filters['requested_by']);
+                $query->where('requested_by_staff_id', $staffId);
+            } else {
+                // Legacy support - assume it's a user ID
+                $query->where('created_by', $filters['requested_by']);
+            }
         }
 
         return $query;
@@ -240,7 +293,7 @@ class ReportController extends Controller
             'requested_by' => $request->input('requested_by'),
         ];
 
-        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department'])
+        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department', 'requestedByStaff', 'assignStaff'])
             ->orderBy('created_at', 'desc');
 
         $query = $this->applyFilters($query, $filters);

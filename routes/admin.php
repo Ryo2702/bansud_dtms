@@ -80,6 +80,8 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('stats')->name('stats.')->group(function () {
             Route::get('/workflow-usage', [StatController::class, 'workflowUsage'])->name('workflow-usage');
             Route::get('/workflow-usage/export', [StatController::class, 'exportWorkflowUsage'])->name('workflow-usage.export');
+            Route::get('/department-requests', [StatController::class, 'departmentRequests'])->name('department-requests');
+            Route::get('/transaction-status', [StatController::class, 'transactionStatus'])->name('transaction-status');
         });
     });
 });

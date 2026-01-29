@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="mx-auto px-4 sm:px-6 lg:px-8 py-8">
     {{-- Page Header --}}
     <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-900">Reports</h1>
@@ -67,10 +67,15 @@
                 <label for="requested_by" class="block text-sm font-medium text-gray-700 mb-1">Requested By</label>
                 <select name="requested_by" id="requested_by" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     <option value="">All Requesters</option>
-                    @foreach($requesters as $requester)
-                        <option value="{{ $requester->id }}" {{ request('requested_by') == $requester->id ? 'selected' : '' }}>
-                            {{ $requester->name }}
-                        </option>
+                    @foreach($requesters as $group)
+                        <optgroup label="{{ $group['label'] }}">
+                            @foreach($group['options'] as $requester)
+                                <option value="{{ $requester['type'] }}_{{ $requester['id'] }}"
+                                    {{ request('requested_by') == $requester['type'] . '_' . $requester['id'] ? 'selected' : '' }}>
+                                    {{ $requester['name'] }}
+                                </option>
+                            @endforeach
+                        </optgroup>
                     @endforeach
                 </select>
             </div>
@@ -107,11 +112,11 @@
             </div>
         </div>
 
-        {{-- Unique Requesters --}}
+        {{-- Transaction Creators --}}
         <div class="bg-white rounded-lg shadow-md p-6">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-600">Unique Requesters</p>
+                    <p class="text-sm font-medium text-gray-600">Transaction Creators</p>
                     <p class="text-3xl font-bold text-gray-900 mt-2">{{ $stats['unique_requesters'] }}</p>
                 </div>
                 <div class="bg-purple-100 rounded-full p-3">
@@ -192,7 +197,7 @@
     </div>
 
     {{-- Quick Links by Transaction Type --}}
-    <div class="bg-white rounded-lg shadow-md p-6">
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
         <h2 class="text-xl font-semibold text-gray-900 mb-4">Reports by Transaction Type</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($transactionTypes as $type)
@@ -212,5 +217,102 @@
             @endforeach
         </div>
     </div>
+
+    {{-- Completed Transactions Details --}}
+    @if(isset($stats['completed_transactions']) && $stats['completed_transactions']->count() > 0)
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-semibold text-gray-900">Completed Transactions Details</h2>
+            <span class="text-sm text-gray-600">Showing latest {{ $stats['completed_transactions']->count() }} completed transactions</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transaction Code</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">TS#</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Workflow Name</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested By</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Workflow Route</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned Staff</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Step Dept</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revision #</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Resubmits</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Completed At</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    @foreach($stats['completed_transactions'] as $transaction)
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm font-medium text-gray-900">
+                            {{ $transaction->transaction_code }}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-900">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                {{ $transaction->workflow_id ?? 'N/A' }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-900">
+                            {{ $transaction->workflow?->transactionType?->name ?? 'N/A' }}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-900">
+                            @if($transaction->requestedByStaff)
+                                <div class="text-sm text-gray-900">{{ $transaction->requestedByStaff->full_name }}</div>
+                                <div class="text-xs text-gray-500">Staff</div>
+                            @elseif($transaction->creator)
+                                <div class="text-sm text-gray-900">{{ $transaction->creator->name }}</div>
+                                <div class="text-xs text-gray-500">{{ $transaction->creator->employee_id }}</div>
+                            @else
+                                <span class="text-gray-400">N/A</span>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-600">
+                            @php
+                                $routeDepartments = $transaction->getWorkflowRouteDepartments();
+                            @endphp
+                            @if(!empty($routeDepartments))
+                                <div class="flex flex-wrap gap-1">
+                                    @foreach($routeDepartments as $index => $dept)
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">
+                                            {{ $index + 1 }}. {{ $dept }}
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="text-gray-400">No route defined</span>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-900">
+                            {{ $transaction->assignStaff?->full_name ?? 'Not Assigned' }}
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-900">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                {{ $transaction->getLastStepDepartment() ?? 'N/A' }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-center">
+                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-full {{ $transaction->revision_number > 0 ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-600' }} font-semibold">
+                                {{ $transaction->revision_number ?? 0 }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-center">
+                            @php
+                                $resubmitCount = $transaction->getResubmitCount();
+                            @endphp
+                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-full {{ $resubmitCount > 0 ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-600' }} font-semibold">
+                                {{ $resubmitCount }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-600">
+                            {{ $transaction->completed_at?->format('M d, Y H:i') ?? 'N/A' }}
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection

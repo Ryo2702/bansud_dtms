@@ -1,3 +1,3 @@
-<div class="container max-w-7xl mx-auto px-4">
+<div class="container mx-auto">
     {{ $slot }}
 </div>

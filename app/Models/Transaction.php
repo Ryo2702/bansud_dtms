@@ -266,4 +266,46 @@ class Transaction extends Model
 
         return sprintf('%s-%s-%04d-%s', $prefix, $date, $count, $random);
     }
+
+    /**
+     * Get workflow route departments
+     */
+    public function getWorkflowRouteDepartments(): array
+    {
+        $steps = $this->getWorkflowSteps();
+        $departments = [];
+
+        foreach ($steps as $step) {
+            if (!empty($step['department_name'])) {
+                $departments[] = $step['department_name'];
+            }
+        }
+
+        return $departments;
+    }
+
+    /**
+     * Get last step department
+     */
+    public function getLastStepDepartment(): ?string
+    {
+        $steps = $this->getWorkflowSteps();
+
+        if (empty($steps)) {
+            return null;
+        }
+
+        $lastStep = end($steps);
+        return $lastStep['department_name'] ?? null;
+    }
+
+    /**
+     * Get count of resubmissions
+     */
+    public function getResubmitCount(): int
+    {
+        return $this->transactionLogs()
+            ->where('action', 'resubmit')
+            ->count();
+    }
 }

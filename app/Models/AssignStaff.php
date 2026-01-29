@@ -23,6 +23,11 @@ class AssignStaff extends Model
         return $this->belongsTo(Department::class);
     }
 
+    public function transactionsRequested()
+    {
+        return $this->hasMany(Transaction::class, 'requested_by_staff_id');
+    }
+
     public function scopeActive($query): mixed
     {
         return $query->where('is_active', true);

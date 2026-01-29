@@ -53,22 +53,6 @@
                         </a>
                     </li>
 
-                    <li class="mb-1">
-                        <a href="{{ route('admin.audit-logs.index') }}"
-                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.audit-logs') ? 'bg-white/20' : '' }}">
-                            <i data-lucide="shield-check" class="w-5 h-5"></i>
-                            <span>User Logs</span>
-                        </a>
-                    </li>
-
-                    <li class="mb-1">
-                        <a href="{{ route('admin.transaction-logs.index') }}"
-                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.transaction-logs') ? 'bg-white/20' : '' }}">
-                            <i data-lucide="activity" class="w-5 h-5"></i>
-                            <span>Logs</span>
-                        </a>
-                    </li>
-
                     <li class="px-3 pt-4 pb-2">
                         <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">Configuration</span>
                     </li>
@@ -98,7 +82,8 @@
                     </li>
 
                     <li class="px-3 pt-4 pb-2">
-                        <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">Reports & Analytics</span>
+                        <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">Reports &
+                            Analytics</span>
                     </li>
 
                     <li class="mb-1">
@@ -106,6 +91,22 @@
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'reports') ? 'bg-white/20' : '' }}">
                             <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                             <span>Reports</span>
+                        </a>
+                    </li>
+
+                    <li class="mb-1">
+                        <a href="{{ route('admin.audit-logs.index') }}"
+                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.audit-logs') ? 'bg-white/20' : '' }}">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                            <span>User Logs</span>
+                        </a>
+                    </li>
+
+                    <li class="mb-1">
+                        <a href="{{ route('admin.transaction-logs.index') }}"
+                            class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.transaction-logs') ? 'bg-white/20' : '' }}">
+                            <i data-lucide="activity" class="w-5 h-5"></i>
+                            <span>Logs</span>
                         </a>
                     </li>
                 @else

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="p-4 sm:p-6">
+    <div class="sm:p-6">
         {{-- Header --}}
         <div class="flex items-center justify-between mb-6">
             <div>
