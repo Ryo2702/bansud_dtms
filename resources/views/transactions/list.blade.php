@@ -228,12 +228,37 @@
                                     @php
                                         $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
                                         $totalSteps = count($workflowSteps);
+
+                                        // For returned transactions, show the step where it was rejected (not decremented)
+                                        $displayStep = $transaction->current_workflow_step;
+                                        if (str_starts_with($transaction->current_state, 'returned_to_')) {
+                                            $lastRejectedReviewer = $transaction->reviewers()
+                                                ->where('status', 'rejected')
+                                                ->latest('reviewed_at')
+                                                ->first();
+
+                                            if ($lastRejectedReviewer && $lastRejectedReviewer->department_id) {
+                                                // Find which step this department is at
+                                                foreach ($workflowSteps as $stepIndex => $step) {
+                                                    if ($step['department_id'] == $lastRejectedReviewer->department_id) {
+                                                        $displayStep = $stepIndex + 1; // Convert to 1-indexed
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
                                     @endphp
                                     <div class="text-sm">
-                                        <span class="font-medium">{{ $transaction->current_workflow_step }}</span> / {{ $totalSteps }}
+                                        <span class="font-medium">{{ $displayStep }}</span> / {{ $totalSteps }}
+                                        @if (str_starts_with($transaction->current_state, 'returned_to_'))
+                                            <div class="text-xs text-red-600 mt-1">
+                                                <i data-lucide="corner-down-left" class="w-3 h-3 inline"></i>
+                                                Awaiting resubmission
+                                            </div>
+                                        @endif
                                     </div>
                                     <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
-                                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ ($transaction->current_workflow_step / $totalSteps) * 100 }}%"></div>
+                                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ ($displayStep / $totalSteps) * 100 }}%"></div>
                                     </div>
                                 @else
                                     <span class="text-sm text-gray-500">N/A</span>
@@ -324,6 +349,18 @@
                                                     title="Resubmit Transaction">
                                                 <i data-lucide="send" class="w-4 h-4 mr-1"></i>
                                                 Resubmit
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    @if ($tab === 'pending_receipt' && $transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending')
+                                        <form action="{{ route('transactions.confirm-received', $transaction) }}" method="POST" class="inline" onsubmit="return confirm('Confirm that you have received this transaction?');">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                                                    title="Confirm Received">
+                                                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                                                Confirm Received
                                             </button>
                                         </form>
                                     @endif

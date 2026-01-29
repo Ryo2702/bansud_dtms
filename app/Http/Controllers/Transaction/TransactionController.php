@@ -51,7 +51,7 @@ class TransactionController extends Controller
 
         $query->with(['workflow', 'transactionType', 'assignStaff', 'department', 'currentReviewer', 'originDepartment',
                       'creator', 'requester', 'requestedByStaff', 'reviewers' => function($query) {
-                $query->where('status', 'rejected')->latest('reviewed_at');
+                $query->where('status', 're_submit')->latest('reviewed_at');
             }, 'reviewers.reviewer', 'reviewers.department']);
 
         // Filter by status tab
@@ -63,9 +63,15 @@ class TransactionController extends Controller
                       ->orWhere('current_state', 'not like', 'returned_to_%');
                 }),
             'completed' => $query->clone()->where('transaction_status', 'completed'),
-            'pending_receipt' => $query->clone()->where('transaction_status', 'completed')->where('receiving_status', 'pending'),
+            'pending_receipt' => $query->clone()
+                ->where('transaction_status', 'completed')
+                ->where('receiving_status', 'pending')
+                ->where(function($q) {
+                    $q->whereNull('current_state')
+                      ->orWhere('current_state', 'not like', 'returned_to_%');
+                }),
             'cancelled' => $query->clone()->where('transaction_status', 'cancelled'),
-            'rejected' => $query->clone()->where('transaction_status', 'in_progress')->where('current_state', 'like', 'returned_to_%'),
+            'rejected' => $query->clone()->where('current_state', 'like', 'returned_to_%'),
             default => $query->clone()->where('transaction_status', '!=', 'completed'),
         };
 
@@ -115,12 +121,15 @@ class TransactionController extends Controller
                 })
                 ->count(),
             'rejected' => $baseQuery->clone()
-                ->where('transaction_status', 'in_progress')
                 ->where('current_state', 'like', 'returned_to_%')
                 ->count(),
             'pending_receipt' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')
                 ->where('receiving_status', 'pending')
+                ->where(function($q) {
+                    $q->whereNull('current_state')
+                      ->orWhere('current_state', 'not like', 'returned_to_%');
+                })
                 ->count(),
             'completed' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')
@@ -215,14 +224,6 @@ class TransactionController extends Controller
                 'document_tags' => $workflow->documentTags
             ];
         })->keyBy('id');
-
-        // Debug logging
-        \Log::info('=== CREATE TRANSACTION DEBUG ===');
-        \Log::info('User Department ID: ' . $user->department_id);
-        \Log::info('Workflows Count: ' . $workflows->count());
-        \Log::info('Workflows: ', $workflows->toArray());
-        \Log::info('WorkflowsData Count: ' . $workflowsData->count());
-        \Log::info('WorkflowsData: ', $workflowsData->toArray());
 
         return view('transactions.create', compact(
             'workflows',
@@ -561,15 +562,30 @@ class TransactionController extends Controller
                 ->with('error', 'This transaction is not in a state that can be resubmitted.');
         }
 
-        // Get the last rejected reviewer to find the department to resubmit to
-        $lastRejectedReviewer = $transaction->reviewers()
-            ->where('status', 'rejected')
+        // Get the last returned reviewer to find the department to resubmit to
+        $lastReturnedReviewer = $transaction->reviewers()
+            ->where('status', 're_submit')
             ->latest('reviewed_at')
             ->first();
 
-        if (!$lastRejectedReviewer) {
+        if (!$lastReturnedReviewer) {
             return redirect()->back()
-                ->with('error', 'Unable to find rejection information.');
+                ->with('error', 'Unable to find resubmission information.');
+        }
+
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $returningDepartmentStep = null;
+
+        foreach ($steps as $index => $step) {
+            if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
+                $returningDepartmentStep = $index + 1; // 1-indexed
+                break;
+            }
+        }
+
+        if (!$returningDepartmentStep) {
+            return redirect()->back()
+                ->with('error', 'Unable to determine the correct workflow step.');
         }
 
         // Execute the resubmit action through workflow engine
@@ -581,17 +597,15 @@ class TransactionController extends Controller
                 'Transaction resubmitted after corrections by creator.'
             );
 
-            // Create a new reviewer entry for the department that rejected
-            // Priority 1: Send back to the reviewer who rejected it
-            // Priority 2: If not available, find department head
+            // Create a new reviewer entry for the department that returned it
             $nextReviewerUser = null;
 
-            if ($lastRejectedReviewer->reviewer_id) {
-                $nextReviewerUser = \App\Models\User::find($lastRejectedReviewer->reviewer_id);
+            if ($lastReturnedReviewer->reviewer_id) {
+                $nextReviewerUser = \App\Models\User::find($lastReturnedReviewer->reviewer_id);
             }
 
             if (!$nextReviewerUser) {
-                $nextReviewerUser = \App\Models\User::where('department_id', $lastRejectedReviewer->department_id)
+                $nextReviewerUser = \App\Models\User::where('department_id', $lastReturnedReviewer->department_id)
                     ->where('type', 'Head')
                     ->first();
             }
@@ -601,16 +615,18 @@ class TransactionController extends Controller
                     'transaction_id' => $transaction->id,
                     'reviewer_id' => $nextReviewerUser->id,
                     'department_id' => $nextReviewerUser->department_id,
+                    'requested_by' => $transaction->requested_by ?? $transaction->created_by,
                     'status' => 'pending',
                     'received_status' => 'pending',
-                    'due_date' => now()->addDays(3), // Default 3 days
-                    'iteration_number' => ($lastRejectedReviewer->iteration_number ?? 1) + 1,
-                    'previous_reviewer_id' => $lastRejectedReviewer->reviewer_id,
+                    'due_date' => now()->addDays(3),
+                    'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
+                    'previous_reviewer_id' => $lastReturnedReviewer->reviewer_id,
                 ]);
 
-                // Update transaction department
+                // Update transaction to the correct step and department
                 $transaction->update([
                     'department_id' => $nextReviewerUser->department_id,
+                    'current_workflow_step' => $returningDepartmentStep,
                 ]);
 
                 // Send notification to the reviewer

@@ -156,6 +156,23 @@
                 </div>
             </div>
 
+            {{-- Reports Quick Access for Admin --}}
+            <div class="grid grid-cols-1 md:grid-cols-1 gap-6 mb-6">
+                <a href="{{ route('reports.index') }}" class="block bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-150">
+                    <div class="flex items-center">
+                        <div class="bg-indigo-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="font-semibold text-gray-900">View Reports & Analytics</h3>
+                            <p class="text-sm text-gray-600 mt-1">Access comprehensive reports and transaction statistics</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
             <div class="bg-white rounded-lg shadow-md overflow-hidden mt-6">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-900">Top Workflows</h3>
@@ -320,7 +337,7 @@
                                     <p class="text-sm text-gray-500">Start a new document workflow</p>
                                 </div>
                             </a>
-                            <a href="{{ route('transactions.create') }}"
+                            <a href="{{ route('transactions.list') }}"
                                 class="flex items-center p-4 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors duration-200">
                                 <div class="w-10 h-10 bg-gray-500 rounded-lg flex items-center justify-center mr-4">
                                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor"
@@ -332,6 +349,20 @@
                                 <div>
                                     <p class="font-medium text-gray-900">View All Transactions</p>
                                     <p class="text-sm text-gray-500">Browse transaction history</p>
+                                </div>
+                            </a>
+                            <a href="{{ route('reports.index') }}"
+                                class="flex items-center p-4 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors duration-200">
+                                <div class="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center mr-4">
+                                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="font-medium text-gray-900">View Reports</p>
+                                    <p class="text-sm text-gray-500">Access analytics and insights</p>
                                 </div>
                             </a>
                         </div>

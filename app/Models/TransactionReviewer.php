@@ -24,6 +24,7 @@ class TransactionReviewer extends Model
         'previous_reviewer_id',
         'received_status',
         'received_by',
+        'received_by_staff_id',
         'received_at',
         'custom_document_attach',
     ];
@@ -60,6 +61,11 @@ class TransactionReviewer extends Model
     public function receivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function receivedByStaff(): BelongsTo
+    {
+        return $this->belongsTo(AssignStaff::class, 'received_by_staff_id');
     }
 
     // Scopes
@@ -119,12 +125,12 @@ class TransactionReviewer extends Model
             return false;
         }
 
-        // Check if the previous reviewer rejected this transaction
+        // Check if the previous reviewer returned this transaction for resubmission
         if ($this->previous_reviewer_id) {
             $previousReview = static::where('transaction_id', $this->transaction_id)
                 ->where('reviewer_id', $this->previous_reviewer_id)
                 ->where('iteration_number', $this->iteration_number - 1)
-                ->where('status', 'rejected')
+                ->where('status', 're_submit')
                 ->exists();
 
             return $previousReview;

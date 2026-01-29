@@ -40,7 +40,7 @@ class TransactionNotificationMail extends Mailable
             'pending_review' => 'New Transaction for Review',
             'approved' => 'Transaction Approved',
             'completed' => 'Transaction Completed',
-            'overdue' => 'URGENT: Transaction Overdue',
+            'overdue' => 'URGENT: Transaction Beyond Time Processing',
         ];
 
         $subject = $subjects[$this->notificationType] ?? 'Transaction Update';
@@ -55,12 +55,12 @@ class TransactionNotificationMail extends Mailable
     {
         // Generate appropriate URL based on notification type
         $transactionUrl = route('transactions.show', encodeId($this->transaction->id));
-        
+
         // For reviewer-specific notifications, use the review page URL
         if (in_array($this->notificationType, ['pending_review', 'overdue']) && $this->reviewerRecord) {
             $transactionUrl = route('transactions.reviews.show', encodeId($this->reviewerRecord->id));
         }
-        
+
         return new Content(
             view: 'emails.transaction-notification',
             with: [

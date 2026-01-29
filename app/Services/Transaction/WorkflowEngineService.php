@@ -17,13 +17,13 @@ class WorkflowEngineService
     public function initializeTransaction(Transaction $transaction): void
     {
         $workflow = $transaction->workflow;
-        
+
         if (!$workflow->hasWorkConfigured()) {
             throw new \Exception('Workflow has no configuration.');
         }
 
         $initialState = $workflow->getInitialState();
-        
+
         $transaction->update([
             'current_state' => $initialState,
             'transaction_status' => 'in_progress',
@@ -48,19 +48,19 @@ class WorkflowEngineService
             $transitions = $transaction->workflow->getTransition();
 
             // Handle resubmit action on returned states
-            // When a transaction is returned (rejected), resubmitting should move it back to the rejecting department
+            // When a transaction is returned for resubmission, resubmitting should move it back to the returning department
             if (str_starts_with($currentState, 'returned_to_') && $action === 'resubmit') {
-                // Find the department that rejected it
-                $lastRejectedReviewer = $transaction->reviewers()
-                    ->where('status', 'rejected')
+                // Find the department that returned it for resubmission
+                $lastReturnedReviewer = $transaction->reviewers()
+                    ->where('status', 're_submit')
                     ->latest('reviewed_at')
                     ->first();
-                
-                if ($lastRejectedReviewer && $lastRejectedReviewer->department) {
-                    $departmentName = strtolower(str_replace(' ', '_', $lastRejectedReviewer->department->name));
+
+                if ($lastReturnedReviewer && $lastReturnedReviewer->department) {
+                    $departmentName = strtolower(str_replace(' ', '_', $lastReturnedReviewer->department->name));
                     $nextState = "pending_{$departmentName}_review";
                 } else {
-                    // Fallback to first step if we can't determine the rejecting department
+                    // Fallback to first step if we can't determine the returning department
                     $nextState = $transaction->workflow->getInitialState();
                 }
             }
@@ -69,13 +69,13 @@ class WorkflowEngineService
             elseif (str_starts_with($currentState, 'returned_to_') && $action === 'approve') {
                 $action = 'resubmit';
                 // Determine next state same as resubmit
-                $lastRejectedReviewer = $transaction->reviewers()
-                    ->where('status', 'rejected')
+                $lastReturnedReviewer = $transaction->reviewers()
+                    ->where('status', 're_submit')
                     ->latest('reviewed_at')
                     ->first();
-                
-                if ($lastRejectedReviewer && $lastRejectedReviewer->department) {
-                    $departmentName = strtolower(str_replace(' ', '_', $lastRejectedReviewer->department->name));
+
+                if ($lastReturnedReviewer && $lastReturnedReviewer->department) {
+                    $departmentName = strtolower(str_replace(' ', '_', $lastReturnedReviewer->department->name));
                     $nextState = "pending_{$departmentName}_review";
                 } else {
                     $nextState = $transaction->workflow->getInitialState();
@@ -151,7 +151,7 @@ class WorkflowEngineService
     protected function getReturnState(Transaction $transaction, int $departmentId): string
     {
         $steps = $transaction->getWorkflowSteps();
-        
+
         foreach ($steps as $step) {
             if ($step['department_id'] == $departmentId) {
                 $deptName = $this->sanitizeDepartmentName($step['department_name']);
@@ -187,7 +187,7 @@ class WorkflowEngineService
 
         // Check if user can perform actions on this state
         // (You may want to add department-based permission checks here)
-        
+
         foreach ($rawActions as $action => $nextState) {
             $actions[] = [
                 'action' => $action,
@@ -225,7 +225,7 @@ class WorkflowEngineService
         // Find current step index
         $currentDept = $transaction->getCurrentDepartmentFromState();
         $currentIndex = -1;
-        
+
         foreach ($steps as $index => $step) {
             if ($step['department_name'] === $currentDept) {
                 $currentIndex = $index;
@@ -239,7 +239,7 @@ class WorkflowEngineService
 
         // Return option is always the previous step
         $previousStep = $steps[$currentIndex - 1] ?? null;
-        
+
         if (!$previousStep) {
             return [];
         }
@@ -258,7 +258,7 @@ class WorkflowEngineService
     public function getWorkflowProgress(Transaction $transaction): array
     {
         $steps = $transaction->getWorkflowSteps();
-        
+
         // If no steps from snapshot, try from workflow
         if (empty($steps)) {
             $steps = $transaction->workflow?->getWorkflowSteps() ?? [];
@@ -307,7 +307,7 @@ class WorkflowEngineService
         foreach ($steps as $index => $step) {
             $stepNumber = $step['order'] ?? ($index + 1);
             $status = 'pending';
-            
+
             $effectiveCurrent = $currentOrderFromState ?? $currentStep;
             if ($stepNumber < $effectiveCurrent) {
                 $status = 'completed';
@@ -334,7 +334,7 @@ class WorkflowEngineService
                 $latestReviewer = $stepReviewers->last(); // Get the last reviewer for this step (handles resubmissions)
                 $stepData['reviewer_name'] = $latestReviewer->reviewer?->name ?? 'Unknown';
                 $stepData['reviewed_at'] = $latestReviewer->reviewed_at;
-                
+
                 // Determine action based on reviewer status
                 if ($latestReviewer->status === 'approved') {
                     $stepData['action'] = 'approved';
@@ -348,7 +348,7 @@ class WorkflowEngineService
 
             // Add transaction log remarks if available
             $relevantLog = $logs->filter(function($log) use ($step) {
-                return strpos($log->to_state, strtolower(str_replace(' ', '_', $step['department_name']))) !== false 
+                return strpos($log->to_state, strtolower(str_replace(' ', '_', $step['department_name']))) !== false
                     || strpos($log->remarks, $step['department_name']) !== false;
             })->last();
 

@@ -155,6 +155,16 @@ class User extends Authenticatable
         return $this->hasMany(TransactionReviewer::class, 'reviewer_id');
     }
 
+    public function transactionsCreated()
+    {
+        return $this->hasMany(Transaction::class, 'created_by');
+    }
+
+    public function transactionsRequested()
+    {
+        return $this->hasMany(Transaction::class, 'requested_by');
+    }
+
     public function isHead(): bool
     {
         return $this->type === 'Head';

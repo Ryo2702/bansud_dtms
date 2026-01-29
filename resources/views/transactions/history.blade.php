@@ -240,7 +240,7 @@
                                                     :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
                                                 />
                                                 @if($reviewer->is_overdue)
-                                                    <span class="badge badge-error badge-sm ml-1">Overdue</span>
+                                                    <span class="badge badge-error badge-sm ml-1">Beyond Time Processing</span>
                                                 @endif
                                             </td>
                                             <td>{{ $reviewer->due_date ? $reviewer->due_date->format('M d, Y') : 'N/A' }}</td>

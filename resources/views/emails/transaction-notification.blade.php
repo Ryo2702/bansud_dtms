@@ -255,7 +255,7 @@
                     <div class="detail-value" style="color: {{ $transaction->due_date->isPast() ? '#ef4444' : '#10b981' }};">
                         {{ $transaction->due_date->format('M d, Y h:i A') }}
                         @if($transaction->due_date->isPast())
-                            <strong>(OVERDUE)</strong>
+                            <strong>(BEYOND TIME PROCESSING)</strong>
                         @endif
                     </div>
                 </div>

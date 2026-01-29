@@ -17,8 +17,15 @@
             </div>
 
 
-            <x-data-table :headers="['ID', 'Name of Staff', 'Position', 'Role', 'Status', 'Created', 'Actions']"
-                :sortableFields="['full_name', 'position', 'role', 'created_at']" :paginator="$staffs">
+            <x-data-table :headers="[
+                    'ID',
+                    ['label' => 'Name of Staff', 'key' => 'full_name', 'sortable' => true],
+                    ['label' => 'Position', 'key' => 'position', 'sortable' => true],
+                    ['label' => 'Role', 'key' => 'role', 'sortable' => true],
+                    'Status',
+                    ['label' => 'Created', 'key' => 'created_at', 'sortable' => true],
+                    'Actions'
+                ]" :paginator="$staffs">
 
                 @foreach ($staffs as $staff)
                     <tr class="hover:bg-gray-50">
@@ -160,14 +167,14 @@
         document.addEventListener('DOMContentLoaded', function () {
             @if($errors->any())
                 @if(old('_method') === 'PUT')
-               
+
                     @php
                         $editingStaffId = session('editing_staff_id') ?? request()->route('staff');
                     @endphp
                     openEditModal(
-                        "{{ $editingStaffId }}", 
-                        "{{ addslashes(old('full_name', '')) }}", 
-                        "{{ addslashes(old('position', '')) }}", 
+                        "{{ $editingStaffId }}",
+                        "{{ addslashes(old('full_name', '')) }}",
+                        "{{ addslashes(old('position', '')) }}",
                         "{{ addslashes(old('role', '')) }}"
                     );
                 @else

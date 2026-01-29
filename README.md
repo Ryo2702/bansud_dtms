@@ -16,7 +16,7 @@ A Laravel-based Document Tracking Management System for handling document review
 1. **Clone the repository**
    ```bash
    git clone https://github.com/Ryo2702/DTMS-V2.git
-   cd dtms0
+   cd dtms01
    ```
 
 2. **Install PHP dependencies**
@@ -39,7 +39,7 @@ A Laravel-based Document Tracking Management System for handling document review
    ```
 
 5. **Database Setup**
-   - Create a new database in your MySQL server (e.g., `database management system`)
+   - Create a new database in your MySQL server (e.g., `dtms_v2`)
    - Update your `.env` file with database credentials:
      ```env
      DB_CONNECTION=mysql
@@ -93,12 +93,13 @@ A Laravel-based Document Tracking Management System for handling document review
 - Document Status Tracking (Pending, Approved, Rejected, Canceled)
 
 ## Technology Stack
-- **Backend**: Laravel 11
-- **Frontend**: Blade Templates with Tailwind CSS
+- **Backend**: Laravel 12
+- **Frontend**: Blade Templates with Tailwind CSS v4
 - **Database**: MySQL
 - **Authentication**: Laravel Sanctum
 - **Permissions**: Spatie Laravel Permission
-- **Build Tool**: Vite
+- **Build Tool**: Vite 7
+- **Additional**: QR Code Generation, Excel Export, Chart.js
 
 ## Project Structure
 - `app/Models/`: Core models (User, Department, DocumentReview, DocumentVerification)
@@ -111,7 +112,13 @@ A Laravel-based Document Tracking Management System for handling document review
 
 ## Default Login Credentials
 After running the seeders, you can log in with:
-- Check the `DatabaseSeeder.php` for default admin credentials
+
+**Admin Account:**
+- Email: `admin@example.com`
+- Password: `password`
+- Department: System Administrator (ADM)
+
+⚠️ **Important**: Change these credentials immediately in production!
 
 ## Contributing
 1. Fork the repository

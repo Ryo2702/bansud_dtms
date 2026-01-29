@@ -110,7 +110,7 @@
                             $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
                             $processTimeValue = $currentStep['process_time_value'] ?? null;
                             $processTimeUnit = $currentStep['process_time_unit'] ?? null;
-                            
+
                             if ($processTimeValue && $processTimeUnit && $reviewer->created_at) {
                                 // Calculate deadline based on process time
                                 $deadline = clone $reviewer->created_at;
@@ -198,48 +198,90 @@
                         </div>
                     @endif
 
-                    {{-- Additional Attachments (from previous reviewers) --}}
-                    <div class="mt-4 pt-4 border-t">
-                        <dt class="text-sm text-gray-500 mb-2">Additional Attachments (by Previous Reviewers)</dt>
-                        <dd>
-                            @php
-                                // Get all approved reviewers' attachments
-                                $allReviewerAttachments = collect();
-                                $approvedReviewers = $reviewer->transaction->reviewers
-                                    ->where('status', 'approved')
-                                    ->where('id', '!=', $reviewer->id);
-                                
-                                foreach ($approvedReviewers as $approvedReviewer) {
-                                    if ($approvedReviewer->custom_document_attach && is_array($approvedReviewer->custom_document_attach)) {
-                                        foreach ($approvedReviewer->custom_document_attach as $doc) {
-                                            $allReviewerAttachments->push([
-                                                'name' => $doc,
-                                                'reviewer' => $approvedReviewer->reviewer->name ?? 'Unknown',
-                                                'department' => $approvedReviewer->department->name ?? 'N/A'
-                                            ]);
+                    {{-- Document Attachments Section --}}
+                    <div class="mt-4 pt-4 border-t space-y-4">
+                        {{-- Original Documents from Origin Department --}}
+                        <div>
+                            <dt class="text-sm text-gray-500 mb-2 font-semibold">Original Documents (from {{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }})</dt>
+                            <dd>
+                                @php
+                                    // Get the first reviewer's documents (origin department)
+                                    $originReviewer = $reviewer->transaction->reviewers
+                                        ->where('iteration_number', 1)
+                                        ->sortBy('id')
+                                        ->first();
+
+                                    $originDocuments = [];
+                                    if ($originReviewer && $originReviewer->custom_document_attach && is_array($originReviewer->custom_document_attach)) {
+                                        $originDocuments = $originReviewer->custom_document_attach;
+                                    }
+                                @endphp
+                                @if(count($originDocuments) > 0)
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach ($originDocuments as $doc)
+                                            <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-green-100 text-green-800 border border-green-300">
+                                                <i data-lucide="file-text" class="w-4 h-4 mr-1.5"></i>
+                                                {{ $doc }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                                        <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
+                                        <p class="text-gray-500 text-sm">No documents from origin department</p>
+                                    </div>
+                                @endif
+                            </dd>
+                        </div>
+
+                        {{-- Additional Attachments from Previous Reviewers --}}
+                        <div>
+                            <dt class="text-sm text-gray-500 mb-2 font-semibold">Additional Attachments (by Previous Reviewers)</dt>
+                            <dd>
+                                @php
+                                    // Get all approved reviewers' attachments (excluding the first one which is origin)
+                                    $allReviewerAttachments = collect();
+                                    $approvedReviewers = $reviewer->transaction->reviewers
+                                        ->where('status', 'approved')
+                                        ->where('id', '!=', $reviewer->id)
+                                        ->where('id', '!=', $originReviewer?->id ?? 0);
+
+                                    foreach ($approvedReviewers as $approvedReviewer) {
+                                        if ($approvedReviewer->custom_document_attach && is_array($approvedReviewer->custom_document_attach)) {
+                                            foreach ($approvedReviewer->custom_document_attach as $doc) {
+                                                $allReviewerAttachments->push([
+                                                    'name' => $doc,
+                                                    'reviewer' => $approvedReviewer->reviewer->name ?? 'Unknown',
+                                                    'department' => $approvedReviewer->department->name ?? 'N/A',
+                                                    'reviewed_at' => $approvedReviewer->reviewed_at ? $approvedReviewer->reviewed_at->format('M d, Y h:i A') : null
+                                                ]);
+                                            }
                                         }
                                     }
-                                }
-                            @endphp
-                            @if($allReviewerAttachments->count() > 0)
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($allReviewerAttachments as $attachment)
-                                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-100 text-blue-800 border border-blue-300 group relative">
-                                            <i data-lucide="file-plus" class="w-4 h-4 mr-1.5"></i>
-                                            {{ $attachment['name'] }}
-                                            <span class="absolute hidden group-hover:block bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-800 text-white rounded whitespace-nowrap">
-                                                Added by: {{ $attachment['reviewer'] }} ({{ $attachment['department'] }})
+                                @endphp
+                                @if($allReviewerAttachments->count() > 0)
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach ($allReviewerAttachments as $attachment)
+                                            <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-100 text-blue-800 border border-blue-300 group relative">
+                                                <i data-lucide="file-plus" class="w-4 h-4 mr-1.5"></i>
+                                                {{ $attachment['name'] }}
+                                                <span class="absolute hidden group-hover:block bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-800 text-white rounded whitespace-nowrap z-10">
+                                                    Added by: {{ $attachment['reviewer'] }} ({{ $attachment['department'] }})
+                                                    @if($attachment['reviewed_at'])
+                                                        <br>{{ $attachment['reviewed_at'] }}
+                                                    @endif
+                                                </span>
                                             </span>
-                                        </span>
-                                    @endforeach
-                                </div>
-                            @else
-                                <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
-                                    <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
-                                    <p class="text-gray-500 text-sm">No attachment</p>
-                                </div>
-                            @endif
-                        </dd>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                                        <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
+                                        <p class="text-gray-500 text-sm">No additional attachments from reviewers</p>
+                                    </div>
+                                @endif
+                            </dd>
+                        </div>
                     </div>
 
                     @if ($reviewer->iteration_number > 1)
@@ -352,7 +394,7 @@
                                     <label class="label">
                                         <span class="label-text font-medium">Other Documents (if any)</span>
                                     </label>
-                                    <input type="text" name="other_documents" class="input input-bordered" 
+                                    <input type="text" name="other_documents" class="input input-bordered"
                                         placeholder="Enter other document names, separated by commas">
                                     <label class="label">
                                         <span class="label-text-alt text-gray-500">Add any additional documents not in the list above</span>
@@ -772,9 +814,15 @@
 
     @php
         // Prepare reviewer attachments data for JavaScript
+        $originReviewerData = $reviewer->transaction->reviewers
+            ->where('iteration_number', 1)
+            ->sortBy('id')
+            ->first();
+
         $reviewerAttachmentsData = $reviewer->transaction->reviewers
             ->where('status', 'approved')
             ->where('id', '!=', $reviewer->id)
+            ->where('id', '!=', $originReviewerData?->id ?? 0)
             ->map(function($rev) {
                 return [
                     'id' => $rev->id,
@@ -789,15 +837,33 @@
 
     {{-- Confirmation Modals --}}
     <script>
+        // Origin department documents
+        const originDocuments = @json($originReviewerData?->custom_document_attach ?? []);
+
         // Reviewer attachments data - available for JavaScript
         const reviewerAttachments = @json($reviewerAttachmentsData);
 
         // Log attachments data to console for debugging
+        console.log('Origin Department Documents:', originDocuments);
         console.log('Reviewer Attachments:', reviewerAttachments);
 
-        // Function to get all attachments
+        // Function to get all attachments (including origin)
         function getAllAttachments() {
             const allAttachments = [];
+
+            // Add origin documents
+            if (Array.isArray(originDocuments) && originDocuments.length > 0) {
+                originDocuments.forEach(doc => {
+                    allAttachments.push({
+                        document: doc,
+                        addedBy: 'Origin Department',
+                        department: '{{ $reviewer->transaction->originDepartment->name ?? "Origin Department" }}',
+                        type: 'origin'
+                    });
+                });
+            }
+
+            // Add reviewer documents
             reviewerAttachments.forEach(reviewer => {
                 if (Array.isArray(reviewer.attachments) && reviewer.attachments.length > 0) {
                     reviewer.attachments.forEach(doc => {
@@ -805,28 +871,36 @@
                             document: doc,
                             addedBy: reviewer.reviewer_name,
                             department: reviewer.department_name,
-                            reviewedAt: reviewer.reviewed_at
+                            reviewedAt: reviewer.reviewed_at,
+                            type: 'reviewer'
                         });
                     });
                 }
             });
+
             return allAttachments;
         }
 
         // Function to display attachments count
         function updateAttachmentCount() {
             const attachments = getAllAttachments();
-            console.log(`Total attachments from previous reviewers: ${attachments.length}`);
-            return attachments.length;
+            const originCount = attachments.filter(a => a.type === 'origin').length;
+            const reviewerCount = attachments.filter(a => a.type === 'reviewer').length;
+            console.log(`Total attachments: ${attachments.length} (Origin: ${originCount}, Reviewers: ${reviewerCount})`);
+            return {
+                total: attachments.length,
+                origin: originCount,
+                reviewer: reviewerCount
+            };
         }
 
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', function() {
-            const count = updateAttachmentCount();
+            const counts = updateAttachmentCount();
             console.log('Attachment documents loaded successfully');
-            
+
             // If you need to display the count somewhere, you can do it here
-            // For example: document.getElementById('attachment-count').textContent = count;
+            // For example: document.getElementById('attachment-count').textContent = counts.total;
         });
 
         // Action type descriptions

@@ -136,7 +136,9 @@
                         ['label' => 'Workflow'],
                         ['label' => 'Current Step'],
                         ['label' => 'Urgency', 'key' => 'urgency', 'sortable' => true],
+                        ['label' => 'Date Filed', 'key' => 'created_at', 'sortable' => true],
                         ['label' => 'Due Date', 'key' => 'due_date', 'sortable' => true],
+                        ['label' => 'Expected Release', 'key' => 'expected_release', 'sortable' => false],
                         ['label' => 'Receiving Status', 'key' => 'received_status', 'sortable' => true],
                         ['label' => 'Review Status', 'key' => 'status', 'sortable' => true],
                         ['label' => 'Actions']
@@ -306,13 +308,20 @@
                                             </span>
                                         </td>
                                         <td class="px-4 py-3">
+                                            <div class="text-sm">
+                                                <i data-lucide="file-text" class="w-3 h-3 inline mr-1 text-gray-400"></i>
+                                                {{ $review->transaction->created_at->format('M d, Y') }}
+                                            </div>
+                                            <div class="text-xs text-gray-500">{{ $review->transaction->created_at->format('h:i A') }}</div>
+                                        </td>
+                                        <td class="px-4 py-3">
                                             @if ($review->due_date)
                                                 <div
                                                     class="flex items-center gap-2 {{ $review->isOverdue() ? 'text-error' : ($review->due_date->isToday() ? 'text-warning' : '') }}">
                                                     <i data-lucide="calendar" class="w-4 h-4"></i>
                                                     {{ $review->due_date->format('M d, Y') }}
                                                     @if ($review->isOverdue())
-                                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Overdue</span>
+                                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Beyond Time Processing</span>
                                                     @elseif($review->due_date->isToday())
                                                         <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Today</span>
                                                     @endif
@@ -322,12 +331,45 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3">
+                                            @php
+                                                $expectedRelease = null;
+                                                if ($review->transaction->workflow && $review->transaction->created_at) {
+                                                    $totalProcessingMinutes = 0;
+                                                    $workflowSteps = $review->transaction->workflow_snapshot['steps'] ?? $review->transaction->workflow->getWorkflowSteps();
+                                                    foreach ($workflowSteps as $step) {
+                                                        $processTimeValue = $step['process_time_value'] ?? 0;
+                                                        $processTimeUnit = $step['process_time_unit'] ?? 'days';
+                                                        switch ($processTimeUnit) {
+                                                            case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
+                                                            case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
+                                                            case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
+                                                            case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
+                                                        }
+                                                    }
+                                                    $expectedRelease = $review->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
+                                                }
+                                            @endphp
+                                            @if ($expectedRelease)
+                                                <div class="text-sm">
+                                                    <i data-lucide="calendar-check" class="w-3 h-3 inline mr-1 text-blue-400"></i>
+                                                    {{ $expectedRelease->format('M d, Y') }}
+                                                </div>
+                                                <div class="text-xs text-gray-500">{{ $expectedRelease->format('h:i A') }}</div>
+                                            @else
+                                                <span class="text-gray-400">N/A</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
                                             @if ($review->received_status === 'received')
                                                 <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
                                                     <i data-lucide="package-check" class="w-3 h-3 mr-1"></i>
                                                     Received
                                                 </span>
-                                                @if ($review->receivedBy)
+                                                @if ($review->receivedByStaff)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedByStaff->full_name }}
+                                                    </div>
+                                                @elseif ($review->receivedBy)
                                                     <div class="text-xs text-gray-500 mt-1">
                                                         by {{ $review->receivedBy->name }}
                                                     </div>
@@ -337,7 +379,11 @@
                                                     <i data-lucide="package-x" class="w-3 h-3 mr-1"></i>
                                                     Not Received
                                                 </span>
-                                                @if ($review->receivedBy)
+                                                @if ($review->receivedByStaff)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedByStaff->full_name }}
+                                                    </div>
+                                                @elseif ($review->receivedBy)
                                                     <div class="text-xs text-gray-500 mt-1">
                                                         by {{ $review->receivedBy->name }}
                                                     </div>
@@ -451,7 +497,9 @@
                         ['label' => 'Urgency', 'key' => 'urgency', 'sortable' => true],
                         ['label' => 'Iteration', 'key' => 'iteration', 'sortable' => true],
                         ['label' => 'Previous Review'],
+                        ['label' => 'Date Filed', 'key' => 'created_at', 'sortable' => true],
                         ['label' => 'Due Date', 'key' => 'due_date', 'sortable' => true],
+                        ['label' => 'Expected Release', 'key' => 'expected_release', 'sortable' => false],
                         ['label' => 'Receiving Status', 'key' => 'received_status', 'sortable' => true],
                         ['label' => 'Review Status', 'key' => 'status', 'sortable' => true],
                         ['label' => 'Actions']
@@ -613,6 +661,134 @@
                                             @if ($myPreviousRejection)
                                                 <div class="space-y-1">
                                                     <div class="flex items-center gap-1">
+                                                        <i data-lucide="alert-triangle" class="w-3 h-3 text-red-600"></i>
+                                                        <span class="text-xs font-semibold text-red-800">
+                                                            Iteration #{{ $myPreviousRejection->iteration_number }}
+                                                        </span>
+                                                    </div>
+                                                    <p class="text-xs text-red-700">
+                                                        You rejected this on
+                                                        {{ $myPreviousRejection->reviewed_at?->format('M d, Y') ?? 'N/A' }}
+                                                    </p>
+                                                    @if ($myPreviousRejection->comments)
+                                                        <div class="text-xs text-gray-600 italic mt-1 p-2 bg-red-50 rounded border border-red-100">
+                                                            "{{ Str::limit($myPreviousRejection->comments, 50) }}"
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            @else
+                                                <span class="text-xs text-gray-400">N/A</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <div class="text-sm">
+                                                <i data-lucide="calendar" class="w-3 h-3 inline mr-1 text-gray-400"></i>
+                                                {{ $review->transaction->created_at->format('M d, Y') }}
+                                            </div>
+                                            <div class="text-xs text-gray-500">{{ $review->transaction->created_at->format('h:i A') }}</div>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @if ($review->due_date)
+                                                @php
+                                                    $isOverdue = now()->isAfter($review->due_date);
+                                                    $daysRemaining = now()->diffInDays($review->due_date, false);
+                                                @endphp
+                                                <div class="text-sm {{ $isOverdue ? 'text-red-600 font-semibold' : 'text-gray-900' }}">
+                                                    <i data-lucide="clock" class="w-3 h-3 inline mr-1 {{ $isOverdue ? 'text-red-600' : 'text-orange-400' }}"></i>
+                                                    {{ $review->due_date->format('M d, Y') }}
+                                                </div>
+                                                @if ($isOverdue)
+                                                    <div class="text-xs text-red-600 font-semibold">
+                                                        <i data-lucide="alert-circle" class="w-3 h-3 inline mr-1"></i>
+                                                        Overdue by {{ abs($daysRemaining) }} {{ abs($daysRemaining) === 1 ? 'day' : 'days' }}
+                                                    </div>
+                                                @else
+                                                    <div class="text-xs {{ $daysRemaining <= 1 ? 'text-orange-600 font-semibold' : 'text-gray-500' }}">
+                                                        {{ $daysRemaining }} {{ $daysRemaining === 1 ? 'day' : 'days' }} remaining
+                                                    </div>
+                                                @endif
+                                            @else
+                                                <span class="text-gray-400">No deadline</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @php
+                                                // Calculate expected release date
+                                                $expectedRelease = null;
+                                                if ($review->transaction->workflow && $review->transaction->workflow->workflowSteps->isNotEmpty()) {
+                                                    // Sum all processing times from workflow steps
+                                                    $totalProcessingMinutes = 0;
+                                                    foreach ($review->transaction->workflow->workflowSteps as $step) {
+                                                        if ($step->processing_time) {
+                                                            // Parse processing_time format (e.g., "1 day", "2 hours", "30 minutes")
+                                                            $parts = explode(' ', $step->processing_time);
+                                                            if (count($parts) === 2) {
+                                                                $value = (int) $parts[0];
+                                                                $unit = strtolower($parts[1]);
+
+                                                                if (str_contains($unit, 'day')) {
+                                                                    $totalProcessingMinutes += $value * 24 * 60;
+                                                                } elseif (str_contains($unit, 'hour')) {
+                                                                    $totalProcessingMinutes += $value * 60;
+                                                                } elseif (str_contains($unit, 'minute')) {
+                                                                    $totalProcessingMinutes += $value;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    $expectedRelease = $review->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
+                                                }
+                                            @endphp
+                                            @if ($expectedRelease)
+                                                <div class="text-sm">
+                                                    <i data-lucide="calendar-check" class="w-3 h-3 inline mr-1 text-blue-400"></i>
+                                                    {{ $expectedRelease->format('M d, Y') }}
+                                                </div>
+                                                <div class="text-xs text-gray-500">{{ $expectedRelease->format('h:i A') }}</div>
+                                            @else
+                                                <span class="text-gray-400">N/A</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @if ($review->received_status === 'received')
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+                                                    <i data-lucide="package-check" class="w-3 h-3 mr-1"></i>
+                                                    Received
+                                                </span>
+                                                @if ($review->receivedByStaff)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedByStaff->full_name }}
+                                                    </div>
+                                                @elseif ($review->receivedBy)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedBy->name }}
+                                                    </div>
+                                                @endif
+                                            @elseif($review->received_status === 'not_received')
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">
+                                                    <i data-lucide="package-x" class="w-3 h-3 mr-1"></i>
+                                                    Not Received
+                                                </span>
+                                                @if ($review->receivedByStaff)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedByStaff->full_name }}
+                                                    </div>
+                                                @elseif ($review->receivedBy)
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        by {{ $review->receivedBy->name }}
+                                                    </div>
+                                                @endif
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
+                                                    <i data-lucide="package" class="w-3 h-3 mr-1"></i>
+                                                    Pending
+                                                </span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @if ($review->status === 'pending')
+                                                <div class="space-y-1">
+                                                    <div class="flex items-center gap-1">
                                                         <i data-lucide="alert-circle" class="w-3 h-3 text-red-600"></i>
                                                         <span class="text-xs font-semibold text-red-700">You rejected
                                                             (Iteration
@@ -631,19 +807,55 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3">
+                                            <div class="text-sm">
+                                                <i data-lucide="file-text" class="w-3 h-3 inline mr-1 text-gray-400"></i>
+                                                {{ $review->transaction->created_at->format('M d, Y') }}
+                                            </div>
+                                            <div class="text-xs text-gray-500">{{ $review->transaction->created_at->format('h:i A') }}</div>
+                                        </td>
+                                        <td class="px-4 py-3">
                                             @if ($review->due_date)
                                                 <div
                                                     class="flex items-center gap-2 {{ $review->isOverdue() ? 'text-error' : ($review->due_date->isToday() ? 'text-warning' : '') }}">
                                                     <i data-lucide="calendar" class="w-4 h-4"></i>
                                                     {{ $review->due_date->format('M d, Y') }}
                                                     @if ($review->isOverdue())
-                                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Overdue</span>
+                                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">Beyond Time Processing</span>
                                                     @elseif($review->due_date->isToday())
                                                         <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Today</span>
                                                     @endif
                                                 </div>
                                             @else
                                                 <span class="text-gray-400">No deadline</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @php
+                                                $expectedRelease = null;
+                                                if ($review->transaction->workflow && $review->transaction->created_at) {
+                                                    $totalProcessingMinutes = 0;
+                                                    $workflowSteps = $review->transaction->workflow_snapshot['steps'] ?? $review->transaction->workflow->getWorkflowSteps();
+                                                    foreach ($workflowSteps as $step) {
+                                                        $processTimeValue = $step['process_time_value'] ?? 0;
+                                                        $processTimeUnit = $step['process_time_unit'] ?? 'days';
+                                                        switch ($processTimeUnit) {
+                                                            case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
+                                                            case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
+                                                            case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
+                                                            case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
+                                                        }
+                                                    }
+                                                    $expectedRelease = $review->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
+                                                }
+                                            @endphp
+                                            @if ($expectedRelease)
+                                                <div class="text-sm">
+                                                    <i data-lucide="calendar-check" class="w-3 h-3 inline mr-1 text-blue-400"></i>
+                                                    {{ $expectedRelease->format('M d, Y') }}
+                                                </div>
+                                                <div class="text-xs text-gray-500">{{ $expectedRelease->format('h:i A') }}</div>
+                                            @else
+                                                <span class="text-gray-400">N/A</span>
                                             @endif
                                         </td>
                                         <td class="px-4 py-3">
@@ -980,12 +1192,30 @@
                                                                                     class="w-3 h-3 mr-1"></i>
                                                                                 Received
                                                                             </span>
+                                                                            @if ($review->receivedByStaff)
+                                                                                <div class="text-xs text-gray-500 mt-1">
+                                                                                    by {{ $review->receivedByStaff->full_name }}
+                                                                                </div>
+                                                                            @elseif ($review->receivedBy)
+                                                                                <div class="text-xs text-gray-500 mt-1">
+                                                                                    by {{ $review->receivedBy->name }}
+                                                                                </div>
+                                                                            @endif
                                                                         @elseif($review->received_status === 'not_received')
                                                                             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">
                                                                                 <i data-lucide="package-x"
                                                                                     class="w-3 h-3 mr-1"></i>
                                                                                 Not Received
                                                                             </span>
+                                                                            @if ($review->receivedByStaff)
+                                                                                <div class="text-xs text-gray-500 mt-1">
+                                                                                    by {{ $review->receivedByStaff->full_name }}
+                                                                                </div>
+                                                                            @elseif ($review->receivedBy)
+                                                                                <div class="text-xs text-gray-500 mt-1">
+                                                                                    by {{ $review->receivedBy->name }}
+                                                                                </div>
+                                                                            @endif
                                                                         @else
                                                                             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
                                                                                 <i data-lucide="package"
@@ -1049,27 +1279,72 @@
                 </div>
 
                 <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                    <div class="flex items-start gap-3">
-                        <i data-lucide="user-check" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-blue-900 mb-1">Received By:</p>
-                            <div class="flex items-center gap-2">
-                                <div class="avatar placeholder">
-                                    <div class="bg-blue-600 text-white rounded-full w-8">
-                                        <span class="text-xs">{{ substr(auth()->user()->name ?? 'U', 0, 1) }}</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <p class="text-sm font-medium text-blue-900">{{ auth()->user()->name }}</p>
-                                    <p class="text-xs text-blue-700">{{ auth()->user()->email }}</p>
-                                    @if (auth()->user()->isHead())
-                                        <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Department
-                                            Head</span>
-                                    @elseif(auth()->user()->type === 'Staff')
-                                        <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Staff</span>
-                                    @endif
+                    <div class="space-y-3">
+                        <div class="flex items-start gap-3">
+                            <i data-lucide="user-check" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
+                            <div class="flex-1">
+                                <label for="receive_type" class="text-sm font-semibold text-blue-900 mb-2 block">Received By:</label>
+                                <select id="receive_type" name="receive_type"
+                                    class="w-full px-3 py-2 border border-blue-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                                    onchange="toggleStaffSelection(this)">
+                                    <option value="myself">Myself</option>
+                                    <option value="staff">Assign to Staff</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="myself_info" class="flex items-center gap-2 pl-8">
+                            <div class="avatar placeholder">
+                                <div class="bg-blue-600 text-white rounded-full w-8">
+                                    <span class="text-xs">{{ substr(auth()->user()->name ?? 'U', 0, 1) }}</span>
                                 </div>
                             </div>
+                            <div>
+                                <p class="text-sm font-medium text-blue-900">{{ auth()->user()->name }}</p>
+                                <p class="text-xs text-blue-700">{{ auth()->user()->email }}</p>
+                                @if (auth()->user()->isHead())
+                                    <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Department Head</span>
+                                @elseif(auth()->user()->type === 'Staff')
+                                    <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Staff</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div id="staff_selection" class="hidden pl-8">
+                            <label for="staff_id" class="text-sm font-medium text-blue-900 mb-2 block">Select Staff Member:</label>
+                            <select id="staff_id" name="staff_id"
+                                class="w-full px-3 py-2 border border-blue-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white">
+                                <option value="">-- Select Staff --</option>
+
+                                {{-- User accounts with Staff type --}}
+                                @if(auth()->user()->department && auth()->user()->department->staff->count() > 0)
+                                    <optgroup label="Staff User Accounts">
+                                        @foreach(auth()->user()->department->staff as $staff)
+                                            @if($staff->id !== auth()->id() && $staff->status)
+                                                <option value="user_{{ $staff->id }}">
+                                                    {{ $staff->name }} ({{ $staff->email }})
+                                                </option>
+                                            @endif
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+
+                                {{-- Assigned Staff from assign_staff table --}}
+                                @if(auth()->user()->department && auth()->user()->department->assignedStaff)
+                                    @php
+                                        $activeAssignedStaff = auth()->user()->department->assignedStaff->where('is_active', true);
+                                    @endphp
+                                    @if($activeAssignedStaff->count() > 0)
+                                        <optgroup label="Assigned Staff">
+                                            @foreach($activeAssignedStaff as $assignedStaff)
+                                                <option value="assigned_{{ $assignedStaff->id }}">
+                                                    {{ $assignedStaff->full_name }} - {{ $assignedStaff->position ?? $assignedStaff->role }}
+                                                </option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                @endif
+                            </select>
                         </div>
                     </div>
                 </div>
@@ -1266,6 +1541,10 @@
                     formElement.action = `/transactions/reviews/${reviewId}/receive`;
                 }
 
+                // Reset form
+                document.getElementById('receive_type').value = 'myself';
+                toggleStaffSelection(document.getElementById('receive_type'));
+
                 // Show modal
                 if (typeof receiveModal !== 'undefined' && receiveModal.showModal) {
                     receiveModal.showModal();
@@ -1284,6 +1563,23 @@
                         lucide.createIcons();
                     }
                 }, 100);
+            }
+
+            function toggleStaffSelection(selectElement) {
+                const myselfInfo = document.getElementById('myself_info');
+                const staffSelection = document.getElementById('staff_selection');
+                const staffSelect = document.getElementById('staff_id');
+
+                if (selectElement.value === 'staff') {
+                    myselfInfo.classList.add('hidden');
+                    staffSelection.classList.remove('hidden');
+                    staffSelect.required = true;
+                } else {
+                    myselfInfo.classList.remove('hidden');
+                    staffSelection.classList.add('hidden');
+                    staffSelect.required = false;
+                    staffSelect.value = '';
+                }
             }
 
             function showNotReceivedModal(reviewId, transactionCode) {

@@ -63,6 +63,18 @@ class Department extends Model
         return $this->users()->where('status', 1);
     }
 
+    // Get all staff members of this Department (User accounts)
+    public function staff(): HasMany
+    {
+        return $this->hasMany(User::class)->where('type', 'Staff');
+    }
+
+    // Get all assigned staff of this Department (AssignStaff table)
+    public function assignedStaff(): HasMany
+    {
+        return $this->hasMany(AssignStaff::class);
+    }
+
     public function getActiveDocumentTags()  {
         return $this->documentTags()->where('status', true);
     }

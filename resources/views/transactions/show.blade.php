@@ -41,19 +41,37 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {{-- Primary Information --}}
                         <div>
-                            <dt class="text-sm text-gray-500">Requested By</dt>
-                            <dd class="font-medium text-lg">{{ $transaction->creator->full_name ?? 'N/A' }}</dd>
+                            <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
+                            <dd class="font-mono font-bold text-primary text-lg">
+                                {{ $transaction->workflow_id ?? 'N/A' }}
+                            </dd>
                         </div>
                         <div>
-                            <dt class="text-sm text-gray-500">TS# (By Workflow ID)</dt>
-                            <dd class="font-mono font-bold text-primary text-lg">
-                                {{ $transaction->id }}
+                            <dt class="text-sm text-gray-500">Transaction Type</dt>
+                            <dd class="font-semibold text-lg text-blue-600">
+                                {{ $transaction->workflow->transaction_name ?? ($transaction->transactionType->name ?? 'N/A') }}
                             </dd>
                         </div>
                         <div class="md:col-span-2">
-                            <dt class="text-sm text-gray-500">Transaction Type</dt>
-                            <dd class="font-semibold text-lg text-blue-600">
-                                {{ $transaction->workflow->transaction_name ?? 'N/A' }}
+                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dd class="font-medium text-lg">
+                                @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
+                                    {{ $transaction->requestedByStaff->full_name }}
+                                    <span class="text-sm text-gray-500">({{ $transaction->requestedByStaff->position ?? $transaction->requestedByStaff->role }})</span>
+                                @elseif ($transaction->requester)
+                                    {{ $transaction->requester->name }}
+                                    @if ($transaction->requester->email)
+                                        <span class="text-sm text-gray-500">({{ $transaction->requester->email }})</span>
+                                    @endif
+                                @else
+                                    {{ $transaction->creator->full_name ?? 'N/A' }}
+                                @endif
+                                @if ($transaction->creator && (($transaction->requested_by_staff_id && $transaction->creator->id != $transaction->requestedByStaff?->user_id) || ($transaction->requested_by && $transaction->creator->id != $transaction->requested_by)))
+                                    <div class="text-xs text-blue-600 mt-1">
+                                        <i data-lucide="user-plus" class="w-3 h-3 inline"></i>
+                                        Created by: {{ $transaction->creator->name }}
+                                    </div>
+                                @endif
                             </dd>
                         </div>
 
@@ -75,7 +93,7 @@
                                     'in_progress' => 'In Progress',
                                     'completed' => 'Completed',
                                     'cancelled' => 'Cancelled',
-                                    'overdue' => 'Overdue',
+                                    'overdue' => 'Beyond Time Processing',
                                 ]" :variants="[
                                     'draft' => 'badge-ghost',
                                     'in_progress' => 'badge-info',
@@ -138,8 +156,11 @@
                             </div>
                         @endif
                         <div>
-                            <dt class="text-sm text-gray-500">Created At</dt>
-                            <dd class="font-medium">{{ $transaction->created_at->format('M d, Y h:i A') }}</dd>
+                            <dt class="text-sm text-gray-500">Date Filed</dt>
+                            <dd class="font-medium">
+                                <i data-lucide="file-text" class="w-4 h-4 inline mr-1 text-gray-400"></i>
+                                {{ $transaction->created_at->format('M d, Y h:i A') }}
+                            </dd>
                         </div>
                         @if ($transaction->submitted_at)
                             <div>
@@ -153,6 +174,36 @@
                                 <dd class="font-medium">{{ $transaction->completed_at->format('M d, Y h:i A') }}</dd>
                             </div>
                         @endif
+                        <div>
+                            <dt class="text-sm text-gray-500">Expected Release Date</dt>
+                            <dd class="font-medium">
+                                @php
+                                    $expectedRelease = null;
+                                    if ($transaction->workflow && $transaction->created_at) {
+                                        $totalProcessingMinutes = 0;
+                                        $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+                                        foreach ($workflowSteps as $step) {
+                                            $processTimeValue = $step['process_time_value'] ?? 0;
+                                            $processTimeUnit = $step['process_time_unit'] ?? 'days';
+                                            switch ($processTimeUnit) {
+                                                case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
+                                                case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
+                                                case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
+                                                case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
+                                            }
+                                        }
+                                        $expectedRelease = $transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
+                                    }
+                                @endphp
+                                @if ($expectedRelease)
+                                    <i data-lucide="calendar-check" class="w-4 h-4 inline mr-1 text-blue-400"></i>
+                                    {{ $expectedRelease->format('M d, Y h:i A') }}
+                                    <span class="text-xs text-gray-500">({{ $expectedRelease->diffForHumans() }})</span>
+                                @else
+                                    <span class="text-gray-400">N/A</span>
+                                @endif
+                            </dd>
+                        </div>
 
                         {{-- Document Attachments --}}
                         @if ($transaction->workflow && $transaction->workflow->documentTags && $transaction->workflow->documentTags->count() > 0)
@@ -198,19 +249,19 @@
                     </div>
                 </x-card>
 
-                {{-- Rejection Information (if transaction is returned) --}}
+                {{-- Resubmission Information (if transaction is returned) --}}
                 @if ($transaction->isReturnedState())
                     @php
-                        $lastRejectedReviewer = $transaction
+                        $lastReturnedReviewer = $transaction
                             ->reviewers()
-                            ->where('status', 'rejected')
+                            ->where('status', 're_submit')
                             ->latest('reviewed_at')
                             ->with(['reviewer', 'department'])
                             ->first();
                     @endphp
 
-                    @if ($lastRejectedReviewer)
-                        <x-card title="Rejection Information">
+                    @if ($lastReturnedReviewer)
+                        <x-card title="Resubmission Information">
                             <div class="p-4 bg-red-50 rounded-lg border border-red-200">
                                 <div class="flex items-center gap-2 text-error mb-4">
                                     <i data-lucide="x-circle" class="w-5 h-5"></i>
@@ -259,9 +310,9 @@
                                     <div class="mt-3 pt-3 border-t border-red-200">
                                         <dt class="text-sm text-gray-600 mb-1">Resubmission Deadline:</dt>
                                         <dd class="font-medium text-gray-900">
-                                            {{ \Carbon\Carbon::parse($lastRejectedReviewer->resubmission_deadline)->format('M d, Y h:i A') }}
-                                            <span class="text-xs text-gray-600">
-                                                ({{ \Carbon\Carbon::parse($lastRejectedReviewer->resubmission_deadline)->diffForHumans() }})
+                                            {{ \Carbon\Carbon::parse($lastReturnedReviewer->resubmission_deadline)->format('M d, Y h:i A') }}
+                                            <span class="text-xs text-gray-500">
+                                                ({{ \Carbon\Carbon::parse($lastReturnedReviewer->resubmission_deadline)->diffForHumans() }})
                                             </span>
                                         </dd>
                                     </div>
@@ -288,74 +339,114 @@
                 {{-- Workflow Progress --}}
                 <x-card title="Workflow Progress">
                     @if (isset($workflowProgress['steps']) && count($workflowProgress['steps']) > 0)
-                        <div
-                            class="flex flex-col lg:flex-row items-start lg:items-center gap-2 lg:gap-0 w-full overflow-x-auto py-4">
+                        {{-- Show rejection alert if transaction is returned --}}
+                        @if ($transaction->isReturnedState())
+                            @php
+                                $lastRejectedReviewer = $transaction->reviewers()
+                                    ->where('status', 'rejected')
+                                    ->latest('reviewed_at')
+                                    ->with(['reviewer', 'department'])
+                                    ->first();
+                            @endphp
+
+                            @if ($lastRejectedReviewer)
+                                <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-lg">
+                                    <div class="flex items-start gap-3">
+                                        <i data-lucide="alert-circle" class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5"></i>
+                                        <div class="flex-1">
+                                            <h4 class="font-semibold text-red-800 mb-2">
+                                                Returned from: {{ $lastRejectedReviewer->department->name ?? 'Unknown Department' }}
+                                                <span class="text-sm font-normal">(Step {{ $transaction->current_workflow_step }})</span>
+                                            </h4>
+                                            @if ($lastRejectedReviewer->rejection_reason)
+                                                <div class="bg-white p-3 rounded border border-red-200 text-gray-900 text-sm mb-2">
+                                                    <strong class="text-red-700">Reason:</strong> {{ $lastRejectedReviewer->rejection_reason }}
+                                                </div>
+                                            @endif
+                                            <div class="text-xs text-red-700">
+                                                <strong>Rejected by:</strong> {{ $lastRejectedReviewer->reviewer->name ?? 'Unknown' }}
+                                                @if ($lastRejectedReviewer->reviewed_at)
+                                                    • {{ $lastRejectedReviewer->reviewed_at->format('M d, Y h:i A') }}
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                        @endif
+
+                        <div class="flex flex-col lg:flex-row items-start lg:items-center gap-2 lg:gap-0 w-full overflow-x-auto py-4">
                             @foreach ($workflowProgress['steps'] as $index => $step)
                                 @php
                                     $isCompleted = $step['status'] === 'completed';
                                     $isCurrent = $step['status'] === 'current';
                                     $isReturned = $step['status'] === 'returned';
+
+                                    // Check if this step has a rejection from current iteration
+                                    $stepRejection = null;
+                                    if (isset($step['department_id'])) {
+                                        $stepRejection = $transaction->reviewers()
+                                            ->where('department_id', $step['department_id'])
+                                            ->where('status', 'rejected')
+                                            ->latest('reviewed_at')
+                                            ->first();
+                                    }
                                 @endphp
 
                                 {{-- Step Item --}}
-                                <div
-                                    class="flex items-center {{ $index < count($workflowProgress['steps']) - 1 ? 'flex-1' : '' }}">
-                                    <div class="flex flex-col items-center min-w-[120px]">
+                                <div class="flex items-center {{ $index < count($workflowProgress['steps']) - 1 ? 'flex-1' : '' }}">
+                                    <div class="flex flex-col items-center min-w-[140px]">
                                         {{-- Step Circle --}}
-                                        <div
-                                            class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2 shadow-sm
+                                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2 shadow-sm
                                             {{ $isCompleted ? 'bg-blue-500 border-blue-500 text-white' : '' }}
                                             {{ $isCurrent ? 'bg-blue-600 border-blue-600 text-white ring-4 ring-blue-200 animate-pulse' : '' }}
-                                            {{ $isReturned ? 'bg-yellow-500 border-yellow-500 text-white' : '' }}
+                                            {{ $isReturned ? 'bg-red-500 border-red-500 text-white ring-4 ring-red-200' : '' }}
                                             {{ !$isCompleted && !$isCurrent && !$isReturned ? 'bg-gray-100 border-gray-300 text-gray-400' : '' }}">
                                             @if ($isCompleted)
                                                 <i data-lucide="check" class="w-5 h-5"></i>
                                             @elseif($isReturned)
-                                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                                <i data-lucide="x-circle" class="w-5 h-5"></i>
                                             @else
                                                 {{ $step['order'] ?? $index + 1 }}
                                             @endif
                                         </div>
 
-                                        {{-- Step Label --}}
-                                        <div
-                                            class="mt-2 px-3 py-1.5 rounded-lg text-center max-w-[140px]
+                                        {{-- Step Label with Border for Returned Steps --}}
+                                        <div class="mt-2 px-3 py-1.5 rounded-lg text-center max-w-[140px]
                                             {{ $isCompleted ? 'bg-blue-50 border border-blue-200' : '' }}
                                             {{ $isCurrent ? 'bg-blue-100 border-2 border-blue-400 shadow-md' : '' }}
-                                            {{ $isReturned ? 'bg-yellow-50 border border-yellow-300' : '' }}
+                                            {{ $isReturned ? 'bg-red-50 border-2 border-red-500 shadow-md' : '' }}
                                             {{ !$isCompleted && !$isCurrent && !$isReturned ? 'bg-gray-50 border border-gray-200' : '' }}">
-                                            <div
-                                                class="font-medium text-xs leading-tight
+                                            <div class="font-medium text-xs leading-tight
                                                 {{ $isCompleted ? 'text-blue-700' : '' }}
                                                 {{ $isCurrent ? 'text-blue-800' : '' }}
-                                                {{ $isReturned ? 'text-yellow-700' : '' }}
+                                                {{ $isReturned ? 'text-red-700' : '' }}
                                                 {{ !$isCompleted && !$isCurrent && !$isReturned ? 'text-gray-400' : '' }}">
                                                 {{ $step['department_name'] ?? 'Unknown' }}
                                             </div>
+
                                             @if ($isCurrent)
-                                                <span
-                                                    class="inline-block px-2 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full mt-1">Current</span>
+                                                <span class="inline-block px-2 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full mt-1">Current</span>
                                                 @if (isset($step['received_by']) && $step['received_by'])
                                                     <div class="text-[10px] text-blue-600 mt-1">
-                                                        Received by:
-                                                        {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
+                                                        Received by: {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
                                                     </div>
                                                 @endif
                                             @elseif($isReturned)
-                                                <span
-                                                    class="inline-block px-2 py-0.5 bg-yellow-500 text-white text-xs font-medium rounded-full mt-1">Returned</span>
-                                                @if (isset($step['received_by']) && $step['received_by'])
-                                                    <div class="text-[10px] text-yellow-600 mt-1">
-                                                        Received by:
-                                                        {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
+                                                <span class="inline-block px-2 py-0.5 bg-red-600 text-white text-xs font-medium rounded-full mt-1">
+                                                    <i data-lucide="rotate-ccw" class="w-3 h-3 inline mr-0.5"></i>
+                                                    Needs Resubmission
+                                                </span>
+                                                @if ($stepResubmission && $stepResubmission->rejection_reason)
+                                                    <div class="text-[9px] text-red-700 mt-1 line-clamp-2" title="{{ $stepResubmission->rejection_reason }}">
+                                                        {{ Str::limit($stepResubmission->rejection_reason, 40) }}
                                                     </div>
                                                 @endif
                                             @elseif($isCompleted)
                                                 <span class="text-[10px] text-blue-500 mt-0.5">✓ Done</span>
                                                 @if (isset($step['received_by']) && $step['received_by'])
                                                     <div class="text-[10px] text-blue-600 mt-1">
-                                                        Received by:
-                                                        {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
+                                                        Received by: {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
                                                     </div>
                                                 @endif
                                             @endif
@@ -365,17 +456,13 @@
                                     {{-- Arrow Connector --}}
                                     @if ($index < count($workflowProgress['steps']) - 1)
                                         <div class="hidden lg:flex flex-1 items-center justify-center px-2">
-                                            <div class="h-0.5 flex-1 {{ $isCompleted ? 'bg-blue-400' : 'bg-gray-200' }}">
-                                            </div>
-                                            <i data-lucide="chevron-right"
-                                                class="w-5 h-5 mx-1 {{ $isCompleted ? 'text-blue-400' : 'text-gray-300' }}"></i>
-                                            <div class="h-0.5 flex-1 {{ $isCompleted ? 'bg-blue-400' : 'bg-gray-200' }}">
-                                            </div>
+                                            <div class="h-0.5 flex-1 {{ $isCompleted ? 'bg-blue-400' : 'bg-gray-200' }}"></div>
+                                            <i data-lucide="chevron-right" class="w-5 h-5 mx-1 {{ $isCompleted ? 'text-blue-400' : 'text-gray-300' }}"></i>
+                                            <div class="h-0.5 flex-1 {{ $isCompleted ? 'bg-blue-400' : 'bg-gray-200' }}"></div>
                                         </div>
                                         {{-- Mobile Arrow --}}
                                         <div class="lg:hidden flex justify-center w-full py-1">
-                                            <i data-lucide="chevron-down"
-                                                class="w-5 h-5 {{ $isCompleted ? 'text-blue-400' : 'text-gray-300' }}"></i>
+                                            <i data-lucide="chevron-down" class="w-5 h-5 {{ $isCompleted ? 'text-blue-400' : 'text-gray-300' }}"></i>
                                         </div>
                                     @endif
                                 </div>
@@ -425,7 +512,7 @@
                                             {{ $transaction->currentReviewer->due_date->format('M d, Y h:i A') }}</span>
                                         @if ($transaction->currentReviewer->isOverdue())
                                             <span
-                                                class="inline-block px-2 py-1 bg-red-600 text-white text-xs font-medium rounded">Overdue</span>
+                                                class="inline-block px-2 py-1 bg-red-600 text-white text-xs font-medium rounded">Beyond Time Processing</span>
                                         @endif
                                     </div>
                                     <div class="bg-gray-100 rounded-lg p-3">
@@ -514,7 +601,7 @@
                     const diff = dueDate - now;
 
                     if (diff <= 0) {
-                        countdownElement.innerHTML = '<span class="text-red-600 font-bold">⏰ OVERDUE</span>';
+                        countdownElement.innerHTML = '<span class="text-red-600 font-bold">⏰ BEYOND TIME PROCESSING</span>';
                         countdownElement.classList.remove('text-blue-600');
                         countdownElement.classList.add('text-red-600');
                         return;

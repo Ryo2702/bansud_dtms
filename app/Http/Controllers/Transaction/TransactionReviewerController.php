@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Transaction;
 use App\Helpers\NotificationHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Models\TransactionLog;
 use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\Transaction\WorkflowEngineService;
@@ -87,7 +88,7 @@ class TransactionReviewerController extends Controller
 
         $pendingReviews = $pendingReviewsQuery->get();
 
-        // Reviewed by me - transactions I've already reviewed (approved/rejected)
+        // Reviewed by me - transactions I've already reviewed (approved/re_submit)
         $reviewedByMeQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -101,7 +102,7 @@ class TransactionReviewerController extends Controller
             'previousReviewer.department'
         ])
             ->forReviewer($userId)
-            ->whereIn('status', ['approved', 'rejected']);
+            ->whereIn('status', ['approved', 're_submit']);
 
         // Apply transaction code filter to reviewed by me
         if ($transactionCode) {
@@ -321,6 +322,7 @@ class TransactionReviewerController extends Controller
         }
 
         $validated = $request->validate([
+            'action_type' => 'required|in:review,validate,approve,certify',
             'remarks' => 'nullable|string|max:1000',
             'document_attachments' => 'nullable|array',
             'document_attachments.*' => 'string',
@@ -342,10 +344,13 @@ class TransactionReviewerController extends Controller
         // Update the reviewer record
         $reviewer->update([
             'status' => 'approved',
+            'action_type' => $validated['action_type'],
             'reviewed_at' => now(),
             'remarks' => $validated['remarks'] ?? null,
             'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
         ]);
+
+        $transaction = $reviewer->transaction;
 
         // Execute the workflow action to move to next department
         try {
@@ -452,6 +457,7 @@ class TransactionReviewerController extends Controller
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $nextReviewerUser->id,
                 'department_id' => $nextDepartmentId,
+                'requested_by' => $transaction->requested_by ?? $transaction->user_id,
                 'status' => 'pending',
                 'received_status' => 'pending',
                 'due_date' => $dueDate,
@@ -481,7 +487,7 @@ class TransactionReviewerController extends Controller
     }
 
     /**
-     * Reject the transaction review
+     * Return the transaction for resubmission
      */
     public function reject(Request $request, TransactionReviewer $reviewer)
     {
@@ -503,13 +509,15 @@ class TransactionReviewerController extends Controller
         }
 
         $validated = $request->validate([
+            'action_type' => 'required|in:return_revision,resubmit',
             'rejection_reason' => 'required|string|max:1000',
             'resubmission_deadline' => 'nullable|date|after:today',
         ]);
 
-        // Update the reviewer record with rejection details
+        // Update the reviewer record with resubmission details
         $reviewer->update([
-            'status' => 'rejected',
+            'status' => 're_submit',
+            'action_type' => $validated['action_type'],
             'reviewed_at' => now(),
             'rejection_reason' => $validated['rejection_reason'],
             'resubmission_deadline' => $validated['resubmission_deadline'] ?? null,
@@ -517,7 +525,7 @@ class TransactionReviewerController extends Controller
 
         $transaction = $reviewer->transaction;
 
-        // Send notification when transaction is rejected
+        // Send notification when transaction is returned for resubmission
         NotificationHelper::notifyTransactionRejected(
             $transaction,
             $request->user(),
@@ -531,7 +539,7 @@ class TransactionReviewerController extends Controller
         $returnOptions = $this->workflowEngine->getReturnOptions($transaction);
         $returnToDepartmentId = !empty($returnOptions) ? $returnOptions[0]['department_id'] : null;
 
-        // If rejected at first step, return to creator
+        // If returned at first step, send back to creator
         if ($currentStep === 1) {
             // Get the old state before updating
             $oldState = $transaction->current_state;
@@ -547,17 +555,10 @@ class TransactionReviewerController extends Controller
                 'transaction_id' => $transaction->id,
                 'from_state' => $oldState,
                 'to_state' => 'returned_to_creator',
-                'action' => 'reject_first_step',
+                'action' => 'return_first_step',
                 'action_by' => $request->user()->id,
-                'remarks' => 'Transaction rejected at first step and returned to creator: ' . $validated['rejection_reason'],
+                'remarks' => 'Transaction returned at first step to creator: ' . $validated['rejection_reason'],
             ]);
-
-            // Notify the creator
-            // \App\Helpers\NotificationHelper::notifyTransactionRejected(
-            //     $transaction,
-            //     $transaction->creator,
-            //     $validated['rejection_reason']
-            // );
         }
         // Only decrement if we're not at the first step
         elseif ($currentStep > 1) {
@@ -567,7 +568,7 @@ class TransactionReviewerController extends Controller
             $this->assignPreviousReviewer($transaction, $reviewer, $validated['resubmission_deadline'] ?? null);
         }
 
-        // Try to execute the workflow state transition (reject) if workflow engine supports it
+        // Try to execute the workflow state transition if workflow engine supports it
         // This is optional - the manual state update above is the primary mechanism
         try {
             $this->workflowEngine->executeAction(
@@ -579,11 +580,11 @@ class TransactionReviewerController extends Controller
             );
         } catch (\Exception $e) {
             // Log the error but continue - the manual state update has already succeeded
-            \Log::warning('Workflow engine reject action skipped (not in transition table): ' . $e->getMessage());
+            \Log::warning('Workflow engine action skipped (not in transition table): ' . $e->getMessage());
         }
 
         return redirect()->route('transactions.reviews.index')
-            ->with('success', 'Transaction rejected. The submitter will be notified.');
+            ->with('success', 'Transaction returned for resubmission. The submitter will be notified.');
     }
 
     /**
@@ -647,6 +648,7 @@ class TransactionReviewerController extends Controller
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $prevReviewerUser->id,
                 'department_id' => $prevReviewerUser->department_id,
+                'requested_by' => $transaction->requested_by ?? $transaction->user_id,
                 'status' => 'pending',
                 'due_date' => $dueDate,
                 'iteration_number' => ($currentReviewer->iteration_number ?? 1) + 1,
@@ -775,6 +777,8 @@ class TransactionReviewerController extends Controller
 
         $validated = $request->validate([
             'received_status' => 'required|in:received,not_received',
+            'receive_type' => 'nullable|in:myself,staff',
+            'staff_id' => 'nullable|required_if:receive_type,staff|string',
         ]);
 
         $transaction = $reviewer->transaction;
@@ -782,9 +786,40 @@ class TransactionReviewerController extends Controller
         $currentStepIndex = max(0, ($transaction->current_workflow_step ?? 1) - 1);
         $currentStep = $steps[$currentStepIndex] ?? null;
 
+        // Determine who receives the transaction
+        $receivedBy = $user->id;
+        $receivedByStaffId = null;
+
+        if (isset($validated['receive_type']) && $validated['receive_type'] === 'staff' && isset($validated['staff_id'])) {
+            $staffId = $validated['staff_id'];
+
+            // Check if it's a User (prefixed with 'user_') or AssignStaff (prefixed with 'assigned_')
+            if (str_starts_with($staffId, 'user_')) {
+                // User account staff
+                $userId = str_replace('user_', '', $staffId);
+                $staffUser = User::find($userId);
+                if (!$staffUser || $staffUser->department_id !== $user->department_id) {
+                    return back()->with('error', 'Selected staff must be from your department.');
+                }
+                $receivedBy = $userId;
+            } elseif (str_starts_with($staffId, 'assigned_')) {
+                // Assigned staff from assign_staff table
+                $assignedStaffId = str_replace('assigned_', '', $staffId);
+                $assignedStaff = \App\Models\AssignStaff::find($assignedStaffId);
+                if (!$assignedStaff || $assignedStaff->department_id !== $user->department_id) {
+                    return back()->with('error', 'Selected staff must be from your department.');
+                }
+                $receivedByStaffId = $assignedStaffId;
+                // Keep receivedBy as the current user since assigned staff don't have user accounts
+            } else {
+                return back()->with('error', 'Invalid staff selection.');
+            }
+        }
+
         $updates = [
             'received_status' => $validated['received_status'],
-            'received_by' => $user->id,
+            'received_by' => $receivedBy,
+            'received_by_staff_id' => $receivedByStaffId,
             'received_at' => now(),
         ];
 
@@ -801,11 +836,15 @@ class TransactionReviewerController extends Controller
 
         // Send notification when transaction is received
         if ($validated['received_status'] === 'received') {
-            NotificationHelper::notifyTransactionReceived($transaction, $user);
+            $notifyUser = User::find($receivedBy);
+            if ($notifyUser) {
+                NotificationHelper::notifyTransactionReceived($transaction, $notifyUser);
+            }
         }
 
+        $receiverName = $receivedBy === $user->id ? 'you' : User::find($receivedBy)->name ?? 'the selected staff';
         $message = $validated['received_status'] === 'received'
-            ? 'Transaction marked as received successfully. Timer started.'
+            ? "Transaction marked as received by {$receiverName} successfully. Timer started."
             : 'Transaction marked as not received.';
 
         return back()->with('success', $message);

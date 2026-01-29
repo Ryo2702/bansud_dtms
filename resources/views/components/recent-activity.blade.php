@@ -110,7 +110,7 @@
                                         {{ $activity['time_ago'] }}
                                     </p>
                                     @if (isset($activity['urgent']) && $activity['urgent'])
-                                        <span class="badge text-xs mt-1" style="background-color: #FF3F33; color: white;">Overdue</span>
+                                        <span class="badge text-xs mt-1" style="background-color: #FF3F33; color: white;">Beyond Time Processing</span>
                                     @endif
                                 </div>
                             </div>

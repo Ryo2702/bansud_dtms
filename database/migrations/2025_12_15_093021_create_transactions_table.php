@@ -82,6 +82,7 @@ return new class extends Migration
             // Receiving tracking
             $table->enum('received_status', ['pending', 'received', 'not_received'])->default('pending');
             $table->foreignId('received_by')->nullable()->constrained('users');
+            $table->foreignId('received_by_staff_id')->nullable()->constrained('assign_staff')->nullOnDelete();
             $table->timestamp('received_at')->nullable();
 
             $table->timestamps();

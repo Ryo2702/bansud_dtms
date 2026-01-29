@@ -25,7 +25,7 @@ class TrackServices{
                 $query->where('status', 'approved')->whereNotNull('downloaded_at');
             },
             'documentReviews as rejected_count' => function ($query) {
-                $query->where('status', 'rejected');
+                $query->where('status', 're_submit');
             },
             'documentReviews as canceled_count' => function ($query) {
                 $query->where('status', 'canceled');
@@ -39,7 +39,7 @@ class TrackServices{
         if (isset($options['exclude_admin_heads']) && $options['exclude_admin_heads']) {
             $query = self::withoutAdminHeads($query);
         }
-        
+
 
         if (isset($options['sort_by'])) {
             $sortField = $options['sort_by'];
@@ -72,7 +72,7 @@ class TrackServices{
     }
     public static function getDocumentStatistics(array $options = []) {
       $baseQuery = DocumentReview::query();
-      
+
       if (isset($options['exclude_admin_docs']) && $options['exlude_admin_docs']) {
         $baseQuery = self::excludeAdminDocuments($baseQuery);
       }
@@ -135,7 +135,7 @@ class TrackServices{
         if (isset($options['sort_by']) && isset($options['sort_direction'])) {
             $query->orderBy($options['sort_by'], $options['sort_direction']);
         }
-        
+
 
         return $query;
     }

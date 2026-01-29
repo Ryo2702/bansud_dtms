@@ -33,19 +33,37 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {{-- Primary Information --}}
                         <div>
-                            <dt class="text-sm text-gray-500">Requested By</dt>
-                            <dd class="font-medium text-lg">{{ $reviewer->transaction->creator->full_name ?? 'N/A' }}</dd>
+                            <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
+                            <dd class="font-mono font-bold text-primary text-lg">
+                                {{ $reviewer->transaction->workflow_id ?? 'N/A' }}
+                            </dd>
                         </div>
                         <div>
-                            <dt class="text-sm text-gray-500">TS# (By Workflow ID)</dt>
-                            <dd class="font-mono font-bold text-primary text-lg">
-                                {{ $reviewer->transaction->id }}
+                            <dt class="text-sm text-gray-500">Transaction Type</dt>
+                            <dd class="font-semibold text-lg text-blue-600">
+                                {{ $reviewer->transaction->workflow->transaction_name ?? ($reviewer->transaction->transactionType->name ?? 'N/A') }}
                             </dd>
                         </div>
                         <div class="md:col-span-2">
-                            <dt class="text-sm text-gray-500">Transaction Type</dt>
-                            <dd class="font-semibold text-lg text-blue-600">
-                                {{ $reviewer->transaction->workflow->transaction_name ?? 'N/A' }}
+                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dd class="font-medium text-lg">
+                                @if ($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->requestedByStaff)
+                                    {{ $reviewer->transaction->requestedByStaff->full_name }}
+                                    <span class="text-sm text-gray-500">({{ $reviewer->transaction->requestedByStaff->position ?? $reviewer->transaction->requestedByStaff->role }})</span>
+                                @elseif ($reviewer->transaction->requester)
+                                    {{ $reviewer->transaction->requester->name }}
+                                    @if ($reviewer->transaction->requester->email)
+                                        <span class="text-sm text-gray-500">({{ $reviewer->transaction->requester->email }})</span>
+                                    @endif
+                                @else
+                                    {{ $reviewer->transaction->creator->full_name ?? 'N/A' }}
+                                @endif
+                                @if ($reviewer->transaction->creator && (($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->creator->id != $reviewer->transaction->requestedByStaff?->user_id) || ($reviewer->transaction->requested_by && $reviewer->transaction->creator->id != $reviewer->transaction->requested_by)))
+                                    <div class="text-xs text-blue-600 mt-1">
+                                        <i data-lucide="user-plus" class="w-3 h-3 inline"></i>
+                                        Created by: {{ $reviewer->transaction->creator->name }}
+                                    </div>
+                                @endif
                             </dd>
                         </div>
 
@@ -79,7 +97,7 @@
                                     :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
                                 />
                                 @if($reviewer->isOverdue())
-                                    <span class="badge badge-error ml-1">Overdue</span>
+                                    <span class="badge badge-error ml-1">Beyond Time Processing</span>
                                 @endif
                             </dd>
                         </div>
@@ -164,6 +182,43 @@
                             </div>
                         @endif
 
+                        <div>
+                            <dt class="text-sm text-gray-500">Date Filed</dt>
+                            <dd class="font-medium">
+                                <i data-lucide="file-text" class="w-4 h-4 inline mr-1 text-gray-400"></i>
+                                {{ $reviewer->transaction->created_at->format('M d, Y h:i A') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm text-gray-500">Expected Release Date</dt>
+                            <dd class="font-medium">
+                                @php
+                                    $expectedRelease = null;
+                                    if ($reviewer->transaction->workflow && $reviewer->transaction->created_at) {
+                                        $totalProcessingMinutes = 0;
+                                        $workflowSteps = $reviewer->transaction->workflow_snapshot['steps'] ?? $reviewer->transaction->workflow->getWorkflowSteps();
+                                        foreach ($workflowSteps as $step) {
+                                            $processTimeValue = $step['process_time_value'] ?? 0;
+                                            $processTimeUnit = $step['process_time_unit'] ?? 'days';
+                                            switch ($processTimeUnit) {
+                                                case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
+                                                case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
+                                                case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
+                                                case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
+                                            }
+                                        }
+                                        $expectedRelease = $reviewer->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
+                                    }
+                                @endphp
+                                @if ($expectedRelease)
+                                    <i data-lucide="calendar-check" class="w-4 h-4 inline mr-1 text-blue-400"></i>
+                                    {{ $expectedRelease->format('M d, Y h:i A') }}
+                                    <span class="text-xs text-gray-500">({{ $expectedRelease->diffForHumans() }})</span>
+                                @else
+                                    <span class="text-gray-400">N/A</span>
+                                @endif
+                            </dd>
+                        </div>
                         <div>
                             <dt class="text-sm text-gray-500">Iteration</dt>
                             <dd class="font-medium">{{ $reviewer->iteration_number ?? 1 }}</dd>

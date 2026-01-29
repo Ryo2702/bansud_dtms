@@ -153,7 +153,7 @@
                                                             :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
                                                         />
                                                         @if($review->is_overdue)
-                                                            <span class="badge badge-error badge-sm">Overdue</span>
+                                                            <span class="badge badge-error badge-sm">Beyond Time Processing</span>
                                                         @endif
                                                         @if($review->iteration_number > 1)
                                                             <span class="badge badge-ghost badge-sm">Iteration {{ $review->iteration_number }}</span>
