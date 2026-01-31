@@ -109,6 +109,11 @@
                 </tr>
             @endforelse
         </x-data-table>
+
+        {{-- Pagination --}}
+        <div class="mt-4">
+            {{ $documentTags->links() }}
+        </div>
     </div>
 
     {{-- Create Tag Modal --}}

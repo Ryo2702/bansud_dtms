@@ -73,8 +73,23 @@ class WorkflowConfigController extends Controller
 
             $originDepartments = array_values(array_unique(array_map('intval', $request->input('origin_departments', []))));
 
+            // Handle custom transaction type
+            $transactionTypeId = $request->input('transaction_type_id');
+            if ($transactionTypeId === 'other') {
+                $customTypeName = $request->input('custom_transaction_type');
+
+                // Create new transaction type with slug
+                $transactionType = \App\Models\TransactionType::create([
+                    'name' => $customTypeName,
+                    'slug' => \Illuminate\Support\Str::slug($customTypeName),
+                    'is_active' => true,
+                ]);
+
+                $transactionTypeId = $transactionType->id;
+            }
+
             $workflow = Workflow::create([
-                'transaction_type_id' => $request->input('transaction_type_id'),
+                'transaction_type_id' => $transactionTypeId,
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,
@@ -160,8 +175,23 @@ class WorkflowConfigController extends Controller
             // Process origin departments
             $originDepartments = array_values(array_unique(array_map('intval', $request->input('origin_departments', []))));
 
+            // Handle custom transaction type
+            $transactionTypeId = $request->input('transaction_type_id');
+            if ($transactionTypeId === 'other') {
+                $customTypeName = $request->input('custom_transaction_type');
+
+                // Create new transaction type with slug
+                $transactionType = \App\Models\TransactionType::create([
+                    'name' => $customTypeName,
+                    'slug' => \Illuminate\Support\Str::slug($customTypeName),
+                    'is_active' => true,
+                ]);
+
+                $transactionTypeId = $transactionType->id;
+            }
+
             $workflow->update([
-                'transaction_type_id' => $request->input('transaction_type_id'),
+                'transaction_type_id' => $transactionTypeId,
                 'description' => $request->input('description'),
                 'difficulty' => $request->input('difficulty'),
                 'workflow_config' => $config,

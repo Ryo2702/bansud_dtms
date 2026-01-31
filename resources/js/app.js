@@ -57,6 +57,9 @@ import {
     TrendingUp,
     Calendar,
     Mail,
+    ListFilter,
+    List,
+    CheckCircle
 } from "lucide";
 
 createIcons({
@@ -112,7 +115,12 @@ createIcons({
         Archive,
         Activity,
         TrendingUp,
-        Calendar
+        Calendar,
+        Mail,
+        ListFilter,
+        Inbox,
+        List,
+        CheckCircle
     },
 });
 

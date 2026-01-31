@@ -19,6 +19,7 @@ class TransactionReviewer extends Model
         'reviewed_at',
         'iteration_number',
         'rejection_reason',
+        'rejection_reason_category',
         'remarks',
         'resubmission_deadline',
         'previous_reviewer_id',

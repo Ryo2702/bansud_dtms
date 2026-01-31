@@ -41,6 +41,9 @@ return new class extends Migration
 
             $table->index('status');
             $table->index('slug');
+
+            $table->boolean('created_by_head')->default(false);
+            $table->boolean('created_by_admin')->default(false);
         });
 
         Schema::create('department_document_tag', function (Blueprint $table) {

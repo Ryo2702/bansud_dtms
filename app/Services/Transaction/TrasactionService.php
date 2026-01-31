@@ -286,14 +286,23 @@ class TrasactionService
 
         $reviewerId = $this->getReviewerForDepartment($firstStep['department_id']);
 
+        // Copy custom document tags from transaction to first reviewer
+        $customDocumentAttach = null;
+        if ($transaction->custom_document_tags && is_array($transaction->custom_document_tags)) {
+            $customDocumentAttach = array_column($transaction->custom_document_tags, 'name');
+        }
+
         $reviewer = TransactionReviewer::create([
             'transaction_id' => $transaction->id,
             'reviewer_id' => $reviewerId,
             'department_id' => $firstStep['department_id'],
             'requested_by' => $transaction->requested_by,
             'status' => 'pending',
+            'action_type' => $firstStep['action_type'] ?? 'review',
+            'received_status' => 'pending',
             'due_date' => $dueDate,
             'iteration_number' => 1,
+            'custom_document_attach' => $customDocumentAttach,
         ]);
 
         // Send notification to the initial reviewer
@@ -324,6 +333,8 @@ class TrasactionService
             'department_id' => $nextStep['department_id'],
             'requested_by' => $transaction->requested_by,
             'status' => 'pending',
+            'action_type' => $nextStep['action_type'] ?? 'review',
+            'received_status' => 'pending',
             'due_date' => $dueDate,
             'iteration_number' => $transaction->revision_number,
         ]);

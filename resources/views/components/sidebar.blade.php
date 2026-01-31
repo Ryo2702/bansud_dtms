@@ -71,13 +71,16 @@
                             <i data-lucide="file-type" class="w-5 h-5"></i>
                             <span>Documents</span>
                         </a>
-                    </li>
 
+                    </li>
+                    <li class="px-3 pt-4 pb-2">
+                        <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">Archives</span>
+                    </li>
                     <li class="mb-1">
                         <a href="{{ route('admin.workflows.archive.index') }}"
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows.archive') ? 'bg-white/20' : '' }}">
                             <i data-lucide="archive" class="w-5 h-5"></i>
-                            <span>Archived Transactions</span>
+                            <span>Workflows</span>
                         </a>
                     </li>
 

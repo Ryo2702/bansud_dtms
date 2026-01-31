@@ -239,6 +239,15 @@
                 {{-- Rejection Reason (if rejected) --}}
                 @if($reviewer->rejection_reason)
                     <x-card title="Rejection Reason">
+                        @if($reviewer->rejection_reason_category)
+                            <div class="mb-3">
+                                <span class="text-sm text-gray-600 block mb-1">Category:</span>
+                                <span class="badge badge-error gap-2">
+                                    <i data-lucide="tag" class="w-3 h-3"></i>
+                                    {{ ucwords(str_replace('_', ' ', $reviewer->rejection_reason_category)) }}
+                                </span>
+                            </div>
+                        @endif
                         <div class="p-4 bg-red-50 rounded-lg border border-red-200">
                             <p class="text-error">{{ $reviewer->rejection_reason }}</p>
                         </div>

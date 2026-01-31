@@ -65,6 +65,11 @@
                     </tr>
                 @endforeach
             </x-data-table>
+
+            {{-- Pagination --}}
+            <div class="mt-4">
+                {{ $staffs->links() }}
+            </div>
         </div>
 
         {{-- Add Modal --}}

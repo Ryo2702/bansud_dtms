@@ -7,7 +7,7 @@
         {{-- Breadcrumb --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                <a href="{{ route('transactions.list') }}" class="hover:text-primary">My Transactions</a>
+                <a href="{{ route('transactions.list') }}" class="hover:text-primary">Transactions list</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <span>{{ $transaction->transaction_code }}</span>
             </div>
@@ -252,7 +252,7 @@
                 {{-- Resubmission Information (if transaction is returned) --}}
                 @if ($transaction->isReturnedState())
                     @php
-                        $lastReturnedReviewer = $transaction
+                        $lastRejectedReviewer = $transaction
                             ->reviewers()
                             ->where('status', 're_submit')
                             ->latest('reviewed_at')
@@ -260,7 +260,7 @@
                             ->first();
                     @endphp
 
-                    @if ($lastReturnedReviewer)
+                    @if ($lastRejectedReviewer)
                         <x-card title="Resubmission Information">
                             <div class="p-4 bg-red-50 rounded-lg border border-red-200">
                                 <div class="flex items-center gap-2 text-error mb-4">
@@ -299,7 +299,16 @@
 
                                 @if ($lastRejectedReviewer->rejection_reason)
                                     <div>
-                                        <dt class="text-sm text-gray-600 mb-2 font-semibold">Reason for Rejection:</dt>
+                                        @if ($lastRejectedReviewer->rejection_reason_category)
+                                            <dt class="text-sm text-gray-600 mb-1 font-semibold">Rejection Category:</dt>
+                                            <dd class="mb-3">
+                                                <span class="badge badge-error gap-2">
+                                                    <i data-lucide="tag" class="w-3 h-3"></i>
+                                                    {{ ucwords(str_replace('_', ' ', $lastRejectedReviewer->rejection_reason_category)) }}
+                                                </span>
+                                            </dd>
+                                        @endif
+                                        <dt class="text-sm text-gray-600 mb-2 font-semibold">Detailed Reason for Rejection:</dt>
                                         <dd class="bg-white p-3 rounded border border-red-200 text-gray-900">
                                             {{ $lastRejectedReviewer->rejection_reason }}
                                         </dd>
@@ -310,9 +319,9 @@
                                     <div class="mt-3 pt-3 border-t border-red-200">
                                         <dt class="text-sm text-gray-600 mb-1">Resubmission Deadline:</dt>
                                         <dd class="font-medium text-gray-900">
-                                            {{ \Carbon\Carbon::parse($lastReturnedReviewer->resubmission_deadline)->format('M d, Y h:i A') }}
+                                            {{ \Carbon\Carbon::parse($lastRejectedReviewer->resubmission_deadline)->format('M d, Y h:i A') }}
                                             <span class="text-xs text-gray-500">
-                                                ({{ \Carbon\Carbon::parse($lastReturnedReviewer->resubmission_deadline)->diffForHumans() }})
+                                                ({{ \Carbon\Carbon::parse($lastRejectedReviewer->resubmission_deadline)->diffForHumans() }})
                                             </span>
                                         </dd>
                                     </div>
@@ -343,7 +352,7 @@
                         @if ($transaction->isReturnedState())
                             @php
                                 $lastRejectedReviewer = $transaction->reviewers()
-                                    ->where('status', 'rejected')
+                                    ->where('status', 're_submit')
                                     ->latest('reviewed_at')
                                     ->with(['reviewer', 'department'])
                                     ->first();
@@ -354,9 +363,20 @@
                                     <div class="flex items-start gap-3">
                                         <i data-lucide="alert-circle" class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5"></i>
                                         <div class="flex-1">
+                                            @php
+                                                // Find the correct step number where rejection occurred
+                                                $rejectionStepNumber = $transaction->current_workflow_step;
+                                                $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+                                                foreach ($workflowSteps as $stepIndex => $step) {
+                                                    if ($step['department_id'] == $lastRejectedReviewer->department_id) {
+                                                        $rejectionStepNumber = $stepIndex + 1;
+                                                        break;
+                                                    }
+                                                }
+                                            @endphp
                                             <h4 class="font-semibold text-red-800 mb-2">
                                                 Returned from: {{ $lastRejectedReviewer->department->name ?? 'Unknown Department' }}
-                                                <span class="text-sm font-normal">(Step {{ $transaction->current_workflow_step }})</span>
+                                                <span class="text-sm font-normal">(Step {{ $rejectionStepNumber }})</span>
                                             </h4>
                                             @if ($lastRejectedReviewer->rejection_reason)
                                                 <div class="bg-white p-3 rounded border border-red-200 text-gray-900 text-sm mb-2">
@@ -387,7 +407,8 @@
                                     if (isset($step['department_id'])) {
                                         $stepRejection = $transaction->reviewers()
                                             ->where('department_id', $step['department_id'])
-                                            ->where('status', 'rejected')
+                                            ->where('status', 're_submit')
+                                            ->where('iteration_number', $transaction->revision_number ?: 1)
                                             ->latest('reviewed_at')
                                             ->first();
                                     }
@@ -437,10 +458,17 @@
                                                     <i data-lucide="rotate-ccw" class="w-3 h-3 inline mr-0.5"></i>
                                                     Needs Resubmission
                                                 </span>
-                                                @if ($stepResubmission && $stepResubmission->rejection_reason)
-                                                    <div class="text-[9px] text-red-700 mt-1 line-clamp-2" title="{{ $stepResubmission->rejection_reason }}">
-                                                        {{ Str::limit($stepResubmission->rejection_reason, 40) }}
-                                                    </div>
+                                                @if ($stepRejection)
+                                                    @if ($stepRejection->rejection_reason_category)
+                                                        <div class="mt-1 px-1.5 py-0.5 bg-red-600 text-white text-[9px] font-semibold rounded inline-block">
+                                                            {{ ucwords(str_replace('_', ' ', $stepRejection->rejection_reason_category)) }}
+                                                        </div>
+                                                    @endif
+                                                    @if ($stepRejection->rejection_reason)
+                                                        <div class="text-[9px] text-red-700 mt-1 line-clamp-2" title="{{ $stepRejection->rejection_reason }}">
+                                                            {{ Str::limit($stepRejection->rejection_reason, 40) }}
+                                                        </div>
+                                                    @endif
                                                 @endif
                                             @elseif($isCompleted)
                                                 <span class="text-[10px] text-blue-500 mt-0.5">✓ Done</span>
@@ -542,6 +570,103 @@
                         <div class="text-center">
                             <div class="text-3xl font-bold text-primary">{{ $transaction->revision_number }}</div>
                             <div class="text-sm text-gray-500">Revisions Made</div>
+                        </div>
+                    </x-card>
+                @endif
+
+                {{-- Rejection History --}}
+                @php
+                    $rejectionHistory = $transaction->reviewers()
+                        ->where('status', 're_submit')
+                        ->with(['reviewer', 'department'])
+                        ->orderBy('reviewed_at', 'desc')
+                        ->get();
+                @endphp
+                @if ($rejectionHistory->isNotEmpty())
+                    <x-card title="Rejection History">
+                        <div class="space-y-4">
+                            @foreach ($rejectionHistory as $rejection)
+                                <div class="p-4 bg-red-50 rounded-lg border border-red-200 space-y-3">
+                                    <div class="flex items-center gap-2 text-error">
+                                        <i data-lucide="x-circle" class="w-5 h-5"></i>
+                                        <span class="font-semibold">Returned - Iteration #{{ $rejection->iteration_number ?? 'N/A' }}</span>
+                                    </div>
+
+                                    {{-- Rejected By --}}
+                                    <div class="space-y-2">
+                                        <div class="text-xs text-gray-500 font-semibold">REJECTED BY</div>
+                                        <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-red-100">
+                                            <div class="relative">
+                                                @if ($rejection->department->logo)
+                                                    <div class="w-10 h-10 rounded-full ring-2 ring-red-500 ring-offset-2">
+                                                        <img src="{{ asset('storage/' . $rejection->department->logo) }}"
+                                                            alt="{{ $rejection->department->name ?? 'Department' }} Logo"
+                                                            class="rounded-full object-cover w-full h-full" />
+                                                    </div>
+                                                @else
+                                                    <div class="w-10 h-10 rounded-full bg-red-500 text-white flex items-center justify-center">
+                                                        <span class="text-lg font-semibold">{{ substr($rejection->department->name ?? 'D', 0, 1) }}</span>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="text-sm font-semibold text-gray-900">
+                                                    {{ $rejection->reviewer->name ?? 'Unknown Reviewer' }}
+                                                </div>
+                                                <div class="text-xs text-gray-600">
+                                                    {{ $rejection->department->name ?? 'Unknown Department' }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Rejection Timestamp --}}
+                                    @if ($rejection->reviewed_at)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">REJECTION DATE & TIME</div>
+                                            <div class="p-3 bg-white rounded-lg border border-red-100 flex items-center gap-2">
+                                                <i data-lucide="calendar" class="w-4 h-4 text-error"></i>
+                                                <span class="text-sm text-gray-900">{{ $rejection->reviewed_at->format('M d, Y \\a\\t h:i A') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Rejection Reason --}}
+                                    @if ($rejection->rejection_reason)
+                                        <div class="space-y-2">
+                                            @if ($rejection->rejection_reason_category)
+                                                <div class="text-xs text-gray-500 font-semibold">REJECTION CATEGORY</div>
+                                                <div class="p-3 bg-white rounded-lg border border-red-100 mb-3">
+                                                    <span class="badge badge-error gap-2">
+                                                        <i data-lucide="tag" class="w-3 h-3"></i>
+                                                        {{ ucwords(str_replace('_', ' ', $rejection->rejection_reason_category)) }}
+                                                    </span>
+                                                </div>
+                                            @endif
+                                            <div class="text-xs text-gray-500 font-semibold">DETAILED REASON FOR REJECTION</div>
+                                            <div class="p-3 bg-white rounded-lg border border-red-100">
+                                                <p class="text-sm text-gray-900 leading-relaxed">
+                                                    {{ $rejection->rejection_reason }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Resubmission Deadline --}}
+                                    @if ($rejection->resubmission_deadline)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">RESUBMISSION DEADLINE</div>
+                                            <div class="p-3 bg-yellow-50 rounded-lg border border-yellow-200 flex items-center gap-2">
+                                                <i data-lucide="alert-circle" class="w-4 h-4 text-yellow-600"></i>
+                                                <span class="text-sm text-yellow-900">
+                                                    {{ \Carbon\Carbon::parse($rejection->resubmission_deadline)->format('M d, Y \\a\\t h:i A') }}
+                                                    <span class="text-xs text-yellow-700">({{ \Carbon\Carbon::parse($rejection->resubmission_deadline)->diffForHumans() }})</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
                     </x-card>
                 @endif

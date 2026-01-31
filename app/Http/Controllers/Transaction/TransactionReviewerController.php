@@ -63,8 +63,8 @@ class TransactionReviewerController extends Controller
 
         // Apply transaction type filter
         if ($transactionType) {
-            $pendingReviewsQuery->whereHas('transaction.workflow', function ($query) use ($transactionType) {
-                $query->where('transaction_name', 'like', '%' . $transactionType . '%');
+            $pendingReviewsQuery->whereHas('transaction.workflow.transactionType', function ($query) use ($transactionType) {
+                $query->where('name', 'like', '%' . $transactionType . '%');
             });
         }
 
@@ -88,7 +88,7 @@ class TransactionReviewerController extends Controller
 
         $pendingReviews = $pendingReviewsQuery->get();
 
-        // Reviewed by me - transactions I've already reviewed (approved/re_submit)
+        // Reviewed by me - only approved reviews, unique transactions (latest review only)
         $reviewedByMeQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -96,13 +96,15 @@ class TransactionReviewerController extends Controller
             'transaction.requestedByStaff',
             'transaction.department',
             'transaction.originDepartment',
+            'transaction.transactionType',
             'department',
             'receivedBy',
+            'receivedByStaff',
             'previousReviewer',
             'previousReviewer.department'
         ])
             ->forReviewer($userId)
-            ->whereIn('status', ['approved', 're_submit']);
+            ->where('status', 'approved'); // Only show approved reviews
 
         // Apply transaction code filter to reviewed by me
         if ($transactionCode) {
@@ -113,8 +115,8 @@ class TransactionReviewerController extends Controller
 
         // Apply transaction type filter
         if ($transactionType) {
-            $reviewedByMeQuery->whereHas('transaction.workflow', function ($query) use ($transactionType) {
-                $query->where('transaction_name', 'like', '%' . $transactionType . '%');
+            $reviewedByMeQuery->whereHas('transaction.workflow.transactionType', function ($query) use ($transactionType) {
+                $query->where('name', 'like', '%' . $transactionType . '%');
             });
         }
 
@@ -136,12 +138,22 @@ class TransactionReviewerController extends Controller
         // Apply sorting
         $this->applySorting($reviewedByMeQuery, $sortBy, $sortOrder);
 
-        $reviewedByMe = $reviewedByMeQuery
-            ->limit(20)
-            ->get();
+        // Get all reviewed records first
+        $allReviewed = $reviewedByMeQuery->get();
 
-        // Resubmissions - only pending resubmissions
-        $resubmissionsQuery = TransactionReviewer::with([
+        // Filter to keep only the latest review per transaction (in case of resubmissions)
+        $reviewedByMe = $allReviewed->groupBy('transaction_id')
+            ->map(function ($reviews) {
+                // Return the latest review (highest iteration_number or latest reviewed_at)
+                return $reviews->sortByDesc('iteration_number')
+                    ->sortByDesc('reviewed_at')
+                    ->first();
+            })
+            ->values()
+            ->take(20); // Limit to 20 unique transactions
+
+        // All reviews - all transactions assigned to this reviewer
+        $allReviewsQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
             'transaction.requester',
@@ -154,45 +166,54 @@ class TransactionReviewerController extends Controller
             'previousReviewer.department'
         ])
             ->forReviewer($userId)
-            ->where('status', 'pending')
-            ->where('iteration_number', '>', 1)
             ->whereHas('transaction', function($query) {
                 $query->where('transaction_status', '!=', 'cancelled');
             });
 
-        // Apply transaction code filter to resubmissions
+        // Apply transaction code filter to all reviews
         if ($transactionCode) {
-            $resubmissionsQuery->whereHas('transaction', function ($query) use ($transactionCode) {
+            $allReviewsQuery->whereHas('transaction', function ($query) use ($transactionCode) {
                 $query->where('transaction_code', 'like', '%' . $transactionCode . '%');
             });
         }
 
         // Apply transaction type filter
         if ($transactionType) {
-            $resubmissionsQuery->whereHas('transaction.workflow', function ($query) use ($transactionType) {
-                $query->where('transaction_name', 'like', '%' . $transactionType . '%');
+            $allReviewsQuery->whereHas('transaction.workflow.transactionType', function ($query) use ($transactionType) {
+                $query->where('name', 'like', '%' . $transactionType . '%');
             });
         }
 
         // Apply workflow ID filter
         if ($workflowId) {
-            $resubmissionsQuery->whereHas('transaction', function ($query) use ($workflowId) {
+            $allReviewsQuery->whereHas('transaction', function ($query) use ($workflowId) {
                 $query->where('workflow_id', 'like', '%' . $workflowId . '%');
             });
         }
 
-        // Apply date filters to resubmissions
+        // Apply date filters to all reviews
         if ($dateFrom) {
-            $resubmissionsQuery->whereDate('transaction_reviewers.created_at', '>=', $dateFrom);
+            $allReviewsQuery->whereDate('transaction_reviewers.created_at', '>=', $dateFrom);
         }
         if ($dateTo) {
-            $resubmissionsQuery->whereDate('transaction_reviewers.created_at', '<=', $dateTo);
+            $allReviewsQuery->whereDate('transaction_reviewers.created_at', '<=', $dateTo);
         }
 
         // Apply sorting
-        $this->applySorting($resubmissionsQuery, $sortBy, $sortOrder);
+        $this->applySorting($allReviewsQuery, $sortBy, $sortOrder);
 
-        $resubmissions = $resubmissionsQuery->get();
+        // Get all reviews first
+        $allReviewsAll = $allReviewsQuery->get();
+
+        // Filter to keep only the latest review per transaction (in case of resubmissions)
+        $allReviews = $allReviewsAll->groupBy('transaction_id')
+            ->map(function ($reviews) {
+                // Return the latest review (highest iteration_number or latest created_at)
+                return $reviews->sortByDesc('iteration_number')
+                    ->sortByDesc('created_at')
+                    ->first();
+            })
+            ->values();
 
         // Stats - count only pending for accurate stats
         $pendingCount = $pendingReviews->where('status', 'pending')->count();
@@ -208,14 +229,14 @@ class TransactionReviewerController extends Controller
                 ->where('received_status', 'received')
                 ->filter(fn($r) => $r->isOverdue())
                 ->count(),
-            'resubmissions' => $resubmissions->where('status', 'pending')->count(),
+            'all' => $allReviews->count(),
             'reviewed' => $reviewedByMe->count(),
         ];
 
         return view('transactions.reviews.index', compact(
             'pendingReviews',
             'reviewedByMe',
-            'resubmissions',
+            'allReviews',
             'stats',
             'tab'
         ));
@@ -276,7 +297,8 @@ class TransactionReviewerController extends Controller
         $transaction = $reviewer->transaction;
         $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
         $currentStep = $transaction->current_workflow_step;
-        $isLastStep = $currentStep >= count($steps);
+        // Fix: Use > instead of >= because being AT the last step means we still need to approve it
+        $isLastStep = $currentStep > count($steps);
 
         if (!$isLastStep && $currentStep < count($steps)) {
             $nextStep = $steps[$currentStep]; // Next step (0-indexed, current_workflow_step is 1-indexed)
@@ -296,7 +318,15 @@ class TransactionReviewerController extends Controller
             }
         }
 
-        return view('transactions.reviews.review', compact('reviewer', 'workflowProgress', 'nextReviewer', 'nextReviewerRecord', 'isLastStep'));
+        // Get document tags for current reviewer's department
+        $documentTags = \App\Models\DocumentTag::where('status', true)
+            ->whereHas('departments', function($query) use ($reviewer) {
+                $query->where('departments.id', $reviewer->department_id);
+            })
+            ->orderBy('name')
+            ->get();
+
+        return view('transactions.reviews.review', compact('reviewer', 'workflowProgress', 'nextReviewer', 'nextReviewerRecord', 'isLastStep', 'documentTags'));
     }
 
     /**
@@ -356,9 +386,6 @@ class TransactionReviewerController extends Controller
         try {
             $transaction = $reviewer->transaction;
             $workflow = $transaction->workflow;
-            $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
-            $currentStep = $transaction->current_workflow_step;
-            $isLastStep = $currentStep >= count($steps);
 
             // Execute the workflow state transition
             $this->workflowEngine->executeAction(
@@ -371,17 +398,24 @@ class TransactionReviewerController extends Controller
             // Refresh transaction to get updated state from workflow engine
             $transaction->refresh();
 
-            // Recalculate step and check if this is the final step after state transition
+            // Check if workflow is completed AFTER the state transition
             $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
             $currentStep = $transaction->current_workflow_step;
-            $isLastStep = $currentStep > count($steps);
+
+            // Fix: Properly check if workflow is completed
+            // currentStep is 1-indexed. If currentStep > total steps, we finished all steps
+            // Example: With 2 steps, being at step 2 means we're AT the last step (not finished yet)
+            //          Only when currentStep becomes 3 (after approving step 2) are we done
+            $isLastStep = $currentStep > count($steps) || $transaction->current_state === 'completed';
 
             // Check if this is the final step (workflow completed)
-            if ($isLastStep || $transaction->current_state === 'completed') {
+            if ($isLastStep) {
                 // Workflow is completed - set receiving status to pending for origin department
                 $transaction->update([
+                    'transaction_status' => 'completed',
                     'receiving_status' => 'pending',
                     'department_id' => $transaction->origin_department_id, // Return to origin department
+                    'completed_at' => now(),
                 ]);
                 $transaction->refresh();
 
@@ -389,6 +423,7 @@ class TransactionReviewerController extends Controller
                 NotificationHelper::notifyTransactionCompleted($transaction);
             } else {
                 // Assign the next reviewer based on workflow configuration
+                // Pass the current iteration number to maintain resubmission tracking
                 $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
 
                 // Send notification to the new reviewer
@@ -451,17 +486,23 @@ class TransactionReviewerController extends Controller
             ->first();
 
         if ($nextReviewerUser) {
+            // Determine the correct iteration number for the next reviewer
+            // If this is a resubmission flow (iteration > 1), keep the same iteration
+            // Otherwise, use the current revision number
+            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : $transaction->revision_number;
+
             // Create a new reviewer entry for the next department
             // Keep received_status pending; timer starts when the next reviewer clicks receive
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $nextReviewerUser->id,
                 'department_id' => $nextDepartmentId,
-                'requested_by' => $transaction->requested_by ?? $transaction->user_id,
+                'requested_by' => $transaction->requested_by,
                 'status' => 'pending',
+                'action_type' => $nextStep['action_type'] ?? 'review',
                 'received_status' => 'pending',
                 'due_date' => $dueDate,
-                'iteration_number' => $iterationNumber,
+                'iteration_number' => $nextIterationNumber,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,
             ]);
 
@@ -511,6 +552,7 @@ class TransactionReviewerController extends Controller
         $validated = $request->validate([
             'action_type' => 'required|in:return_revision,resubmit',
             'rejection_reason' => 'required|string|max:1000',
+            'rejection_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
             'resubmission_deadline' => 'nullable|date|after:today',
         ]);
 
@@ -520,6 +562,7 @@ class TransactionReviewerController extends Controller
             'action_type' => $validated['action_type'],
             'reviewed_at' => now(),
             'rejection_reason' => $validated['rejection_reason'],
+            'rejection_reason_category' => $validated['rejection_reason_category'],
             'resubmission_deadline' => $validated['resubmission_deadline'] ?? null,
         ]);
 
@@ -648,8 +691,9 @@ class TransactionReviewerController extends Controller
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $prevReviewerUser->id,
                 'department_id' => $prevReviewerUser->department_id,
-                'requested_by' => $transaction->requested_by ?? $transaction->user_id,
+                'requested_by' => $transaction->requested_by,
                 'status' => 'pending',
+                'action_type' => $prevStep['action_type'] ?? 'review',
                 'due_date' => $dueDate,
                 'iteration_number' => ($currentReviewer->iteration_number ?? 1) + 1,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,

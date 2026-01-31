@@ -19,24 +19,22 @@
         {{-- Workflows Table --}}
         <div class="card bg-base-100 shadow-md">
             <div class="card-body">
-                @if ($workflows->count() > 0)
-                    <div class="overflow-x-auto">
-                        <table class="table table-zebra w-full">
-                            <thead>
-                                <tr>
-                                    <th>TS#</th>
-                                    <th>Transaction Name</th>
-                                    <th>Origin Departments</th>
-                                    <th>Steps</th>
-                                    <th>Document</th>
-                                    <th>Estimated Time</th>
-                                    <th>Difficulty</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($workflows as $workflow)
+                <x-data-table
+                    :headers="[
+                        ['label' => 'TS#', 'key' => 'id', 'sortable' => true],
+                        ['label' => 'Transaction Name', 'key' => 'name', 'sortable' => true],
+                        'Origin Departments',
+                        'Steps',
+                        'Document',
+                        ['label' => 'Estimated Time', 'key' => 'estimated_time', 'sortable' => true],
+                        ['label' => 'Difficulty', 'key' => 'difficulty', 'sortable' => true],
+                        ['label' => 'Status', 'key' => 'status', 'sortable' => true],
+                        'Actions'
+                    ]"
+                    emptyMessage="No workflows found. Create your first workflow to get started."
+                    emptyIcon="git-branch">
+                    @foreach ($workflows as $workflow)
+                        @if(!$workflow->is_archived)
                                     @php
                                         $steps = $workflow->getWorkflowSteps();
                                         $totalTime = 0;
@@ -56,13 +54,13 @@
                                         }
                                         $totalTime = round($totalTime, 1);
                                     @endphp
-                                    <tr>
+                                    <tr class="hover" data-id="{{ $workflow->id }}">
                                         {{-- TS# Column --}}
-                                        <td>
+                                        <td class="px-6 py-4 whitespace-nowrap" data-id="{{ $workflow->id }}">
                                             <span class="font-mono font-bold text-primary">{{ $workflow->id }}</span>
                                         </td>
                                         {{-- Transaction Name Column --}}
-                                        <td>
+                                        <td class="px-6 py-4" data-name="{{ $workflow->transactionType->name ?? $workflow->transaction_name }}">
                                             <div>
                                                 <div class="font-medium">{{ $workflow->transactionType->name ?? $workflow->transaction_name }}</div>
                                                 @if ($workflow->description)
@@ -72,7 +70,7 @@
                                             </div>
                                         </td>
                                         {{-- Origin Departments Column --}}
-                                        <td>
+                                        <td class="px-6 py-4">
                                             @php
                                                 $originDeptIds = $workflow->origin_departments ?? [];
                                                 $originDepts = \App\Models\Department::whereIn(
@@ -97,7 +95,7 @@
                                             @endif
                                         </td>
                                         {{-- Steps Column --}}
-                                        <td>
+                                        <td class="px-6 py-4">
                                             {{-- Arrow-based Step Flow Design --}}
                                             <div class="flex flex-wrap items-center gap-1">
                                                 @foreach ($steps as $index => $step)
@@ -157,7 +155,7 @@
                                             // Get workflow's document tags directly
 $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                         @endphp
-                                        <td>
+                                        <td class="px-6 py-4">
                                             @if ($workflowTags->count() > 0)
                                                 <div class="flex flex-wrap gap-1 max-w-[200px]">
                                                     @foreach ($workflowTags->take(3) as $tag)
@@ -177,19 +175,19 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                                 <span class="text-gray-400 text-sm">No tags</span>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td class="px-6 py-4 whitespace-nowrap" data-estimated_time="{{ $totalTime }}">
                                             <div class="flex items-center gap-1">
                                                 <i data-lucide="clock" class="w-4 h-4 text-gray-500"></i>
                                                 <span class="font-medium">{{ $totalTime }}
                                                     {{ $totalTime == 1 ? 'day' : 'days' }}</span>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td class="px-6 py-4 whitespace-nowrap" data-difficulty="{{ $workflow->difficulty }}">
                                             <span class="badge {{ $workflow->getDifficultBadgeClass() }}">
                                                 {{ ucfirst(str_replace('_', ' ', $workflow->difficulty)) }}
                                             </span>
                                         </td>
-                                        <td>
+                                        <td class="px-6 py-4 whitespace-nowrap" data-status="{{ $workflow->status ? '1' : '0' }}">
                                             <label class="swap">
                                                 <input type="checkbox" {{ $workflow->status ? 'checked' : '' }}
                                                     onchange="toggleStatus('{{ $workflow->id }}')">
@@ -197,7 +195,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                                 <span class="swap-off badge badge-ghost">Inactive</span>
                                             </label>
                                         </td>
-                                        <td class="text-right">
+                                        <td class="px-6 py-4 whitespace-nowrap text-right">
                                             <div class="flex gap-1 justify-end">
                                                 <div class="relative">
                                                     <button type="button"
@@ -246,20 +244,9 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                             </div>
                                         </td>
                                     </tr>
+                        @endif
                                 @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @else
-                    <div class="text-center py-12 text-gray-500">
-                        <i data-lucide="git-branch" class="w-16 h-16 mx-auto mb-4 opacity-50"></i>
-                        <h3 class="text-lg font-medium text-gray-900 mb-2">No Workflows</h3>
-                        <p class="text-gray-500 mb-4">Create your first workflow to get started.</p>
-                        <a href="{{ route('admin.workflows.create') }}" class="btn btn-primary">
-                            Create First Workflow
-                        </a>
-                    </div>
-                @endif
+                </x-data-table>
             </div>
         </div>
     </div>

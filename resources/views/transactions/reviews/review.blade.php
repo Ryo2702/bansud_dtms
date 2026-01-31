@@ -57,6 +57,16 @@
                             </dd>
                         </div>
                         <div>
+                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dd class="flex items-center gap-2 mt-1">
+                                <div>
+                                    <div class="font-medium">{{ $reviewer->transaction->requestedBy->name ?? 'Unknown' }}</div>
+                                    <div class="text-xs text-gray-500">{{ $reviewer->transaction->requestedBy->department->name ?? '' }}
+                                    </div>
+                                </div>
+                            </dd>
+                        </div>
+                        <div>
                             <dt class="text-sm text-gray-500">Origin Department</dt>
                             <dd class="font-medium">{{ $reviewer->transaction->originDepartment->name ?? 'N/A' }}</dd>
                         </div>
@@ -359,30 +369,22 @@
                                 <div class="form-control mb-4">
                                     <label class="label">
                                         <span class="label-text font-medium">Attached Documents</span>
+                                        <span class="label-text-alt text-gray-500">Select from your department's tags</span>
                                     </label>
                                     <div class="space-y-2 max-h-48 overflow-y-auto border border-gray-300 rounded-lg p-3">
-                                        @php
-                                            $documentTypes = [
-                                                'Purchase Request (PR)', 'Project Procurement Management Plan (PPMP)', 'Annual Procurement Plan (APP)',
-                                                'APP Supplement', 'Certificate of Availability of Funds (CAF)', 'Request for Quotation (RFQ)',
-                                                'Abstract of Quotation', 'Abstract of Bids', 'Notice of Award', 'Purchase Order (PO)',
-                                                'Contract Agreement', 'Approved Contract', 'Program of Work (POW)', 'Detailed Engineering Design',
-                                                'Approved Budget for the Contract (ABC)', 'Notice to Proceed', 'Inspection and Acceptance Report (IAR)',
-                                                'Delivery Receipt', 'Sales Invoice', 'Official Receipt', 'Disbursement Voucher (DV)',
-                                                'Obligation Request and Status (ORS)', 'Payroll Register', 'Daily Time Record (DTR)',
-                                                'Job Order Request', 'Contract of Service', 'Personal Data Sheet (PDS)', 'Travel Order',
-                                                'Itinerary of Travel', 'Liquidation Report', 'Summary of Expenses', 'Billing Statement',
-                                                'Property Acknowledgement Receipt (PAR)', 'Stock Card', 'Progress Billing', 'Inspection Report',
-                                                'Certificate of Completion', 'Leave Application Form', 'Medical Certificate', 'Leave Ledger',
-                                                'Memorandum', 'Office Order', 'Routing Slip', 'Sanggunian Resolution'
-                                            ];
-                                        @endphp
-                                        @foreach($documentTypes as $docType)
-                                            <label class="flex items-center gap-2 hover:bg-gray-50 p-2 rounded cursor-pointer">
-                                                <input type="checkbox" name="document_attachments[]" value="{{ $docType }}" class="checkbox checkbox-sm checkbox-primary">
-                                                <span class="text-sm">{{ $docType }}</span>
-                                            </label>
-                                        @endforeach
+                                        @if($documentTags && $documentTags->count() > 0)
+                                            @foreach($documentTags as $tag)
+                                                <label class="flex items-center gap-2 hover:bg-gray-50 p-2 rounded cursor-pointer">
+                                                    <input type="checkbox" name="document_attachments[]" value="{{ $tag->name }}" class="checkbox checkbox-sm checkbox-primary">
+                                                    <span class="text-sm">{{ $tag->name }}</span>
+                                                    @if($tag->description)
+                                                        <span class="text-xs text-gray-500 ml-auto">{{ Str::limit($tag->description, 30) }}</span>
+                                                    @endif
+                                                </label>
+                                            @endforeach
+                                        @else
+                                            <p class="text-sm text-gray-500 text-center py-2">No document tags available for your department</p>
+                                        @endif
                                     </div>
                                     <label class="label">
                                         <span class="label-text-alt text-gray-500">Select all documents attached to this transaction</span>
@@ -444,10 +446,34 @@
                                     </select>
                                 </div>
 
+                                {{-- Rejection Reason Category --}}
+                                <div class="form-control mb-4">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Rejection Category <span
+                                                class="text-error">*</span></span>
+                                    </label>
+                                    <select name="rejection_reason_category" class="select select-bordered select-error" required>
+                                        <option value="">Select category...</option>
+                                        <option value="incomplete_documents">Incomplete Documents</option>
+                                        <option value="incorrect_information">Incorrect Information</option>
+                                        <option value="missing_signatures">Missing Signatures</option>
+                                        <option value="compliance_issues">Compliance Issues</option>
+                                        <option value="budget_concerns">Budget Concerns</option>
+                                        <option value="policy_violation">Policy Violation</option>
+                                        <option value="technical_errors">Technical Errors</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                    @error('rejection_reason_category')
+                                        <label class="label">
+                                            <span class="label-text-alt text-error">{{ $message }}</span>
+                                        </label>
+                                    @enderror
+                                </div>
+
                                 {{-- Rejection Reason --}}
                                 <div class="form-control mb-4">
                                     <label class="label">
-                                        <span class="label-text font-medium">Reason for Return/Rejection <span
+                                        <span class="label-text font-medium">Detailed Reason for Return/Rejection <span
                                                 class="text-error">*</span></span>
                                     </label>
                                     <textarea name="rejection_reason" class="textarea textarea-bordered textarea-error" rows="3"
@@ -696,7 +722,16 @@
                             {{-- Rejection Reason --}}
                             @if ($reviewer->previousReviewer->rejection_reason)
                                 <div class="space-y-2">
-                                    <div class="text-xs text-gray-500 font-semibold">REASON FOR REJECTION</div>
+                                    @if ($reviewer->previousReviewer->rejection_reason_category)
+                                        <div class="text-xs text-gray-500 font-semibold">REJECTION CATEGORY</div>
+                                        <div class="p-3 bg-white rounded-lg border border-red-100 mb-3">
+                                            <span class="badge badge-error gap-2">
+                                                <i data-lucide="tag" class="w-3 h-3"></i>
+                                                {{ ucwords(str_replace('_', ' ', $reviewer->previousReviewer->rejection_reason_category)) }}
+                                            </span>
+                                        </div>
+                                    @endif
+                                    <div class="text-xs text-gray-500 font-semibold">DETAILED REASON FOR REJECTION</div>
                                     <div class="p-3 bg-white rounded-lg border border-red-100">
                                         <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">
                                             {{ $reviewer->previousReviewer->rejection_reason }}

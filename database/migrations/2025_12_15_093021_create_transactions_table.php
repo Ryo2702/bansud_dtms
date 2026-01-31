@@ -40,6 +40,8 @@ return new class extends Migration
             $table->timestamp('received_at')->nullable();
 
             $table->json('workflow_history')->nullable();
+            $table->json('workflow_snapshot')->nullable();
+
             // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
             // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
             // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
@@ -89,6 +91,16 @@ return new class extends Migration
 
             $table->integer('iteration_number')->default(1);
             $table->text('rejection_reason')->nullable();
+                        $table->enum('rejection_reason_category', [
+                'incomplete_documents',
+                'incorrect_information',
+                'missing_signatures',
+                'compliance_issues',
+                'budget_concerns',
+                'policy_violation',
+                'technical_errors',
+                'other'
+            ])->nullable();
             $table->timestamp('resubmission_deadline')->nullable();
             $table->foreignId('previous_reviewer_id')->nullable()->references('id')->on('users');
             // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),

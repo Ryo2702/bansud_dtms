@@ -76,7 +76,7 @@
                             <span class="label-text-alt text-error">*</span>
                         </label>
 
-                        <select name="transaction_type_id" required
+                        <select name="transaction_type_id" id="transactionTypeSelect" required
                                 class="select select-bordered @error('transaction_type_id') select-error @enderror">
                             <option value="">Select transaction type...</option>
                             @foreach($transactionTypes as $type)
@@ -84,6 +84,7 @@
                                     {{ $type->name }}
                                 </option>
                             @endforeach
+                            <option value="other" {{ old('transaction_type_id') == 'other' ? 'selected' : '' }}>Other - Specify</option>
                         </select>
 
                         @error('transaction_type_id')
@@ -91,6 +92,25 @@
                                 <span class="label-text-alt text-error">{{ $message }}</span>
                             </label>
                         @enderror
+
+                        {{-- Custom Transaction Type Input --}}
+                        <div id="customTransactionTypeContainer" class="mt-3" style="display: none;">
+                            <label class="label">
+                                <span class="label-text font-medium">Specify Transaction Type</span>
+                                <span class="label-text-alt text-error">*</span>
+                            </label>
+                            <input type="text"
+                                   name="custom_transaction_type"
+                                   id="customTransactionTypeInput"
+                                   class="input input-bordered @error('custom_transaction_type') input-error @enderror"
+                                   placeholder="Enter transaction type name..."
+                                   value="{{ old('custom_transaction_type') }}">
+                            @error('custom_transaction_type')
+                                <label class="label">
+                                    <span class="label-text-alt text-error">{{ $message }}</span>
+                                </label>
+                            @enderror
+                        </div>
                     </div>
 
                     {{-- Description --}}
@@ -182,83 +202,6 @@
                         </svg>
                         Add Step
                     </button>
-
-                    {{-- Document Tags Section --}}
-                    <div class="mt-6 pt-6 border-t border-gray-200">
-                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Document Tags</h3>
-                        <p class="text-sm text-gray-500 mb-4">Select document tags required for this workflow.</p>
-
-                        <div id="documentTagsContainer" class="space-y-4">
-                            @if($documentTags->count() > 0)
-                                <div class="border rounded-lg p-4 bg-gray-50">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <h4 class="font-medium text-gray-900 flex items-center gap-2">
-                                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-                                            </svg>
-                                            Available Document Tags
-                                        </h4>
-                                        <span class="badge badge-ghost badge-sm">{{ $documentTags->count() }} tags</span>
-                                    </div>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        @foreach($documentTags as $tag)
-                                            <div class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
-                                                <label class="flex items-center gap-2 cursor-pointer flex-1">
-                                                    <input type="checkbox"
-                                                           name="document_tags[{{ $loop->index }}][id]"
-                                                           value="{{ $tag->id }}"
-                                                           class="checkbox checkbox-sm checkbox-primary document-tag-checkbox"
-                                                           data-tag-id="{{ $tag->id }}"
-                                                           data-department-ids="{{ $tag->departments->pluck('id')->join(',') }}">
-                                                    <div>
-                                                        <span class="text-sm">{{ $tag->name }}</span>
-                                                        @if($tag->departments->count() > 0)
-                                                            <div class="flex flex-wrap gap-1 mt-1">
-                                                                @foreach($tag->departments->take(2) as $dept)
-                                                                    <span class="badge badge-ghost badge-xs">{{ $dept->name }}</span>
-                                                                @endforeach
-                                                                @if($tag->departments->count() > 2)
-                                                                    <span class="badge badge-ghost badge-xs">+{{ $tag->departments->count() - 2 }}</span>
-                                                                @endif
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </label>
-                                                <label class="flex items-center gap-1 cursor-pointer" title="Mark as required">
-                                                    <input type="checkbox"
-                                                           name="document_tags[{{ $loop->index }}][is_required]"
-                                                           value="1"
-                                                           class="checkbox checkbox-xs checkbox-warning required-checkbox"
-                                                           data-tag-id="{{ $tag->id }}"
-                                                           disabled>
-                                                    <span class="text-xs text-gray-500">Required</span>
-                                                </label>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @else
-                                <div class="text-center py-6 text-gray-500">
-                                    <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-                                    </svg>
-                                    <p>No document tags available.</p>
-                                    <a href="{{ route('admin.document-tags.index') }}" class="btn btn-sm btn-primary mt-2">
-                                        Manage Document Tags
-                                    </a>
-                                </div>
-                            @endif
-                        </div>
-
-                        {{-- Selected Tags Summary --}}
-                        <div id="selectedTagsSummary" class="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20" style="display: none;">
-                            <h5 class="text-sm font-medium text-gray-700 mb-2">Selected Tags:</h5>
-                            <div id="selectedTagsList" class="flex flex-wrap gap-2">
-                                {{-- Populated by JS --}}
-                            </div>
-                        </div>
-                    </div>
 
                     <div class="flex justify-end gap-3 pt-6 border-t border-gray-200 mt-6">
                         <a href="{{ route('admin.workflows.index') }}" class="btn btn-ghost">Cancel</a>
@@ -647,71 +590,36 @@
             // Initialize
             document.addEventListener('DOMContentLoaded', function() {
                 initOriginDepartments();
-                initDocumentTags();
+                initTransactionTypeToggle();
                 attachEventListeners();
                 updateStepCountAndDifficulty();
                 updateConnectedDepartments();
                 updateStepDetails();
             });
 
-            // Document Tags functionality
-            function initDocumentTags() {
-                document.querySelectorAll('.document-tag-checkbox').forEach(checkbox => {
-                    checkbox.addEventListener('change', function() {
-                        const tagId = this.dataset.tagId;
-                        const requiredCheckbox = document.querySelector(`.required-checkbox[data-tag-id="${tagId}"]`);
+            // Transaction Type toggle functionality
+            function initTransactionTypeToggle() {
+                const select = document.getElementById('transactionTypeSelect');
+                const container = document.getElementById('customTransactionTypeContainer');
+                const input = document.getElementById('customTransactionTypeInput');
 
-                        if (requiredCheckbox) {
-                            requiredCheckbox.disabled = !this.checked;
-                            if (!this.checked) {
-                                requiredCheckbox.checked = false;
-                            }
+                if (select && container && input) {
+                    // Check initial state
+                    toggleCustomTransactionType();
+
+                    // Add change listener
+                    select.addEventListener('change', toggleCustomTransactionType);
+
+                    function toggleCustomTransactionType() {
+                        if (select.value === 'other') {
+                            container.style.display = 'block';
+                            input.required = true;
+                        } else {
+                            container.style.display = 'none';
+                            input.required = false;
+                            input.value = '';
                         }
-
-                        updateSelectedTagsSummary();
-                    });
-                });
-
-                // Initialize summary on page load
-                updateSelectedTagsSummary();
-            }
-
-            function updateSelectedTagsSummary() {
-                const selectedCheckboxes = document.querySelectorAll('.document-tag-checkbox:checked');
-                const summary = document.getElementById('selectedTagsSummary');
-                const list = document.getElementById('selectedTagsList');
-
-                if (selectedCheckboxes.length === 0) {
-                    summary.style.display = 'none';
-                    return;
-                }
-
-                summary.style.display = 'block';
-                list.innerHTML = '';
-
-                selectedCheckboxes.forEach(checkbox => {
-                    const tagId = checkbox.dataset.tagId;
-                    const tag = documentTags.find(t => t.id == tagId);
-                    const isRequired = document.querySelector(`.required-checkbox[data-tag-id="${tagId}"]`)?.checked;
-
-                    if (tag) {
-                        const badge = document.createElement('span');
-                        badge.className = `badge ${isRequired ? 'badge-warning' : 'badge-info'} gap-1`;
-                        badge.innerHTML = `
-                            ${tag.name}
-                            ${isRequired ? '<span class="text-xs">(Required)</span>' : ''}
-                            <button type="button" onclick="removeTag('${tagId}')" class="btn btn-ghost btn-xs btn-circle">×</button>
-                        `;
-                        list.appendChild(badge);
                     }
-                });
-            }
-
-            function removeTag(tagId) {
-                const checkbox = document.querySelector(`.document-tag-checkbox[data-tag-id="${tagId}"]`);
-                if (checkbox) {
-                    checkbox.checked = false;
-                    checkbox.dispatchEvent(new Event('change'));
                 }
             }
 

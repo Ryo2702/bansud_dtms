@@ -23,7 +23,19 @@ class WorkflowConfigRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'transaction_type_id' => 'required|exists:transaction_types,id',
+            'transaction_type_id' => [
+                'required',
+                Rule::when(
+                    $this->input('transaction_type_id') !== 'other',
+                    ['exists:transaction_types,id']
+                )
+            ],
+            'custom_transaction_type' => [
+                Rule::requiredIf($this->input('transaction_type_id') === 'other'),
+                'nullable',
+                'string',
+                'max:255'
+            ],
             'description' => 'nullable|string',
             'difficulty' => 'required|in:simple,complex,highly_technical',
             'steps' => 'required|array|min:1',
@@ -40,6 +52,9 @@ class WorkflowConfigRequest extends FormRequest
         return [
             'transaction_type_id.required' => 'Transaction type is required.',
             'transaction_type_id.exists' => 'Selected transaction type is invalid.',
+            'custom_transaction_type.required' => 'Please specify the transaction type when "Other" is selected.',
+            'custom_transaction_type.string' => 'The custom transaction type must be valid text.',
+            'custom_transaction_type.max' => 'The custom transaction type may not exceed 255 characters.',
             'description.string' => 'The description must be valid text.',
             'difficulty.required' => 'Difficulty is required.',
             'difficulty.in' => 'Selected difficulty is invalid.',

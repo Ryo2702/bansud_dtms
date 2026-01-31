@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container mx-auto px-4 py-8">
+<div class="mx-auto px-4 py-8">
     <!-- Header -->
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-3xl font-bold">User Management</h1>
@@ -74,6 +74,17 @@
                     </select>
                 </div>
 
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text">Online Status</span>
+                    </label>
+                    <select name="online_status" class="select select-bordered">
+                        <option value="">All Status</option>
+                        <option value="online" {{ request('online_status') == 'online' ? 'selected' : '' }}>🟢 Online</option>
+                        <option value="offline" {{ request('online_status') == 'offline' ? 'selected' : '' }}>⚫ Offline</option>
+                    </select>
+                </div>
+
                 <div class="form-control md:col-span-4 flex flex-row gap-2">
                     <button type="submit" class="btn btn-primary">
                         <i class="fas fa-filter"></i> Apply Filters
@@ -89,70 +100,81 @@
     <!-- Users Table -->
     <div class="card bg-base-100 shadow-xl">
         <div class="card-body">
-            <div class="overflow-x-auto">
-                <table class="table table-zebra w-full">
-                    <thead>
-                        <tr>
-                            <th>Avatar</th>
-                            <th>Name</th>
-                            <th>Email</th>
-                            <th>Employee ID</th>
-                            <th>Department</th>
-                            <th>Type</th>
-                            <th>Verification Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($users as $user)
-                            <tr>
-                                <td>
-                                    <div class="avatar">
-                                        <div class="w-12 rounded-full">
-                                            <img src="{{ $user->avatar ? asset('storage/' . $user->avatar) : asset('images/default-avatar.png') }}" alt="{{ $user->name }}">
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="font-bold">{{ $user->name }}</div>
-                                    <div class="text-sm opacity-50">{{ $user->last_seen }}</div>
-                                </td>
-                                <td>{{ $user->email }}</td>
-                                <td><code class="badge badge-ghost">{{ $user->employee_id }}</code></td>
-                                <td>{{ $user->department_name ?? 'N/A' }}</td>
-                                <td>{!! $user->formatted_type !!}</td>
-                                <td>{!! $user->verification_status !!}</td>
-                                <td>
-                                    <div class="flex gap-2">
-                                        @if($user->canResendVerification())
-                                            <button onclick="resendVerification({{ $user->id }})" 
-                                                    class="btn btn-sm btn-warning" 
-                                                    title="Resend Verification Email">
-                                                <i data-lucide="mail" class="w-4 h-4"></i>
-                                            </button>
-                                        @endif
-                                        
-                                        <button onclick="showUser({{ $user->id }})" class="btn btn-sm btn-primary" title="View Details">
-                                            <i data-lucide="eye" class="w-4 h-4"></i>
-                                        </button>
-                                        
-                                        <button onclick="editUser({{ $user->id }})" class="btn btn-sm btn-info" title="Edit User">
-                                            <i data-lucide="edit" class="w-4 h-4"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="text-center py-8">
-                                    <i class="fas fa-users text-4xl text-gray-300 mb-4"></i>
-                                    <p class="text-gray-500">No users found</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+            <x-data-table
+                :headers="[
+                    'Avatar',
+                    ['label' => 'Name', 'key' => 'name', 'sortable' => true],
+                    ['label' => 'Email', 'key' => 'email', 'sortable' => true],
+                    ['label' => 'Employee ID', 'key' => 'employee_id', 'sortable' => true],
+                    ['label' => 'Department', 'key' => 'department', 'sortable' => true],
+                    ['label' => 'Type', 'key' => 'type', 'sortable' => true],
+                    ['label' => 'Online Status', 'key' => 'online_status', 'sortable' => true],
+                    ['label' => 'Verification', 'key' => 'verification', 'sortable' => true],
+                    'Actions'
+                ]"
+                emptyMessage="No users found"
+                emptyIcon="users">
+                @foreach($users as $user)
+                    <tr class="hover">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="avatar">
+                                <div class="w-12 rounded-full">
+                                    <img src="{{ $user->avatar ? asset('storage/' . $user->avatar) : asset('images/default-avatar.png') }}" alt="{{ $user->name }}">
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-name="{{ $user->name }}">
+                            <div class="font-bold">{{ $user->name }}</div>
+                            <div class="text-sm opacity-50">{{ $user->last_seen }}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-email="{{ $user->email }}">{{ $user->email }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-employee_id="{{ $user->employee_id }}">
+                            <code class="badge badge-ghost">{{ $user->employee_id }}</code>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-department="{{ $user->department_name ?? '' }}">
+                            {{ $user->department_name ?? 'N/A' }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-type="{{ $user->type ?? '' }}">
+                            {!! $user->formatted_type !!}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-online_status="{{ $user->is_online ? 'online' : 'offline' }}">
+                            @if($user->is_online)
+                                <span class="badge badge-success gap-2">
+                                    <span class="h-2 w-2 rounded-full bg-white animate-pulse"></span>
+                                    Online
+                                </span>
+                            @else
+                                <span class="badge badge-ghost gap-2">
+                                    <span class="h-2 w-2 rounded-full bg-gray-400"></span>
+                                    Offline
+                                </span>
+                            @endif
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-verification="{{ $user->email_verified_at ? 'verified' : 'pending' }}">
+                            {!! $user->verification_status !!}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex gap-2">
+                                @if($user->canResendVerification())
+                                    <button onclick="resendVerification({{ $user->id }})"
+                                            class="btn btn-sm btn-warning"
+                                            title="Resend Verification Email">
+                                        <i data-lucide="mail" class="w-4 h-4"></i>
+                                    </button>
+                                @endif
+
+                                <button onclick="showUser({{ $user->id }})" class="btn btn-sm btn-primary" title="View Details">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+
+                                <button onclick="editUser({{ $user->id }})" class="btn btn-sm btn-info" title="Edit User">
+                                    <i data-lucide="edit" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </x-data-table>
 
             <!-- Pagination -->
             <div class="mt-6">
@@ -166,7 +188,7 @@
 <x-modal id="createUserModal" title="Create New User" size="lg">
     <form method="POST" action="{{ route('admin.users.store') }}" enctype="multipart/form-data">
         @csrf
-        
+
         <div class="form-control mb-4">
             <label class="label">
                 <span class="label-text">Full Name *</span>
@@ -339,7 +361,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="flex justify-end gap-3 mt-6">
         <button type="button" class="btn" onclick="window['showUserModal'].close()">Close</button>
     </div>
@@ -350,9 +372,9 @@
     <form id="editUserForm" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        
+
         <input type="hidden" id="edit-user-id" name="user_id">
-        
+
         <!-- Avatar Preview -->
         <div class="form-control mb-4">
             <label class="label">
@@ -455,24 +477,24 @@ function showUser(userId) {
         .then(data => {
             // Hash ID generation (using btoa for base64 encoding as a simple hash)
             const hashId = btoa(data.id + '-' + data.employee_id + '-' + Date.now()).substring(0, 16);
-            
+
             document.getElementById('show-hash-id').textContent = hashId;
             document.getElementById('show-avatar').src = data.avatar_url;
             document.getElementById('show-name').textContent = data.name;
             document.getElementById('show-email').textContent = data.email;
             document.getElementById('show-employee-id').textContent = data.employee_id;
-            document.getElementById('show-type').innerHTML = data.type === 'Head' 
-                ? '<span class="badge badge-primary">Head</span>' 
+            document.getElementById('show-type').innerHTML = data.type === 'Head'
+                ? '<span class="badge badge-primary">Head</span>'
                 : '<span class="badge badge-ghost">' + data.type + '</span>';
             document.getElementById('show-department').textContent = data.department_name || 'N/A';
-            document.getElementById('show-status').innerHTML = data.status 
-                ? '<span class="badge badge-success">Active</span>' 
+            document.getElementById('show-status').innerHTML = data.status
+                ? '<span class="badge badge-success">Active</span>'
                 : '<span class="badge badge-error">Inactive</span>';
             document.getElementById('show-verification-status').innerHTML = data.verification_status;
             document.getElementById('show-last-seen').textContent = data.last_seen || 'Never';
             document.getElementById('show-created-at').textContent = new Date(data.created_at).toLocaleString();
             document.getElementById('show-updated-at').textContent = new Date(data.updated_at).toLocaleString();
-            
+
             window['showUserModal'].showModal();
         })
         .catch(error => {
@@ -493,11 +515,11 @@ function editUser(userId) {
             document.getElementById('edit-avatar-preview').src = data.avatar_url;
             document.getElementById('edit-status').checked = data.status === 1;
             document.getElementById('edit-password').value = '';
-            
+
             // Populate department dropdown
             const deptSelect = document.getElementById('edit-department');
             deptSelect.innerHTML = '<option value="">Select Department</option>';
-            
+
             data.available_departments.forEach(dept => {
                 const option = document.createElement('option');
                 option.value = dept.id;
@@ -505,10 +527,10 @@ function editUser(userId) {
                 option.selected = dept.id === data.department_id;
                 deptSelect.appendChild(option);
             });
-            
+
             // Set form action
             document.getElementById('editUserForm').action = `/admin/users/${userId}`;
-            
+
             window['editUserModal'].showModal();
         })
         .catch(error => {

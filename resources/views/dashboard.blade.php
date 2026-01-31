@@ -205,31 +205,29 @@
             {{-- Head/Staff Dashboard --}}
             @php
                 // Get user-specific statistics
-                $allTransactions = \App\Models\Transaction::count();
-                $pendingReviews = \App\Models\Transaction::whereHas('reviewers', function ($q) use ($user) {
-                    $q->where('reviewer_id', $user->id)->where('status', 'pending');
-                })
-                    ->where('transaction_status', 'in_progress')
-                    ->count();
+                $myTransactions = \App\Models\Transaction::where('created_by', $user->id)->count();
+
+                $totalReviews = \App\Models\Transaction::whereHas('reviewers', function ($q) use ($user) {
+                    $q->where('reviewer_id', $user->id);
+                })->count();
 
                 $completedTransactions = \App\Models\Transaction::where('created_by', $user->id)
                     ->where('transaction_status', 'completed')
                     ->count();
 
-                $resubmittedTransactions = \App\Models\Transaction::where('created_by', $user->id)
-                    ->where('transaction_status', 'resubmitted')
+                $myRequests = \App\Models\Transaction::where('created_by', $user->id)
                     ->count();
             @endphp
 
             {{-- Stats Grid --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                {{-- All Transactions Card --}}
+                {{-- My Transactions Card --}}
                 <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">All Transactions</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $allTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Transactions</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $myTransactions }}</p>
                             </div>
                             <div class="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center">
                                 <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor"
@@ -240,18 +238,18 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Total system transactions</span>
+                            <span class="text-xs text-gray-500">Transactions created by you</span>
                         </div>
                     </div>
                 </div>
 
-                {{-- Pending Reviews Card --}}
+                {{-- Total Reviews Card --}}
                 <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Pending Reviews</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $pendingReviews }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Reviews</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalReviews }}</p>
                             </div>
                             <div class="w-12 h-12 bg-amber-50 rounded-lg flex items-center justify-center">
                                 <svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor"
@@ -262,7 +260,7 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Assigned to you</span>
+                            <span class="text-xs text-gray-500">All reviews assigned to you</span>
                         </div>
                     </div>
                 </div>
@@ -289,13 +287,13 @@
                     </div>
                 </div>
 
-                {{-- Resubmitted Card --}}
+                {{-- My Requests Card --}}
                 <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Resubmitted</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $resubmittedTransactions }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Requests</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $myRequests }}</p>
                             </div>
                             <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
                                 <svg class="w-6 h-6 text-violet-500" fill="none" stroke="currentColor"
@@ -306,7 +304,7 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Pending resubmission</span>
+                            <span class="text-xs text-gray-500">Total requests</span>
                         </div>
                     </div>
                 </div>

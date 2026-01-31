@@ -68,7 +68,11 @@
             let sortState = {};
 
             function sortTable(column, tableElement) {
-                const tableId = tableElement.id || 'table-' + Math.random().toString(36).substr(2, 9);
+                // Assign a stable ID to the table if it doesn't have one
+                if (!tableElement.id) {
+                    tableElement.id = 'table-' + Math.random().toString(36).substr(2, 9);
+                }
+                const tableId = tableElement.id;
 
                 if (!sortState[tableId]) {
                     sortState[tableId] = { column: null, order: 'asc' };
@@ -102,11 +106,10 @@
                             bValue = b.cells[2].textContent.trim();
                             break;
                         case 'urgency':
-                            const urgencyOrder = {'Highly Urgent': 3, 'Urgent': 2, 'Normal': 1};
-                            const aText = a.querySelector('[data-urgency]')?.dataset.urgency || a.cells[7]?.textContent.trim() || '';
-                            const bText = b.querySelector('[data-urgency]')?.dataset.urgency || b.cells[7]?.textContent.trim() || '';
-                            aValue = urgencyOrder[aText] || 0;
-                            bValue = urgencyOrder[bText] || 0;
+                            // Use data-priority attribute (1 = Highly Urgent, 2 = Urgent, 3 = Normal)
+                            // Lower number = higher priority should appear first
+                            aValue = parseInt(a.querySelector('[data-priority]')?.dataset.priority || 999);
+                            bValue = parseInt(b.querySelector('[data-priority]')?.dataset.priority || 999);
                             break;
                         case 'due_date':
                         case 'reviewed_at':
@@ -149,23 +152,32 @@
             }
 
             function updateSortIndicators(column, order, tableElement) {
+                const thead = tableElement.querySelector('thead');
+                const isDefaultVariant = thead.classList.contains('bg-gray-100');
+                const isInfoVariant = thead.classList.contains('bg-info');
+                const isSuccessVariant = thead.classList.contains('bg-success');
+
+                // Reset all headers and arrows
                 tableElement.querySelectorAll('[data-sort]').forEach(header => {
                     header.classList.remove('text-blue-600', 'text-cyan-200', 'text-green-200');
                     const arrows = header.querySelectorAll('i[data-lucide]');
                     arrows.forEach(arrow => {
-                        arrow.classList.remove('text-blue-600', 'opacity-100');
-                        arrow.classList.add('text-gray-500', 'opacity-70');
+                        arrow.classList.remove('text-blue-600', 'text-cyan-200', 'text-green-200', 'opacity-100');
+                        if (isDefaultVariant) {
+                            arrow.classList.add('text-gray-500');
+                        }
+                        arrow.classList.add('opacity-70');
                     });
                 });
 
+                // Highlight active column
                 const activeHeaders = tableElement.querySelectorAll(`[data-sort="${column}"]`);
                 activeHeaders.forEach(header => {
-                    const thead = header.closest('thead');
-                    if (thead.classList.contains('bg-gray-100')) {
+                    if (isDefaultVariant) {
                         header.classList.add('text-blue-600');
-                    } else if (thead.classList.contains('bg-info')) {
+                    } else if (isInfoVariant) {
                         header.classList.add('text-cyan-200');
-                    } else if (thead.classList.contains('bg-success')) {
+                    } else if (isSuccessVariant) {
                         header.classList.add('text-green-200');
                     }
 
@@ -174,7 +186,14 @@
                         const isUp = arrow.getAttribute('data-lucide') === 'chevron-up';
                         if ((isUp && order === 'asc') || (!isUp && order === 'desc')) {
                             arrow.classList.remove('text-gray-500', 'opacity-70');
-                            arrow.classList.add('text-blue-600', 'opacity-100');
+                            if (isDefaultVariant) {
+                                arrow.classList.add('text-blue-600');
+                            } else if (isInfoVariant) {
+                                arrow.classList.add('text-cyan-200');
+                            } else if (isSuccessVariant) {
+                                arrow.classList.add('text-green-200');
+                            }
+                            arrow.classList.add('opacity-100');
                         }
                     });
                 });

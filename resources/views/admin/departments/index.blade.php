@@ -11,7 +11,18 @@
         </div>
 
         {{-- Departments Table --}}
-        <x-data-table :headers="['Logo', 'Name', 'Code', 'Documents', 'Head', 'Status', 'Actions']" :paginator="$departments" :sortableFields="['name', 'code', 'status']" emptyMessage="No departments found.">
+        <x-data-table
+            :headers="[
+                'Logo',
+                ['label' => 'Name', 'key' => 'name', 'sortable' => true],
+                ['label' => 'Code', 'key' => 'code', 'sortable' => true],
+                'Documents',
+                'Members',
+                ['label' => 'Status', 'key' => 'status', 'sortable' => true],
+                'Actions'
+            ]"
+            emptyMessage="No departments found."
+            emptyIcon="building">
             @foreach ($departments as $department)
                 <tr class="hover">
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -82,6 +93,11 @@
                 </tr>
             @endforeach
         </x-data-table>
+
+        {{-- Pagination --}}
+        <div class="mt-4">
+            {{ $departments->links() }}
+        </div>
     </div>
 
     {{-- Edit Department Modal --}}

@@ -103,6 +103,11 @@ class DepartmentSeeder extends Seeder
                 'code' => 'MHO',
                 'logo' => 'images/logo/mho.png'
             ],
+            [
+                'name' => 'Bids and Awards Committee',
+                'code' => 'BAC',
+                'logo' => 'images/logo/default.png'
+            ]
         ];
 
 $publicLogosDir = storage_path('app/public/logos');

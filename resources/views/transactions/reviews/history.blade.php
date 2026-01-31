@@ -184,6 +184,14 @@
 
                                                 @if($review->rejection_reason)
                                                     <div class="mt-3 p-3 bg-red-50 rounded border border-red-200">
+                                                        @if($review->rejection_reason_category)
+                                                            <div class="mb-2">
+                                                                <span class="badge badge-error badge-sm gap-1">
+                                                                    <i data-lucide="tag" class="w-3 h-3"></i>
+                                                                    {{ ucwords(str_replace('_', ' ', $review->rejection_reason_category)) }}
+                                                                </span>
+                                                            </div>
+                                                        @endif
                                                         <span class="text-sm text-gray-500 block mb-1">Rejection Reason:</span>
                                                         <p class="text-sm text-error">{{ $review->rejection_reason }}</p>
                                                     </div>

@@ -29,6 +29,7 @@ class Transaction extends Model
         'received_at',
         'due_date',
         'workflow_history',
+        'workflow_snapshot',
         'custom_document_attach',
     ];
 
@@ -40,6 +41,7 @@ class Transaction extends Model
             'received_at' => 'datetime',
             'due_date' => 'datetime',
             'workflow_history' => 'array',
+            'workflow_snapshot' => 'array',
             'custom_document_attach' => 'array'
         ];
     }
@@ -92,7 +94,8 @@ class Transaction extends Model
     public function currentReviewer()  {
         return $this->hasOne(TransactionReviewer::class)
             ->where('status', 'pending')
-            ->latest();
+            ->where('iteration_number', $this->revision_number ?: 1)
+            ->latest('created_at');
     }
 
     public function transactionLogs()

@@ -233,7 +233,7 @@
                                         $displayStep = $transaction->current_workflow_step;
                                         if (str_starts_with($transaction->current_state, 'returned_to_')) {
                                             $lastRejectedReviewer = $transaction->reviewers()
-                                                ->where('status', 'rejected')
+                                                ->where('status', 're_submit')
                                                 ->latest('reviewed_at')
                                                 ->first();
 
