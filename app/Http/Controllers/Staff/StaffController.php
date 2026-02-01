@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
 
@@ -19,13 +19,21 @@ class StaffController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $staffs = AssignStaff::where('department_id', $user->department_id)
-            ->orderBy('full_name')
-            ->paginate(10);
+        $showArchived = $request->get('archived', false);
+
+        $query = AssignStaff::where('department_id', $user->department_id);
+
+        if ($showArchived) {
+            $query->where('is_archived', true);
+        } else {
+            $query->where('is_archived', false);
+        }
+
+        $staffs = $query->orderBy('full_name')->paginate(10);
 
         $departments = Department::orderBy('name')->get();
 
-        return view('staff.index', compact('staffs', 'departments'));
+        return view('staff.index', compact('staffs', 'departments', 'showArchived'));
     }
 
     public function store(Request $request)
@@ -59,7 +67,7 @@ class StaffController extends Controller
     }
 
     public function update(Request $request, AssignStaff $staff) {
-        
+
         $user = Auth::user();
 
         if ($user->type !== 'Head') {
@@ -71,15 +79,15 @@ class StaffController extends Controller
         }
         $validated = $request->validate([
             'full_name' => [
-                'required', 
-                'string', 
+                'required',
+                'string',
                 Rule::unique('assign_staff', 'full_name')->ignore($staff->id)->where('department_id', $user->department_id)
             ],
             'position' => 'nullable|string|max:255',
             'role' => [
-                'required', 
-                'string', 
-                'max:255', 
+                'required',
+                'string',
+                'max:255',
                 Rule::unique('assign_staff','role')->ignore($staff->id)->where('department_id', $user->department_id)
             ]
         ]);
@@ -87,6 +95,46 @@ class StaffController extends Controller
         $staff->update($validated);
 
         return redirect()->back()->with('success', 'Staff Updated');
+    }
+
+    public function archive(AssignStaff $staff)
+    {
+        $user = Auth::user();
+
+        if ($user->type !== 'Head') {
+            abort(403, 'Unauthorized');
+        }
+
+        if ($staff->department_id !== $user->department_id) {
+            abort(403, 'Unauthorized person');
+        }
+
+        $staff->update([
+            'is_archived' => true,
+            'is_active' => false,
+        ]);
+
+        return redirect()->back()->with('success', 'Staff archived successfully');
+    }
+
+    public function unarchive(AssignStaff $staff)
+    {
+        $user = Auth::user();
+
+        if ($user->type !== 'Head') {
+            abort(403, 'Unauthorized');
+        }
+
+        if ($staff->department_id !== $user->department_id) {
+            abort(403, 'Unauthorized person');
+        }
+
+        $staff->update([
+            'is_archived' => false,
+            'is_active' => true,
+        ]);
+
+        return redirect()->back()->with('success', 'Staff restored successfully');
     }
 
 }

@@ -82,6 +82,9 @@ A Laravel-based Document Tracking Management System for handling document review
    ```bash
    php artisan serve
    ```
+10. # Hashids Configuration on the .env
+HASHIDS_SALT="R2f5yjIX8Yc4+wv9Fqhy6CmsgitT/zz9J5DrDv/dYks="
+HASHIDS_LENGTH=32
 
 
 ## Features

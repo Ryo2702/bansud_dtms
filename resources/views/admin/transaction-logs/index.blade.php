@@ -85,7 +85,7 @@
                                 <div class="bg-green-100 rounded-full p-2">
                                     <i data-lucide="check-circle" class="w-4 h-4 text-green-600"></i>
                                 </div>
-                            @elseif ($action === 'reject')
+                            @elseif ($action === 'return')
                                 <div class="bg-red-100 rounded-full p-2">
                                     <i data-lucide="x-circle" class="w-4 h-4 text-red-600"></i>
                                 </div>
@@ -219,182 +219,200 @@
             </div>
 
             @if ($logs->count() > 0)
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Date & Time
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Transaction
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Action
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    User
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Departments
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Status
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Remarks
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            @foreach ($logs as $log)
-                                <tr class="hover:bg-gray-50 transition-colors">
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">
-                                            {{ $log->created_at->format('M d, Y') }}
+                <x-data-table
+                    :headers="[
+                        ['label' => 'ID', 'key' => 'id', 'sortable' => true],
+                        ['label' => 'Date & Time', 'key' => 'created_at', 'sortable' => true],
+                        ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
+                        ['label' => 'Transaction', 'key' => 'transaction_code', 'sortable' => true],
+                        ['label' => 'Workflow Name', 'key' => 'workflow_name', 'sortable' => false],
+                        ['label' => 'Requested By', 'key' => 'requested_by', 'sortable' => false],
+                        ['label' => 'Action', 'key' => 'action', 'sortable' => true],
+                        ['label' => 'User', 'key' => 'user', 'sortable' => false],
+                        ['label' => 'Departments', 'key' => 'department', 'sortable' => false],
+                        ['label' => 'Status', 'key' => 'status', 'sortable' => true],
+                        ['label' => 'Remarks', 'key' => 'remarks', 'sortable' => false],
+                    ]"
+                    emptyMessage="No logs found"
+                    emptyIcon="inbox"
+                >
+                    @foreach ($logs as $log)
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium text-gray-900">
+                                    #{{ $log->id }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap" data-created_at="{{ $log->created_at->toIso8601String() }}">
+                                <div class="text-sm text-gray-900">
+                                    {{ $log->created_at->format('M d, Y') }}
+                                </div>
+                                <div class="text-sm text-gray-500">
+                                    {{ $log->created_at->format('h:i A') }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if ($log->transaction && $log->transaction->workflow_id)
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ $log->transaction->workflow_id }}
+                                    </div>
+                                @else
+                                    <span class="text-sm text-gray-400 italic">-</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if ($log->transaction)
+                                    <div class="text-sm">
+                                        <span class="font-medium text-blue-600 hover:text-blue-800">{{ $log->transaction->transaction_code }}</span>
+                                        <div class="text-xs text-gray-500">
+                                            Created by {{ $log->transaction->creator->name ?? 'Unknown' }}
                                         </div>
-                                        <div class="text-sm text-gray-500">
-                                            {{ $log->created_at->format('h:i A') }}
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        @if ($log->transaction)
-                                            <div class="text-sm">
-                                                <span
-                                                    class="font-medium text-blue-600 hover:text-blue-800">{{ $log->transaction->transaction_code }}</span>
-                                                <div class="text-xs text-gray-500">
-                                                    Created by {{ $log->transaction->creator->name ?? 'Unknown' }}
-                                                </div>
-                                            </div>
-                                        @else
-                                            <span class="text-sm text-gray-400 italic">Deleted</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        @if ($log->action === 'approve')
-                                            <span
-                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
-                                                Approved
-                                            </span>
-                                        @elseif ($log->action === 'reject')
-                                            <span
-                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                <i data-lucide="x-circle" class="w-3 h-3 mr-1"></i>
-                                                Rejected
-                                            </span>
-                                        @elseif ($log->action === 'resubmit')
-                                            <span
-                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                                <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
-                                                Resubmitted
-                                            </span>
-                                        @elseif ($log->action === 'cancel')
-                                            <span
-                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                                                <i data-lucide="ban" class="w-3 h-3 mr-1"></i>
-                                                Cancelled
-                                            </span>
-                                        @else
-                                            <span
-                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-                                                <i data-lucide="arrow-right" class="w-3 h-3 mr-1"></i>
-                                                {{ ucfirst($log->action) }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
+                                    </div>
+                                @else
+                                    <span class="text-sm text-gray-400 italic">Deleted</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4">
+                                @if ($log->transaction && $log->transaction->transactionType)
+                                    <div class="text-sm text-gray-900">
+                                        {{ $log->transaction->transactionType->name }}
+                                    </div>
+                                @else
+                                    <span class="text-sm text-gray-400 italic">-</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if ($log->transaction && $log->transaction->requested_by_id)
+                                    @php
+                                        $requestedBy = $log->transaction->requestedBy ?? \App\Models\User::find($log->transaction->requested_by_id);
+                                    @endphp
+                                    @if ($requestedBy)
                                         <div class="flex items-center">
                                             <div class="flex-shrink-0 h-8 w-8">
-                                                <div
-                                                    class="h-8 w-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
-                                                    {{ strtoupper(substr($log->actor->name ?? 'U', 0, 1)) }}
+                                                <div class="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 to-purple-600 flex items-center justify-center text-white font-semibold text-sm">
+                                                    {{ strtoupper(substr($requestedBy->name, 0, 1)) }}
                                                 </div>
                                             </div>
                                             <div class="ml-3">
                                                 <div class="text-sm font-medium text-gray-900">
-                                                    {{ $log->actor->name ?? 'Unknown' }}
+                                                    {{ $requestedBy->name }}
                                                 </div>
                                                 <div class="text-sm text-gray-500">
-                                                    {{ $log->actor->type ?? 'N/A' }}
+                                                    {{ $requestedBy->type ?? 'N/A' }}
                                                 </div>
                                             </div>
                                         </div>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        @if ($log->transaction)
-                                            <div class="text-sm">
-                                                @if ($log->transaction->department)
-                                                    <div class="flex items-center text-gray-900">
-                                                        <i data-lucide="building" class="w-3 h-3 mr-1"></i>
-                                                        <span class="font-medium">{{ $log->transaction->department->name }}</span>
-                                                    </div>
-                                                @endif
-                                                @if ($log->transaction->originDepartment && $log->transaction->origin_department_id != $log->transaction->department_id)
-                                                    <div class="flex items-center text-gray-500 text-xs mt-1">
-                                                        <i data-lucide="arrow-left" class="w-3 h-3 mr-1"></i>
-                                                        From: {{ $log->transaction->originDepartment->name }}
-                                                    </div>
-                                                @endif
+                                    @else
+                                        <span class="text-sm text-gray-400 italic">N/A</span>
+                                    @endif
+                                @else
+                                    <span class="text-sm text-gray-400 italic">N/A</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if ($log->action === 'approve')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                        <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
+                                        Approved
+                                    </span>
+                                @elseif ($log->action === 'return')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                        <i data-lucide="x-circle" class="w-3 h-3 mr-1"></i>
+                                        Returned
+                                    </span>
+                                @elseif ($log->action === 'resubmit')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
+                                        Resubmitted
+                                    </span>
+                                @elseif ($log->action === 'cancel')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                        <i data-lucide="ban" class="w-3 h-3 mr-1"></i>
+                                        Cancelled
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                                        <i data-lucide="arrow-right" class="w-3 h-3 mr-1"></i>
+                                        {{ ucfirst($log->action) }}
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <div class="flex-shrink-0 h-8 w-8">
+                                        <div class="h-8 w-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
+                                            {{ strtoupper(substr($log->actor->name ?? 'U', 0, 1)) }}
+                                        </div>
+                                    </div>
+                                    <div class="ml-3">
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {{ $log->actor->name ?? 'Unknown' }}
+                                        </div>
+                                        <div class="text-sm text-gray-500">
+                                            {{ $log->actor->type ?? 'N/A' }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                @if ($log->transaction)
+                                    <div class="text-sm">
+                                        @if ($log->transaction->department)
+                                            <div class="flex items-center text-gray-900">
+                                                <i data-lucide="building" class="w-3 h-3 mr-1"></i>
+                                                <span class="font-medium">{{ $log->transaction->department->name }}</span>
                                             </div>
-                                        @else
-                                            <span class="text-sm text-gray-400">-</span>
                                         @endif
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        @if ($log->transaction)
-                                            @if ($log->to_state === 'completed')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                    Completed
-                                                </span>
-                                            @elseif ($log->to_state === 'pending')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                                                    Pending
-                                                </span>
-                                            @elseif ($log->to_state === 'rejected')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                    Rejected
-                                                </span>
-                                            @elseif ($log->to_state === 'cancelled')
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                                                    Cancelled
-                                                </span>
-                                            @else
-                                                <span
-                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                                    {{ ucfirst($log->to_state ?? 'N/A') }}
-                                                </span>
-                                            @endif
-                                        @else
-                                            <span class="text-sm text-gray-400">-</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        @if ($log->remarks)
-                                            <div class="text-sm text-gray-900 max-w-xs truncate"
-                                                title="{{ $log->remarks }}">
-                                                {{ $log->remarks }}
+                                        @if ($log->transaction->originDepartment && $log->transaction->origin_department_id != $log->transaction->department_id)
+                                            <div class="flex items-center text-gray-500 text-xs mt-1">
+                                                <i data-lucide="arrow-left" class="w-3 h-3 mr-1"></i>
+                                                From: {{ $log->transaction->originDepartment->name }}
                                             </div>
-                                        @else
-                                            <span class="text-sm text-gray-400 italic">No remarks</span>
                                         @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+                                @else
+                                    <span class="text-sm text-gray-400">-</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap" data-status="{{ $log->to_state }}">
+                                @if ($log->transaction)
+                                    @if ($log->to_state === 'completed')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            Completed
+                                        </span>
+                                    @elseif ($log->to_state === 'pending')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            Pending
+                                        </span>
+                                    @elseif ($log->to_state === 'returned')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            Returned
+                                        </span>
+                                    @elseif ($log->to_state === 'cancelled')
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                            Cancelled
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                            {{ ucfirst($log->to_state ?? 'N/A') }}
+                                        </span>
+                                    @endif
+                                @else
+                                    <span class="text-sm text-gray-400">-</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4">
+                                @if ($log->remarks)
+                                    <div class="text-sm text-gray-900 max-w-xs truncate" title="{{ $log->remarks }}">
+                                        {{ $log->remarks }}
+                                    </div>
+                                @else
+                                    <span class="text-sm text-gray-400 italic">No remarks</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-data-table>
 
                 <!-- Pagination -->
                 <div class="px-6 py-4 border-t border-gray-200 bg-gray-50">

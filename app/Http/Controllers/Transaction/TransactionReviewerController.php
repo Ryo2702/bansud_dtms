@@ -10,6 +10,7 @@ use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\Transaction\WorkflowEngineService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class TransactionReviewerController extends Controller
 {
@@ -86,7 +87,7 @@ class TransactionReviewerController extends Controller
         // Apply sorting
         $this->applySorting($pendingReviewsQuery, $sortBy, $sortOrder);
 
-        $pendingReviews = $pendingReviewsQuery->get();
+        $pendingReviews = $pendingReviewsQuery->paginate(20)->appends($request->except('page'));
 
         // Reviewed by me - only approved reviews, unique transactions (latest review only)
         $reviewedByMeQuery = TransactionReviewer::with([
@@ -142,15 +143,26 @@ class TransactionReviewerController extends Controller
         $allReviewed = $reviewedByMeQuery->get();
 
         // Filter to keep only the latest review per transaction (in case of resubmissions)
-        $reviewedByMe = $allReviewed->groupBy('transaction_id')
+        $reviewedByMeFiltered = $allReviewed->groupBy('transaction_id')
             ->map(function ($reviews) {
                 // Return the latest review (highest iteration_number or latest reviewed_at)
                 return $reviews->sortByDesc('iteration_number')
                     ->sortByDesc('reviewed_at')
                     ->first();
             })
-            ->values()
-            ->take(20); // Limit to 20 unique transactions
+            ->values();
+
+        // Manually paginate the filtered results
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $perPage = 20;
+        $currentPageItems = $reviewedByMeFiltered->slice(($currentPage - 1) * $perPage, $perPage)->values();
+        $reviewedByMe = new LengthAwarePaginator(
+            $currentPageItems,
+            $reviewedByMeFiltered->count(),
+            $perPage,
+            $currentPage,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
 
         // All reviews - all transactions assigned to this reviewer
         $allReviewsQuery = TransactionReviewer::with([
@@ -206,7 +218,7 @@ class TransactionReviewerController extends Controller
         $allReviewsAll = $allReviewsQuery->get();
 
         // Filter to keep only the latest review per transaction (in case of resubmissions)
-        $allReviews = $allReviewsAll->groupBy('transaction_id')
+        $allReviewsFiltered = $allReviewsAll->groupBy('transaction_id')
             ->map(function ($reviews) {
                 // Return the latest review (highest iteration_number or latest created_at)
                 return $reviews->sortByDesc('iteration_number')
@@ -215,22 +227,34 @@ class TransactionReviewerController extends Controller
             })
             ->values();
 
+        // Manually paginate the filtered results
+        $currentPageAllReviews = LengthAwarePaginator::resolveCurrentPage();
+        $perPageAllReviews = 20;
+        $currentPageItemsAllReviews = $allReviewsFiltered->slice(($currentPageAllReviews - 1) * $perPageAllReviews, $perPageAllReviews)->values();
+        $allReviews = new LengthAwarePaginator(
+            $currentPageItemsAllReviews,
+            $allReviewsFiltered->count(),
+            $perPageAllReviews,
+            $currentPageAllReviews,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
+
         // Stats - count only pending for accurate stats
-        $pendingCount = $pendingReviews->where('status', 'pending')->count();
+        $pendingCount = $pendingReviews->total();
         $stats = [
             'pending' => $pendingCount,
-            'due_today' => $pendingReviews
+            'due_today' => $pendingReviews->getCollection()
                 ->where('status', 'pending')
                 ->where('received_status', 'received')
                 ->filter(fn($r) => $r->due_date && $r->due_date->isToday())
                 ->count(),
-            'overdue' => $pendingReviews
+            'overdue' => $pendingReviews->getCollection()
                 ->where('status', 'pending')
                 ->where('received_status', 'received')
                 ->filter(fn($r) => $r->isOverdue())
                 ->count(),
-            'all' => $allReviews->count(),
-            'reviewed' => $reviewedByMe->count(),
+            'all' => $allReviews->total(),
+            'reviewed' => $reviewedByMe->total(),
         ];
 
         return view('transactions.reviews.index', compact(
@@ -248,14 +272,23 @@ class TransactionReviewerController extends Controller
     {
         $reviewer->load([
             'transaction.workflow',
+            'transaction.workflow.transactionType',
+            'transaction.workflow.documentTags',
+            'transaction.transactionType',
             'transaction.originDepartment',
             'transaction.department',
             'transaction.creator',
             'transaction.requester',
             'transaction.requestedByStaff',
+            'transaction.reviewers',
+            'transaction.reviewers.reviewer',
+            'transaction.reviewers.department',
             'reviewer',
+            'reviewer.department',
             'department',
-            'previousReviewer'
+            'previousReviewer',
+            'previousReviewer.department',
+            'receivedBy'
         ]);
 
         // Get workflow progress
@@ -286,7 +319,19 @@ class TransactionReviewerController extends Controller
                 ->with('error', 'This transaction must be marked as received before it can be reviewed.');
         }
 
-        $reviewer->load(['transaction.workflow', 'transaction.creator', 'transaction.requester', 'transaction.requestedByStaff', 'transaction.department', 'department', 'previousReviewer']);
+        $reviewer->load([
+            'transaction.workflow',
+            'transaction.workflow.transactionType',
+            'transaction.transactionType',
+            'transaction.creator',
+            'transaction.requester',
+            'transaction.requestedByStaff',
+            'transaction.originDepartment',
+            'transaction.department',
+            'department',
+            'previousReviewer',
+            'previousReviewer.department'
+        ]);
 
         // Get workflow progress
         $workflowProgress = $this->workflowEngine->getWorkflowProgress($reviewer->transaction);

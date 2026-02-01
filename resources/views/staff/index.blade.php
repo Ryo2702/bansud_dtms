@@ -16,6 +16,20 @@
                 </button>
             </div>
 
+            {{-- Filter Buttons --}}
+            <div class="flex gap-2 mt-4">
+                <a href="{{ route('staff.index') }}"
+                   class="btn {{ !$showArchived ? 'btn-primary' : 'btn-ghost' }}">
+                    <i data-lucide="users" class="w-4 h-4 mr-2"></i>
+                    Active Staff
+                </a>
+                <a href="{{ route('staff.index', ['archived' => 1]) }}"
+                   class="btn {{ $showArchived ? 'btn-primary' : 'btn-ghost' }}">
+                    <i data-lucide="archive" class="w-4 h-4 mr-2"></i>
+                    Archived Staff
+                </a>
+            </div>
+
 
             <x-data-table :headers="[
                     'ID',
@@ -53,12 +67,31 @@
                         </td>
                         <td class="px-3 py-3">
                             <div class="flex gap-2">
-                                @if ($staff->is_active)
-                                    <button type="button" class="btn btn-sm btn-ghost"
-                                        onclick="openEditModal({{ $staff->id }}, '{{ addslashes($staff->full_name) }}', '{{ addslashes($staff->position ?? '') }}', '{{ addslashes($staff->role) }}')"
-                                        title="Edit">
-                                        <i data-lucide="edit" class="w-4 h-4"></i>
-                                    </button>
+                                @if (!$showArchived)
+                                    @if ($staff->is_active)
+                                        <button type="button" class="btn btn-sm btn-ghost"
+                                            onclick="openEditModal({{ $staff->id }}, '{{ addslashes($staff->full_name) }}', '{{ addslashes($staff->position ?? '') }}', '{{ addslashes($staff->role) }}')"
+                                            title="Edit">
+                                            <i data-lucide="edit" class="w-4 h-4"></i>
+                                        </button>
+                                        <form action="{{ route('staff.archive', $staff->id) }}" method="POST" class="inline"
+                                            onsubmit="return confirm('Are you sure you want to archive this staff member?')">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="btn btn-sm btn-ghost" title="Archive">
+                                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                @else
+                                    <form action="{{ route('staff.unarchive', $staff->id) }}" method="POST" class="inline"
+                                        onsubmit="return confirm('Are you sure you want to restore this staff member?')">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="btn btn-sm btn-success" title="Restore">
+                                            <i data-lucide="archive-restore" class="w-4 h-4"></i>
+                                        </button>
+                                    </form>
                                 @endif
                             </div>
                         </td>

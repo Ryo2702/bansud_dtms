@@ -17,6 +17,7 @@ return new class extends Migration {
             $table->text('role');
             $table->foreignId('department_id')->constrained();
             $table->boolean('is_active')->default(true);
+            $table->boolean('is_archived')->default(false);
             $table->timestamps();
         });
     }

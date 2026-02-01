@@ -574,6 +574,110 @@
                     </x-card>
                 @endif
 
+                {{-- Approval History --}}
+                @php
+                    $approvalHistory = $transaction->reviewers()
+                        ->where('status', 'approved')
+                        ->with(['reviewer', 'department'])
+                        ->orderBy('reviewed_at', 'desc')
+                        ->get();
+                @endphp
+                @if ($approvalHistory->isNotEmpty())
+                    <x-card title="Approval History">
+                        <div class="space-y-4">
+                            @foreach ($approvalHistory as $approval)
+                                <div class="p-4 bg-green-50 rounded-lg border border-green-200 space-y-3">
+                                    <div class="flex items-center gap-2 text-green-700">
+                                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                                        <span class="font-semibold">Approved - Iteration #{{ $approval->iteration_number ?? '1' }}</span>
+                                    </div>
+
+                                    {{-- Approved By --}}
+                                    <div class="space-y-2">
+                                        <div class="text-xs text-gray-500 font-semibold">APPROVED BY</div>
+                                        <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-green-100">
+                                            <div class="relative">
+                                                @if ($approval->department->logo ?? null)
+                                                    <div class="w-10 h-10 rounded-full ring-2 ring-green-500 ring-offset-2">
+                                                        <img src="{{ asset('storage/' . $approval->department->logo) }}"
+                                                            alt="{{ $approval->department->name ?? 'Department' }} Logo"
+                                                            class="rounded-full object-cover w-full h-full" />
+                                                    </div>
+                                                @else
+                                                    <div class="w-10 h-10 rounded-full bg-green-500 text-white flex items-center justify-center">
+                                                        <span class="text-lg font-semibold">{{ substr($approval->department->name ?? 'D', 0, 1) }}</span>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="text-sm font-semibold text-gray-900">
+                                                    {{ $approval->reviewer->full_name ?? $approval->reviewer->name ?? 'Unknown Reviewer' }}
+                                                </div>
+                                                <div class="text-xs text-gray-600">
+                                                    {{ $approval->department->name ?? 'Unknown Department' }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Approval Timestamp --}}
+                                    @if ($approval->reviewed_at)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">APPROVAL DATE & TIME</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100 flex items-center gap-2">
+                                                <i data-lucide="calendar" class="w-4 h-4 text-green-600"></i>
+                                                <span class="text-sm text-gray-900">{{ $approval->reviewed_at->format('M d, Y \\a\\t h:i A') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Action Type --}}
+                                    @if ($approval->action_type)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">ACTION TYPE</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <span class="badge badge-success gap-2">
+                                                    <i data-lucide="check" class="w-3 h-3"></i>
+                                                    {{ ucwords(str_replace('_', ' ', $approval->action_type)) }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Remarks --}}
+                                    @if ($approval->remarks)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">REMARKS</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">
+                                                    {{ $approval->remarks }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Custom Documents Attached --}}
+                                    @if ($approval->custom_document_attach && is_array($approval->custom_document_attach) && count($approval->custom_document_attach) > 0)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">DOCUMENTS ATTACHED</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <div class="flex flex-wrap gap-2">
+                                                    @foreach ($approval->custom_document_attach as $doc)
+                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-800 border border-green-300">
+                                                            <i data-lucide="file-text" class="w-3 h-3 mr-1"></i>
+                                                            {{ $doc }}
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-card>
+                @endif
+
                 {{-- Rejection History --}}
                 @php
                     $rejectionHistory = $transaction->reviewers()

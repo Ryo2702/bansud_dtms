@@ -12,10 +12,12 @@ class AssignStaff extends Model
         'position',
         'role',
         'department_id',
-        'is_active'
+        'is_active',
+        'is_archived',
     ];
     protected $casts = [
         'is_active' => 'boolean',
+        'is_archived' => 'boolean',
     ];
 
     public function department(): BelongsTo

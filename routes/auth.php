@@ -28,6 +28,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [StaffController::class, 'index'])->name('index');
         Route::post('/create', [StaffController::class, 'store'])->name('store');
         Route::put('/{staff}', [StaffController::class, 'update'])->name('update');
+        Route::patch('/{staff}/archive', [StaffController::class, 'archive'])->name('archive');
+        Route::patch('/{staff}/unarchive', [StaffController::class, 'unarchive'])->name('unarchive');
     });
 
     Route::prefix('transactions')->name('transactions.')->group(function () {

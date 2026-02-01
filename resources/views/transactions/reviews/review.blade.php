@@ -38,19 +38,19 @@
                         </div>
                         <div>
                             <dt class="text-sm text-gray-500">Workflow</dt>
-                            <dd class="font-medium">{{ $reviewer->transaction->workflow->transaction_name ?? 'N/A' }}</dd>
+                            <dd class="font-medium">{{ $reviewer->transaction->workflow->transaction_name ?? ($reviewer->transaction->transactionType->name ?? 'N/A') }}</dd>
                         </div>
                         <div>
                             <dt class="text-sm text-gray-500">Submitted By</dt>
                             <dd class="flex items-center gap-2 mt-1">
                                 <div class="avatar">
                                     <div class="w-8 rounded-full">
-                                        <img src="https://ui-avatars.com/api/?name={{ urlencode($reviewer->transaction->creator->name ?? 'Unknown') }}&background=random"
+                                        <img src="https://ui-avatars.com/api/?name={{ urlencode($reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'Unknown') }}&background=random"
                                             alt="" />
                                     </div>
                                 </div>
                                 <div>
-                                    <div class="font-medium">{{ $reviewer->transaction->creator->name ?? 'Unknown' }}</div>
+                                    <div class="font-medium">{{ $reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'Unknown' }}</div>
                                     <div class="text-xs text-gray-500">{{ $reviewer->transaction->department->name ?? '' }}
                                     </div>
                                 </div>
@@ -60,9 +60,20 @@
                             <dt class="text-sm text-gray-500">Requested By</dt>
                             <dd class="flex items-center gap-2 mt-1">
                                 <div>
-                                    <div class="font-medium">{{ $reviewer->transaction->requestedBy->name ?? 'Unknown' }}</div>
-                                    <div class="text-xs text-gray-500">{{ $reviewer->transaction->requestedBy->department->name ?? '' }}
-                                    </div>
+                                    @if ($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->requestedByStaff)
+                                        <div class="font-medium">{{ $reviewer->transaction->requestedByStaff->full_name }}</div>
+                                        <div class="text-xs text-gray-500">{{ $reviewer->transaction->requestedByStaff->position ?? $reviewer->transaction->requestedByStaff->role ?? 'Staff' }}</div>
+                                    @elseif ($reviewer->transaction->requester)
+                                        <div class="font-medium">{{ $reviewer->transaction->requester->full_name ?? $reviewer->transaction->requester->name ?? 'N/A' }}</div>
+                                        @if ($reviewer->transaction->requester->department)
+                                            <div class="text-xs text-gray-500">{{ $reviewer->transaction->requester->department->name }}</div>
+                                        @endif
+                                    @elseif ($reviewer->transaction->creator)
+                                        <div class="font-medium">{{ $reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'N/A' }}</div>
+                                        <div class="text-xs text-gray-500">(Creator)</div>
+                                    @else
+                                        <div class="font-medium text-gray-400">N/A</div>
+                                    @endif
                                 </div>
                             </dd>
                         </div>
@@ -662,6 +673,104 @@
                         <p class="text-gray-500 text-sm text-center py-4">No workflow steps available.</p>
                     @endif
                 </x-card>
+
+                {{-- Approval History --}}
+                @php
+                    $approvalHistory = $reviewer->transaction->reviewers()
+                        ->where('status', 'approved')
+                        ->where('id', '!=', $reviewer->id)
+                        ->with(['reviewer', 'department'])
+                        ->orderBy('reviewed_at', 'desc')
+                        ->get();
+                @endphp
+                @if ($approvalHistory->isNotEmpty())
+                    <x-card title="Approval History">
+                        <div class="space-y-4">
+                            @foreach ($approvalHistory as $approval)
+                                <div class="p-4 bg-green-50 rounded-lg border border-green-200 space-y-3">
+                                    <div class="flex items-center gap-2 text-green-700">
+                                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                                        <span class="font-semibold">Approved - Iteration #{{ $approval->iteration_number ?? '1' }}</span>
+                                    </div>
+
+                                    {{-- Approved By --}}
+                                    <div class="space-y-2">
+                                        <div class="text-xs text-gray-500 font-semibold">APPROVED BY</div>
+                                        <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-green-100">
+                                            <div class="avatar">
+                                                <div class="w-10 rounded-full">
+                                                    <img src="https://ui-avatars.com/api/?name={{ urlencode($approval->reviewer->full_name ?? $approval->reviewer->name ?? 'Unknown') }}&background=random"
+                                                        alt="" />
+                                                </div>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="text-sm font-semibold text-gray-900">
+                                                    {{ $approval->reviewer->full_name ?? $approval->reviewer->name ?? 'Unknown Reviewer' }}
+                                                </div>
+                                                <div class="text-xs text-gray-600">
+                                                    {{ $approval->department->name ?? 'Unknown Department' }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Approval Timestamp --}}
+                                    @if ($approval->reviewed_at)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">APPROVAL DATE & TIME</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100 flex items-center gap-2">
+                                                <i data-lucide="calendar" class="w-4 h-4 text-green-600"></i>
+                                                <span class="text-sm text-gray-900">{{ $approval->reviewed_at->format('M d, Y \\a\\t h:i A') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Action Type --}}
+                                    @if ($approval->action_type)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">ACTION TYPE</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <span class="badge badge-success gap-2">
+                                                    <i data-lucide="check" class="w-3 h-3"></i>
+                                                    {{ ucwords(str_replace('_', ' ', $approval->action_type)) }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Remarks --}}
+                                    @if ($approval->remarks)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">REMARKS</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">
+                                                    {{ $approval->remarks }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    {{-- Custom Documents Attached --}}
+                                    @if ($approval->custom_document_attach && is_array($approval->custom_document_attach) && count($approval->custom_document_attach) > 0)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">DOCUMENTS ATTACHED</div>
+                                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                                <div class="flex flex-wrap gap-2">
+                                                    @foreach ($approval->custom_document_attach as $doc)
+                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-800 border border-green-300">
+                                                            <i data-lucide="file-text" class="w-3 h-3 mr-1"></i>
+                                                            {{ $doc }}
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-card>
+                @endif
 
                 {{-- Previous Rejection (if resubmission) --}}
                 @if ($reviewer->iteration_number > 1 && $reviewer->previousReviewer)
