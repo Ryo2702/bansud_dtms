@@ -57,7 +57,7 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-sm text-gray-500">Requested By</dt>
+                            <dt class="text-sm text-gray-500">Requester</dt>
                             <dd class="flex items-center gap-2 mt-1">
                                 <div>
                                     @if ($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->requestedByStaff)
@@ -325,7 +325,7 @@
                         <div>
                             <div class="font-medium">
                                 @if ($reviewer->isOverdue())
-                                    Review Overdue!
+                                    Review Beyond Time Processing!
                                 @elseif($reviewer->due_date->isToday())
                                     Due Today!
                                 @else
@@ -496,18 +496,6 @@
                                     @enderror
                                 </div>
 
-                                {{-- Resubmission Deadline --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Resubmission Deadline (Optional)</span>
-                                    </label>
-                                    <input type="date" name="resubmission_deadline" class="input input-bordered"
-                                        min="{{ now()->addDay()->format('Y-m-d') }}">
-                                    <label class="label">
-                                        <span class="label-text-alt text-gray-500">Set a deadline for corrections and
-                                            resubmission</span>
-                                    </label>
-                                </div>
                                 <button type="submit"
                                     class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
                                     <i data-lucide="corner-up-left" class="w-4 h-4"></i>
@@ -561,7 +549,7 @@
                                         <div class="mt-1">
                                             <span class="badge badge-sm badge-error gap-1">
                                                 <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                                                Overdue
+                                                Beyond Time Processing
                                             </span>
                                         </div>
                                     @endif

@@ -47,7 +47,7 @@ class StaffController extends Controller
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'position' => 'nullable|string|max:255',
-            'role' => 'required|string|max:255',
+            'role' => 'required|string|in:Personnel,Staff',
         ]);
 
         $validated['department_id'] = $user->department_id;
@@ -87,7 +87,7 @@ class StaffController extends Controller
             'role' => [
                 'required',
                 'string',
-                'max:255',
+                'in:Personnel,Staff',
                 Rule::unique('assign_staff','role')->ignore($staff->id)->where('department_id', $user->department_id)
             ]
         ]);

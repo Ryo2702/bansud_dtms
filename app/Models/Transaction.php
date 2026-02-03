@@ -311,4 +311,53 @@ class Transaction extends Model
             ->where('action', 'resubmit')
             ->count();
     }
+
+    /**
+     * Get completion time in hours
+     * Returns the time between creation and completion
+     */
+    public function getCompletionTimeInHours(): ?float
+    {
+        if (!$this->completed_at || !$this->created_at) {
+            return null;
+        }
+
+        return $this->created_at->diffInHours($this->completed_at);
+    }
+
+    /**
+     * Get completion time in days
+     * Returns the time between creation and completion
+     */
+    public function getCompletionTimeInDays(): ?float
+    {
+        if (!$this->completed_at || !$this->created_at) {
+            return null;
+        }
+
+        return round($this->created_at->diffInHours($this->completed_at) / 24, 2);
+    }
+
+    /**
+     * Get formatted completion time
+     * Returns human-readable completion time
+     */
+    public function getFormattedCompletionTime(): ?string
+    {
+        if (!$this->completed_at || !$this->created_at) {
+            return null;
+        }
+
+        $hours = $this->created_at->diffInHours($this->completed_at);
+
+        if ($hours < 24) {
+            return round($hours, 1) . ' hrs';
+        } elseif ($hours < 168) { // Less than a week
+            $days = round($hours / 24, 1);
+            return $days . ' days';
+        } else {
+            $weeks = round($hours / 168, 1);
+            return $weeks . ' weeks';
+        }
+    }
 }

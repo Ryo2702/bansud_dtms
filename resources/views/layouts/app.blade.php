@@ -38,6 +38,11 @@
 
             <div class="navbar flex bg-primary text-white justify-between">
                 <div class="navbar-start flex items-center justify-center">
+                    <!-- Hamburger Menu Button (Mobile Only) -->
+                    <button id="hamburger-btn" class="p-2 mr-2 rounded-lg hover:bg-white/10 lg:hidden">
+                        <i data-lucide="menu" class="w-6 h-6 text-white"></i>
+                    </button>
+
                     <h1 class="text-3xl flex font-bold ml-2">
                         <div class="mr-3">
                             @if ($logo)
@@ -62,14 +67,14 @@
                 </div>
 
 
-                @if ($user->type !== 'Admin')
-                    <div class="navbar-end gap-3">
+                <div class="navbar-end flex items-center gap-2">
+                    @if ($user->type !== 'Admin')
                         <!-- Notification bell -->
-                        <div class="relative z-100">
+                        <div class="relative">
                             <button id="notification-bell"
                                 class="relative inline-flex items-center justify-center p-2 text-white hover:bg-blue-700 rounded-full transition-colors">
                                 <div class="relative">
-                                    <svg data-lucide="bell" fill="none" class="h-6 w-6 text-white"></svg>
+                                    <i data-lucide="bell" class="w-6 h-6 text-white"></i>
                                     <span id="notification-badge"
                                         class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full"></span>
                                 </div>
@@ -97,8 +102,8 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                @endif
+                    @endif
+                </div>
 
             </div>
 
@@ -612,6 +617,153 @@
                 fetchUnreadCount();
             }
         });
+
+        // ====================================
+        // Message/Chat Toast Notification System
+        // ====================================
+        const messageBell = document.getElementById('message-bell');
+        const messageBadge = document.getElementById('message-badge');
+
+        // Store messages data
+        let messagesData = [];
+        let currentMessageIndex = 0;
+
+        // Function to create and show toast message
+        function showMessageToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'fixed top-20 right-4 z-50 max-w-md w-full bg-white rounded-lg shadow-xl border-l-4 border-green-500 transform transition-all duration-300 translate-x-full';
+
+            toast.innerHTML = `
+                <div class="p-4">
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                                <i data-lucide="message-circle" class="w-5 h-5 text-green-600"></i>
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between mb-1">
+                                <h4 class="text-sm font-semibold text-gray-900">${message.title || 'New Message'}</h4>
+                                <button class="text-gray-400 hover:text-gray-600 close-toast">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <p class="text-sm text-gray-700">${message.content || message.message || 'You have a new message'}</p>
+                            ${message.sender ? `<p class="text-xs text-gray-500 mt-1">From: ${message.sender}</p>` : ''}
+                            <p class="text-xs text-gray-400 mt-1">${message.time || 'Just now'}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(toast);
+
+            // Initialize Lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-x-full');
+            }, 100);
+
+            // Close button handler
+            const closeBtn = toast.querySelector('.close-toast');
+            closeBtn?.addEventListener('click', () => {
+                removeToast(toast);
+            });
+
+            // Auto remove after 6 seconds
+            setTimeout(() => {
+                removeToast(toast);
+            }, 6000);
+        }
+
+        function removeToast(toast) {
+            toast.classList.add('translate-x-full');
+            setTimeout(() => {
+                toast.remove();
+            }, 300);
+        }
+
+        // Function to fetch and display messages
+        function fetchAndShowMessages() {
+            // Sample messages - Replace with actual API call when backend is ready
+            const sampleMessages = [
+                {
+                    title: 'New Comment',
+                    content: 'John Doe commented on your transaction',
+                    sender: 'John Doe',
+                    time: '2 minutes ago'
+                },
+                {
+                    title: 'Update Required',
+                    content: 'Please update transaction TR-20260201-ABC',
+                    sender: 'System',
+                    time: '5 minutes ago'
+                }
+            ];
+
+            // Show messages one by one with delay
+            messagesData = sampleMessages;
+            if (messagesData.length > 0) {
+                messagesData.forEach((msg, index) => {
+                    setTimeout(() => {
+                        showMessageToast(msg);
+                    }, index * 500); // Stagger messages by 500ms
+                });
+            } else {
+                showMessageToast({
+                    title: 'Messages',
+                    content: 'No new messages',
+                    time: 'Just now'
+                });
+            }
+        }
+
+        // Click handler for message bell
+        messageBell?.addEventListener('click', function(e) {
+            e.stopPropagation();
+            fetchAndShowMessages();
+            // Clear badge after showing messages
+            setTimeout(() => {
+                updateMessageBadge(0);
+            }, 1000);
+        });
+
+        // Function to update message badge
+        function updateMessageBadge(count) {
+            if (messageBadge && count > 0) {
+                messageBadge.textContent = count > 99 ? '99+' : count;
+                messageBadge.classList.remove('hidden');
+            } else if (messageBadge) {
+                messageBadge.classList.add('hidden');
+            }
+        }
+
+        // Simulate receiving new messages (for demo purposes)
+        // Remove this in production and replace with actual backend integration
+        function simulateNewMessage() {
+            const randomMessages = [
+                { title: 'New Message', content: 'You have a new document to review', sender: 'Admin', time: 'Just now' },
+                { title: 'Reminder', content: 'Transaction deadline approaching', sender: 'System', time: 'Just now' },
+                { title: 'Update', content: 'Your request has been approved', sender: 'Manager', time: 'Just now' }
+            ];
+
+            const randomMsg = randomMessages[Math.floor(Math.random() * randomMessages.length)];
+            showMessageToast(randomMsg);
+
+            // Update badge count
+            const currentCount = parseInt(messageBadge?.textContent || '0');
+            updateMessageBadge(currentCount + 1);
+        }
+
+        // Example: Simulate a message every 60 seconds (remove in production)
+        // setInterval(simulateNewMessage, 60000);
+
+        // Initialize with sample badge count (replace with actual API call)
+        // updateMessageBadge(2);
     </script>
 </body>
 

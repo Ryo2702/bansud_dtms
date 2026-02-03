@@ -202,7 +202,7 @@
                 </div>
             </div>
         @else
-            {{-- Head/Staff Dashboard --}}
+            {{-- Head Dashboard --}}
             @php
                 // Get user-specific statistics
                 $myTransactions = \App\Models\Transaction::where('created_by', $user->id)->count();
@@ -346,7 +346,7 @@
                                     <p class="text-sm text-gray-500">Browse transaction history</p>
                                 </div>
                             </a>
-                            <a href="{{ route('reports.index') }}"
+                            <a href="{{ route('reports.headReport') }}"
                                 class="flex items-center p-4 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors duration-200">
                                 <div class="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center mr-4">
                                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor"

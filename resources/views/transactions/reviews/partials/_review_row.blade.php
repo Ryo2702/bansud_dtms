@@ -25,7 +25,7 @@
         @include('transactions.reviews.partials._requested_by', ['transaction' => $review->transaction])
     </td>
     <td class="px-4 py-3">
-        @include('transactions.reviews.partials._forwarder', ['review' => $review])
+        @include('transactions.reviews.partials._origin_department', ['review' => $review])
     </td>
     <td class="px-4 py-3">
         @include('transactions.reviews.partials._workflow_progress', ['transaction' => $review->transaction])

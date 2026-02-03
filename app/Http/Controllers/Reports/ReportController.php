@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reports;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionType;
+use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Models\Department;
 use App\Models\AssignStaff;
@@ -17,20 +18,26 @@ use App\Exports\TransactionReportExport;
 class ReportController extends Controller
 {
     /**
-     * Display the reports index page
+     * Display the reports index page (Admin - Global View)
      */
-    public function index(Request $request)
+    public function adminReport(Request $request)
     {
         $user = Auth::user();
 
+
         // Get filter parameters
         $filters = [
+            'report_type' => $request->input('report_type', 'created'), // created or reviewed
+            'report_status' => $request->input('report_status'), // For created: cancelled; For reviewed: pending, returned, approved
             'transaction_type_id' => $request->input('transaction_type_id'),
             'department_id' => $request->input('department_id'),
             'status' => $request->input('status'),
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
             'requested_by' => $request->input('requested_by'),
+            'year' => $request->input('year'),
+            'period' => $request->input('period'),
+            'beyond_time' => $request->input('beyond_time'), // Filter for overdue/beyond time processing
         ];
 
         // Get all transaction types for filter dropdown
@@ -39,10 +46,8 @@ class ReportController extends Controller
         // Get all departments for filter dropdown
         $departments = Department::orderBy('name')->get();
 
-        // Get all users who have created transactions for filter dropdown
+        // Get all users who have created transactions (Global - for Admin)
         $userRequesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
-
-        // Get all assign staff who have been set as requesters
         $staffRequesters = AssignStaff::whereHas('transactionsRequested')
             ->where('is_active', true)
             ->orderBy('full_name')
@@ -54,28 +59,410 @@ class ReportController extends Controller
             ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
         ]);
 
-        // Get statistics
-        $stats = $this->getStatistics($filters);
+        // Get statistics (Global)
+        $stats = $this->getGlobalStatistics($filters);
 
-        return view('reports.index', compact(
+        // Get global reviewer statistics
+        $reviewerStats = $this->getGlobalReviewerStatistics($filters);
+
+        // Get years for year filter dropdown
+        $availableYears = Transaction::selectRaw('DISTINCT YEAR(created_at) as year')
+            ->orderBy('year', 'desc')
+            ->pluck('year');
+
+        // Check if AJAX request for dynamic data
+        if ($request->wantsJson()) {
+            return $this->getReportData($filters);
+        }
+
+        return view('reports.admin-report', compact(
             'transactionTypes',
             'departments',
             'requesters',
             'filters',
             'stats',
+            'reviewerStats',
+            'availableYears',
             'user'
         ));
     }
 
     /**
-     * Get transaction statistics based on filters
+     * Get report data for AJAX requests
      */
-    protected function getStatistics($filters)
+    protected function getReportData($filters)
+    {
+        $reportType = $filters['report_type'] ?? 'created';
+        $reportStatus = $filters['report_status'] ?? null;
+
+        if ($reportType === 'created') {
+            // Get created transactions
+            $query = Transaction::query()
+                ->with(['creator', 'workflow.transactionType', 'department', 'requestedByStaff', 'reviewers']);
+
+            // Apply filters
+            $query = $this->applyFilters($query, $filters, false);
+
+            $transactions = $query->orderBy('created_at', 'desc')
+                ->limit(100)
+                ->get()
+                ->map(function ($tx) {
+                    // Check if any review was beyond time
+                    $isBeyondTime = $tx->reviewers
+                        ->filter(function ($review) {
+                            return $review->due_date && $review->reviewed_at && $review->reviewed_at > $review->due_date;
+                        })
+                        ->isNotEmpty();
+
+                    return [
+                        'id' => $tx->id,
+                        'transaction_code' => $tx->transaction_code,
+                        'type' => $tx->workflow?->transactionType?->name,
+                        'department' => $tx->department?->name,
+                        'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
+                        'status' => $tx->transaction_status,
+                        'is_beyond_time' => $isBeyondTime,
+                        'created_at' => $tx->created_at?->format('M d, Y H:i'),
+                        'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
+                    ];
+                });
+
+            return response()->json([
+                'stats' => [
+                    'total' => $transactions->count()
+                ],
+                'transactions' => $transactions
+            ]);
+        } elseif ($reportType === 'reviewed') {
+            // Get reviewed transactions
+            $query = TransactionReviewer::query()
+                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.requestedByStaff', 'reviewer', 'department']);
+
+            // Apply review status filter
+            if ($reportStatus === 'approved') {
+                $query->where('status', 'approved');
+            } elseif ($reportStatus === 'returned') {
+                $query->where('status', 're_submit');
+            } elseif ($reportStatus === 'pending') {
+                $query->where('status', 'pending');
+            }
+
+            // Apply other filters
+            if (!empty($filters['transaction_type_id'])) {
+                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
+                    $q->where('transaction_type_id', $filters['transaction_type_id']);
+                });
+            }
+
+            if (!empty($filters['department_id'])) {
+                $query->where('department_id', $filters['department_id']);
+            }
+
+            if (!empty($filters['date_from'])) {
+                $query->where('created_at', '>=', $filters['date_from']);
+            }
+
+            if (!empty($filters['date_to'])) {
+                $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
+            }
+
+            if (!empty($filters['year'])) {
+                $year = $filters['year'];
+                if (!empty($filters['period'])) {
+                    if ($filters['period'] === 'jan-jun') {
+                        $query->whereBetween('created_at', [
+                            "{$year}-01-01 00:00:00",
+                            "{$year}-06-30 23:59:59"
+                        ]);
+                    } elseif ($filters['period'] === 'jul-dec') {
+                        $query->whereBetween('created_at', [
+                            "{$year}-07-01 00:00:00",
+                            "{$year}-12-31 23:59:59"
+                        ]);
+                    }
+                } else {
+                    $query->whereYear('created_at', $year);
+                }
+            }
+
+            $reviews = $query->orderBy('created_at', 'desc')
+                ->limit(100)
+                ->get()
+                ->map(function ($review) {
+                    $statusLabels = [
+                        'pending' => 'Pending',
+                        're_submit' => 'Returned',
+                        'approved' => 'Approved'
+                    ];
+
+                    // Check if review was beyond due date
+                    $isBeyondTime = false;
+                    if ($review->due_date && $review->reviewed_at) {
+                        $isBeyondTime = $review->reviewed_at > $review->due_date;
+                    }
+
+                    return [
+                        'id' => $review->id,
+                        'transaction_code' => $review->transaction?->transaction_code,
+                        'type' => $review->transaction?->workflow?->transactionType?->name,
+                        'reviewer' => $review->reviewer?->full_name,
+                        'department' => $review->department?->name,
+                        'status' => $review->status,
+                        'status_label' => $statusLabels[$review->status] ?? $review->status,
+                        'is_beyond_time' => $isBeyondTime,
+                        'requested_by' => $review->transaction?->requestedByStaff
+                            ? $review->transaction->requestedByStaff->full_name
+                            : $review->transaction?->creator?->name,
+                        'created_at' => $review->created_at?->format('M d, Y H:i'),
+                        'reviewed_at' => $review->reviewed_at?->format('M d, Y H:i'),
+                    ];
+                });
+
+            return response()->json([
+                'stats' => [
+                    'total' => $reviews->count()
+                ],
+                'reviews' => $reviews
+            ]);
+        }
+
+        return response()->json([
+            'stats' => ['total' => 0],
+            'transactions' => [],
+            'reviews' => []
+        ]);
+    }
+
+    /**
+     * Display department-level reports (Head - Origin Department View)
+     */
+    public function headReport(Request $request)
+    {
+        $user = Auth::user();
+
+        // Check if user has department
+        if (!$user->department_id) {
+            abort(403, 'You are not assigned to any department.');
+        }
+
+        // Get filter parameters
+        $filters = [
+            'report_type' => $request->input('report_type', 'created'), // created or reviewed
+            'report_status' => $request->input('report_status'), // For created: completed, returned, cancelled; For reviewed: pending, returned, approved
+            'transaction_type_id' => $request->input('transaction_type_id'),
+            'status' => $request->input('status'),
+            'date_from' => $request->input('date_from'),
+            'date_to' => $request->input('date_to'),
+            'requested_by' => $request->input('requested_by'),
+            'year' => $request->input('year'),
+            'period' => $request->input('period'),
+            'beyond_time' => $request->input('beyond_time'), // Filter for overdue/beyond time processing
+        ];
+
+        // Get all transaction types for filter dropdown
+        $transactionTypes = TransactionType::active()->orderBy('name')->get();
+
+        // Get users who have created transactions from this department
+        $userRequesters = User::whereHas('transactionsCreated')
+            ->where(function($q) use ($user) {
+                $q->where('department_id', $user->department_id)
+                  ->orWhere('id', $user->id);
+            })
+            ->orderBy('name')
+            ->get();
+
+        $staffRequesters = AssignStaff::whereHas('transactionsRequested')
+            ->where('is_active', true)
+            ->where('department_id', $user->department_id)
+            ->orderBy('full_name')
+            ->get();
+
+        // Combine both into a single collection for the dropdown
+        $requesters = collect([
+            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
+            ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
+        ]);
+
+        // Get statistics for this department only
+        $stats = $this->getDepartmentStatistics($filters, $user->department_id);
+
+        // Get reviewer statistics for this department
+        $reviewerStats = $this->getDepartmentReviewerStatistics($filters, $user->department_id);
+
+        // Get years for year filter dropdown
+        $availableYears = Transaction::selectRaw('DISTINCT YEAR(created_at) as year')
+            ->orderBy('year', 'desc')
+            ->pluck('year');
+
+        // Check if AJAX request for dynamic data
+        if ($request->wantsJson()) {
+            return $this->getHeadReportData($filters, $user->department_id);
+        }
+
+        return view('reports.head-report', compact(
+            'transactionTypes',
+            'requesters',
+            'filters',
+            'stats',
+            'reviewerStats',
+            'availableYears',
+            'user'
+        ));
+    }
+
+    /**
+     * Get report data for Head AJAX requests (department-filtered)
+     */
+    protected function getHeadReportData($filters, $departmentId)
+    {
+        $reportType = $filters['report_type'] ?? 'created';
+        $reportStatus = $filters['report_status'] ?? null;
+
+        if ($reportType === 'created') {
+            // Get created transactions from this department
+            $query = Transaction::query()
+                ->with(['creator', 'workflow.transactionType', 'department', 'requestedByStaff', 'reviewers'])
+                ->where('origin_department_id', $departmentId);
+
+            // Apply filters
+            $query = $this->applyFilters($query, $filters, true);
+
+            $transactions = $query->orderBy('created_at', 'desc')
+                ->limit(100)
+                ->get()
+                ->map(function ($tx) {
+                    // Check if any review was beyond time
+                    $isBeyondTime = $tx->reviewers
+                        ->filter(function ($review) {
+                            return $review->due_date && $review->reviewed_at && $review->reviewed_at > $review->due_date;
+                        })
+                        ->isNotEmpty();
+
+                    return [
+                        'id' => $tx->id,
+                        'transaction_code' => $tx->transaction_code,
+                        'type' => $tx->workflow?->transactionType?->name,
+                        'department' => $tx->department?->name,
+                        'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
+                        'status' => $tx->transaction_status,
+                        'is_beyond_time' => $isBeyondTime,
+                        'created_at' => $tx->created_at?->format('M d, Y H:i'),
+                        'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
+                    ];
+                });
+
+            return response()->json([
+                'stats' => [
+                    'total' => $transactions->count()
+                ],
+                'transactions' => $transactions
+            ]);
+        } elseif ($reportType === 'reviewed') {
+            // Get reviewed transactions from this department
+            $query = TransactionReviewer::query()
+                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.requestedByStaff', 'reviewer', 'department'])
+                ->where('department_id', $departmentId);
+
+            // Apply review status filter
+            if ($reportStatus === 'approved') {
+                $query->where('status', 'approved');
+            } elseif ($reportStatus === 'returned') {
+                $query->where('status', 're_submit');
+            } elseif ($reportStatus === 'pending') {
+                $query->where('status', 'pending');
+            }
+
+            // Apply other filters
+            if (!empty($filters['transaction_type_id'])) {
+                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
+                    $q->where('transaction_type_id', $filters['transaction_type_id']);
+                });
+            }
+
+            if (!empty($filters['date_from'])) {
+                $query->where('created_at', '>=', $filters['date_from']);
+            }
+
+            if (!empty($filters['date_to'])) {
+                $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
+            }
+
+            if (!empty($filters['year'])) {
+                $year = $filters['year'];
+                if (!empty($filters['period'])) {
+                    if ($filters['period'] === 'jan-jun') {
+                        $query->whereBetween('created_at', [
+                            "{$year}-01-01 00:00:00",
+                            "{$year}-06-30 23:59:59"
+                        ]);
+                    } elseif ($filters['period'] === 'jul-dec') {
+                        $query->whereBetween('created_at', [
+                            "{$year}-07-01 00:00:00",
+                            "{$year}-12-31 23:59:59"
+                        ]);
+                    }
+                } else {
+                    $query->whereYear('created_at', $year);
+                }
+            }
+
+            $reviews = $query->orderBy('created_at', 'desc')
+                ->limit(100)
+                ->get()
+                ->map(function ($review) {
+                    $statusLabels = [
+                        'pending' => 'Pending',
+                        're_submit' => 'Returned',
+                        'approved' => 'Approved'
+                    ];
+
+                    // Check if review was beyond due date
+                    $isBeyondTime = false;
+                    if ($review->due_date && $review->reviewed_at) {
+                        $isBeyondTime = $review->reviewed_at > $review->due_date;
+                    }
+
+                    return [
+                        'id' => $review->id,
+                        'transaction_code' => $review->transaction?->transaction_code,
+                        'type' => $review->transaction?->workflow?->transactionType?->name,
+                        'reviewer' => $review->reviewer?->full_name,
+                        'department' => $review->department?->name,
+                        'status' => $review->status,
+                        'status_label' => $statusLabels[$review->status] ?? $review->status,
+                        'is_beyond_time' => $isBeyondTime,
+                        'requested_by' => $review->transaction?->requestedByStaff
+                            ? $review->transaction->requestedByStaff->full_name
+                            : $review->transaction?->creator?->name,
+                        'created_at' => $review->created_at?->format('M d, Y H:i'),
+                        'reviewed_at' => $review->reviewed_at?->format('M d, Y H:i'),
+                    ];
+                });
+
+            return response()->json([
+                'stats' => [
+                    'total' => $reviews->count()
+                ],
+                'reviews' => $reviews
+            ]);
+        }
+
+        return response()->json([
+            'stats' => ['total' => 0],
+            'transactions' => [],
+            'reviews' => []
+        ]);
+    }
+
+    /**
+     * Get global transaction statistics (Admin only - all transactions)
+     */
+    protected function getGlobalStatistics($filters)
     {
         $query = Transaction::query();
 
-        // Apply filters
-        $query = $this->applyFilters($query, $filters);
+        // Apply filters only (no role-based restrictions)
+        $query = $this->applyFilters($query, $filters, false);
 
         // Get total transactions
         $totalTransactions = $query->count();
@@ -101,7 +488,7 @@ class ReportController extends Controller
             ->distinct('created_by')
             ->count('created_by');
 
-        // Get transactions by department
+        // Get transactions by current department (for Admin - current location)
         $departmentCounts = (clone $query)
             ->join('departments', 'transactions.department_id', '=', 'departments.id')
             ->select('departments.name', DB::raw('count(*) as count'))
@@ -117,6 +504,18 @@ class ReportController extends Controller
             ->limit(50)
             ->get();
 
+        // Calculate average completion time (in hours)
+        $avgCompletionTime = (clone $query)
+            ->where('transaction_status', 'completed')
+            ->whereNotNull('completed_at')
+            ->whereNotNull('created_at')
+            ->get()
+            ->map(function ($transaction) {
+                return $transaction->getCompletionTimeInHours();
+            })
+            ->filter()
+            ->avg();
+
         return [
             'total_transactions' => $totalTransactions,
             'status_counts' => $statusCounts,
@@ -124,65 +523,167 @@ class ReportController extends Controller
             'unique_requesters' => $uniqueRequesters,
             'department_counts' => $departmentCounts,
             'completed_transactions' => $completedTransactions,
+            'avg_completion_time_hours' => $avgCompletionTime ? round($avgCompletionTime, 2) : null,
+        ];
+    }
+
+    /**global reviewer statistics (Admin - all reviewers)
+     */
+    protected function getGlobalReviewerStatistics($filters)
+    {
+        $query = TransactionReviewer::query()
+            ->join('transactions', 'transaction_reviewers.transaction_id', '=', 'transactions.id');
+
+        // Apply transaction filters
+        if (!empty($filters['transaction_type_id'])) {
+            $query->join('workflows', 'transactions.workflow_id', '=', 'workflows.id')
+                ->where('workflows.transaction_type_id', $filters['transaction_type_id']);
+        }
+
+        if (!empty($filters['department_id'])) {
+            $query->where('transactions.department_id', $filters['department_id']);
+        }
+
+        if (!empty($filters['status'])) {
+            $query->where('transactions.transaction_status', $filters['status']);
+        }
+
+        if (!empty($filters['date_from'])) {
+            $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
+        }
+
+        if (!empty($filters['date_to'])) {
+            $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
+        }
+
+        // Year and Period filters
+        if (!empty($filters['year'])) {
+            $year = $filters['year'];
+            if (!empty($filters['period'])) {
+                if ($filters['period'] === 'jan-jun') {
+                    $query->whereBetween('transaction_reviewers.created_at', [
+                        "{$year}-01-01 00:00:00",
+                        "{$year}-06-30 23:59:59"
+                    ]);
+                } elseif ($filters['period'] === 'jul-dec') {
+                    $query->whereBetween('transaction_reviewers.created_at', [
+                        "{$year}-07-01 00:00:00",
+                        "{$year}-12-31 23:59:59"
+                    ]);
+                }
+            } else {
+                $query->whereYear('transaction_reviewers.created_at', $year);
+            }
+        }
+
+        // Get total review counts by status
+        $totalReviews = (clone $query)->count();
+        $approvedCount = (clone $query)->where('transaction_reviewers.status', 'approved')->count();
+        $returnedCount = (clone $query)->where('transaction_reviewers.status', 're_submit')->count();
+        $pendingCount = (clone $query)->where('transaction_reviewers.status', 'pending')->count();
+
+        // Get reviewer breakdown with counts
+        $reviewerBreakdown = (clone $query)
+            ->select(
+                'transaction_reviewers.reviewer_id',
+                DB::raw('COUNT(*) as total'),
+                DB::raw('SUM(CASE WHEN transaction_reviewers.status = "approved" THEN 1 ELSE 0 END) as approved'),
+                DB::raw('SUM(CASE WHEN transaction_reviewers.status = "re_submit" THEN 1 ELSE 0 END) as returned'),
+                DB::raw('SUM(CASE WHEN transaction_reviewers.status = "pending" THEN 1 ELSE 0 END) as pending')
+            )
+            ->groupBy('transaction_reviewers.reviewer_id')
+            ->orderBy('total', 'desc')
+            ->limit(10)
+            ->get();
+
+        // Load reviewer relationships
+        $reviewerBreakdown->load('reviewer');
+
+        // Get recent reviews (last 20)
+        $recentReviews = (clone $query)
+            ->select('transaction_reviewers.*')
+            ->with(['transaction.workflow.transactionType', 'reviewer'])
+            ->whereNotNull('transaction_reviewers.reviewed_at')
+            ->orderBy('transaction_reviewers.reviewed_at', 'desc')
+            ->limit(20)
+            ->get();
+
+        // Get detailed reviewed transactions with timing information
+        $reviewedTransactions = (clone $query)
+            ->select('transaction_reviewers.*')
+            ->with(['transaction.department', 'transaction.workflow.transactionType', 'transaction.creator', 'transaction.requestedByStaff', 'reviewer'])
+            ->whereIn('transaction_reviewers.status', ['approved', 're_submit'])
+            ->whereNotNull('transaction_reviewers.reviewed_at')
+            ->orderBy('transaction_reviewers.reviewed_at', 'desc')
+            ->limit(50)
+            ->get()
+            ->map(function ($review) {
+                $processingHours = $review->created_at->diffInHours($review->reviewed_at);
+                $isBeyondTime = $review->due_date && $review->reviewed_at > $review->due_date;
+
+                return [
+                    'review' => $review,
+                    'processing_hours' => $processingHours,
+                    'is_beyond_time' => $isBeyondTime,
+                ];
+            });
+
+        return [
+            'total_reviews' => $totalReviews,
+            'approved_count' => $approvedCount,
+            'returned_count' => $returnedCount,
+            'pending_count' => $pendingCount,
+            'reviewer_breakdown' => $reviewerBreakdown,
+            'recent_reviews' => $recentReviews,
+            'reviewed_transactions' => $reviewedTransactions,
         ];
     }
 
     /**
-     * Show detailed report for a specific transaction type
+     * Get
+     * Get department-level transaction statistics (Head only - origin department)
      */
-    public function show(Request $request, $typeSlug = null)
+    protected function getDepartmentStatistics($filters, $departmentId)
     {
-        $user = Auth::user();
+        $query = Transaction::query();
 
-        // Get filter parameters
-        $filters = [
-            'transaction_type_id' => $request->input('transaction_type_id'),
-            'department_id' => $request->input('department_id'),
-            'status' => $request->input('status'),
-            'date_from' => $request->input('date_from'),
-            'date_to' => $request->input('date_to'),
-            'requested_by' => $request->input('requested_by'),
-        ];
+        // Filter by origin department
+        $query->where('transactions.origin_department_id', $departmentId);
 
-        // If typeSlug is provided, find the transaction type
-        $transactionType = null;
-        if ($typeSlug) {
-            $transactionType = TransactionType::where('slug', $typeSlug)->firstOrFail();
-            $filters['transaction_type_id'] = $transactionType->id;
-        }
+        // Apply filters
+        $query = $this->applyFilters($query, $filters, true);
 
-        // Get all transaction types for filter dropdown
-        $transactionTypes = TransactionType::active()->orderBy('name')->get();
+        // Get total transactions
+        $totalTransactions = $query->count();
 
-        // Get all departments for filter dropdown
-        $departments = Department::orderBy('name')->get();
+        // Get transactions by status
+        $statusCounts = (clone $query)
+            ->select('transaction_status', DB::raw('count(*) as count'))
+            ->groupBy('transaction_status')
+            ->pluck('count', 'transaction_status')
+            ->toArray();
 
-        // Get all users who have created transactions for filter dropdown
-        $userRequesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+        // Get transactions by type
+        $typeCounts = (clone $query)
+            ->join('workflows', 'transactions.workflow_id', '=', 'workflows.id')
+            ->join('transaction_types', 'workflows.transaction_type_id', '=', 'transaction_types.id')
+            ->select('transaction_types.name', DB::raw('count(*) as count'))
+            ->groupBy('transaction_types.id', 'transaction_types.name')
+            ->pluck('count', 'name')
+            ->toArray();
 
-        // Get all assign staff who have been set as requesters
-        $staffRequesters = AssignStaff::whereHas('transactionsRequested')
-            ->where('is_active', true)
-            ->orderBy('full_name')
-            ->get();
+        // Get unique requesters count
+        $uniqueRequesters = (clone $query)
+            ->distinct('created_by')
+            ->count('created_by');
 
-        // Combine both into a single collection for the dropdown
-        $requesters = collect([
-            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
-            ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
-        ]);
-
-        // Build query with filters
-        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department', 'requestedByStaff'])
-            ->orderBy('created_at', 'desc');
-
-        $query = $this->applyFilters($query, $filters);
-
-        // Paginate results
-        $transactions = $query->paginate(20)->withQueryString();
-
-        // Get requesters list for this report
-        $requestersList = $this->getRequestersList($filters);
+        // Get transactions by origin department (should only be one - the user's department)
+        $departmentCounts = (clone $query)
+            ->join('departments', 'transactions.origin_department_id', '=', 'departments.id')
+            ->select('departments.name', DB::raw('count(*) as count'))
+            ->groupBy('departments.id', 'departments.name')
+            ->pluck('count', 'name')
+            ->toArray();
 
         // Get completed transactions with detailed information
         $completedTransactions = (clone $query)
@@ -192,49 +693,60 @@ class ReportController extends Controller
             ->limit(50)
             ->get();
 
-        return view('reports.show', compact(
-            'transactionType',
-            'transactionTypes',
-            'departments',
-            'requesters',
-            'transactions',
-            'filters',
-            'requestersList',
-            'completedTransactions',
-            'user'
-        ));
-    }
+        // Calculate average completion time (in hours)
+        $avgCompletionTime = (clone $query)
+            ->where('transaction_status', 'completed')
+            ->whereNotNull('completed_at')
+            ->whereNotNull('created_at')
+            ->get()
+            ->map(function ($transaction) {
+                return $transaction->getCompletionTimeInHours();
+            })
+            ->filter()
+            ->avg();
 
-    /**
-     * Get list of all requesters based on filters
-     */
-    protected function getRequestersList($filters)
-    {
-        $query = Transaction::query()
-            ->with(['creator', 'department'])
-            ->select('created_by', DB::raw('count(*) as request_count'))
-            ->groupBy('created_by');
-
-        // Apply filters (excluding requested_by filter)
-        $filtersCopy = $filters;
-        unset($filtersCopy['requested_by']);
-        $query = $this->applyFilters($query, $filtersCopy);
-
-        return $query->get()->map(function ($transaction) {
-            $user = User::find($transaction->created_by);
-            return [
-                'user' => $user,
-                'request_count' => $transaction->request_count,
-                'department' => $user->department ?? null,
-            ];
-        });
+        return [
+            'total_transactions' => $totalTransactions,
+            'status_counts' => $statusCounts,
+            'type_counts' => $typeCounts,
+            'unique_requesters' => $uniqueRequesters,
+            'department_counts' => $departmentCounts,
+            'completed_transactions' => $completedTransactions,
+            'avg_completion_time_hours' => $avgCompletionTime ? round($avgCompletionTime, 2) : null,
+        ];
     }
 
     /**
      * Apply filters to query
      */
-    protected function applyFilters($query, $filters)
+    protected function applyFilters($query, $filters, $isDepartmentView = false)
     {
+        $user = Auth::user();
+
+        // Filter by report type and status
+        if (!empty($filters['report_type'])) {
+            if ($filters['report_type'] === 'created') {
+                // For created transactions, filter by report_status (e.g., cancelled)
+                if (!empty($filters['report_status'])) {
+                    $query->where('transaction_status', $filters['report_status']);
+                }
+            } elseif ($filters['report_type'] === 'reviewed') {
+                // For reviewed transactions, join with transaction_reviewers
+                if (!empty($filters['report_status'])) {
+                    $query->whereHas('reviewers', function ($q) use ($filters) {
+                        // Map report_status to reviewer status
+                        if ($filters['report_status'] === 'approved') {
+                            $q->where('status', 'approved');
+                        } elseif ($filters['report_status'] === 'returned') {
+                            $q->where('status', 're_submit');
+                        } elseif ($filters['report_status'] === 'pending') {
+                            $q->where('status', 'pending');
+                        }
+                    });
+                }
+            }
+        }
+
         // Filter by transaction type
         if (!empty($filters['transaction_type_id'])) {
             $query->whereHas('workflow', function ($q) use ($filters) {
@@ -242,8 +754,8 @@ class ReportController extends Controller
             });
         }
 
-        // Filter by department
-        if (!empty($filters['department_id'])) {
+        // Filter by department (only for Admin global view)
+        if (!$isDepartmentView && !empty($filters['department_id'])) {
             $query->where('department_id', $filters['department_id']);
         }
 
@@ -261,6 +773,27 @@ class ReportController extends Controller
             $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
         }
 
+        // Filter by year and period (Jan-Jun or Jul-Dec)
+        if (!empty($filters['year'])) {
+            $year = $filters['year'];
+            if (!empty($filters['period'])) {
+                if ($filters['period'] === 'jan-jun') {
+                    $query->whereBetween('created_at', [
+                        "{$year}-01-01 00:00:00",
+                        "{$year}-06-30 23:59:59"
+                    ]);
+                } elseif ($filters['period'] === 'jul-dec') {
+                    $query->whereBetween('created_at', [
+                        "{$year}-07-01 00:00:00",
+                        "{$year}-12-31 23:59:59"
+                    ]);
+                }
+            } else {
+                // Just filter by year
+                $query->whereYear('created_at', $year);
+            }
+        }
+
         // Filter by requester
         if (!empty($filters['requested_by'])) {
             // Parse the requested_by value to determine type and id
@@ -276,32 +809,223 @@ class ReportController extends Controller
             }
         }
 
+        // Filter by beyond time processing (overdue reviews)
+        if (!empty($filters['beyond_time']) && $filters['beyond_time'] === 'yes') {
+            $query->whereHas('reviewers', function ($q) {
+                $q->whereNotNull('due_date')
+                  ->whereNotNull('reviewed_at')
+                  ->whereColumn('reviewed_at', '>', 'due_date');
+            });
+        }
+
         return $query;
     }
 
     /**
-     * Export report to Excel
+     * Export report to Word
      */
     public function export(Request $request)
     {
+        $user = Auth::user();
+
         $filters = [
+            'report_type' => $request->input('report_type'),
+            'report_status' => $request->input('report_status'),
             'transaction_type_id' => $request->input('transaction_type_id'),
             'department_id' => $request->input('department_id'),
             'status' => $request->input('status'),
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
             'requested_by' => $request->input('requested_by'),
+            'year' => $request->input('year'),
+            'period' => $request->input('period'),
+            'beyond_time' => $request->input('beyond_time'),
         ];
 
-        $query = Transaction::with(['creator', 'transactionType', 'workflow', 'department', 'requestedByStaff', 'assignStaff'])
-            ->orderBy('created_at', 'desc');
+        // Log filters for debugging
+        \Log::info('Export filters: ' . json_encode($filters));
 
-        $query = $this->applyFilters($query, $filters);
+        // Build query - ignore report_type filter for export, get all transactions
+        $query = Transaction::with([
+            'creator',
+            'workflow.transactionType',
+            'department',
+            'requestedByStaff',
+            'assignStaff',
+            'originDepartment'
+        ]);
+
+        // Apply role-based filtering
+        if ($user->hasRole('Head') && $user->department_id) {
+            // For Head: filter by origin department
+            $query->where('origin_department_id', $user->department_id);
+        }
+
+        // Apply other filters but exclude report_type, report_status, and beyond_time
+        // Export should get ALL transactions without these UI-specific filters
+        $exportFilters = $filters;
+        unset($exportFilters['report_type']);
+        unset($exportFilters['report_status']);
+        unset($exportFilters['beyond_time']);
+
+        $query = $this->applyFilters($query, $exportFilters, $user->hasRole('Head'));
+
+        $query->orderBy('created_at', 'desc');
+
+        // Log the SQL query
+        \Log::info('Export SQL: ' . $query->toSql());
+        \Log::info('Export bindings: ' . json_encode($query->getBindings()));
+
         $transactions = $query->get();
 
-        return Excel::download(
-            new TransactionReportExport($transactions),
-            'transaction-report-' . now()->format('Y-m-d') . '.xlsx'
-        );
+        // Log for debugging
+        \Log::info('Export transactions count: ' . $transactions->count());
+        if ($transactions->count() > 0) {
+            \Log::info('First transaction: ' . json_encode($transactions->first()->toArray()));
+        }
+
+        // Generate Word document
+        $export = new TransactionReportExport($transactions);
+        $phpWord = $export->generate();
+
+        // Save the document
+        $filename = 'transaction-report-' . now()->format('Y-m-d') . '.docx';
+        $tempFile = storage_path('app/temp/' . $filename);
+
+        // Ensure temp directory exists
+        if (!file_exists(storage_path('app/temp'))) {
+            mkdir(storage_path('app/temp'), 0755, true);
+        }
+
+        // Save to temp file
+        $objWriter = \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007');
+        $objWriter->save($tempFile);
+
+        // Return download response and delete temp file
+        return response()->download($tempFile, $filename)->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Get reviewer statistics for a department (reviews on transactions from this department)
+     */
+    protected function getDepartmentReviewerStatistics($filters, $departmentId)
+    {
+        // Get base query for reviews on transactions from this department (origin)
+        $query = TransactionReviewer::query()
+            ->join('transactions', 'transaction_reviewers.transaction_id', '=', 'transactions.id')
+            ->where('transactions.origin_department_id', $departmentId)
+            ->select('transaction_reviewers.*');
+
+        // Apply filters
+        if (!empty($filters['transaction_type_id'])) {
+            $query->join('workflows', 'transactions.workflow_id', '=', 'workflows.id')
+                ->where('workflows.transaction_type_id', $filters['transaction_type_id']);
+        }
+
+        if (!empty($filters['status']) && $filters['status'] === 'completed') {
+            $query->where('transaction_reviewers.status', 'approved');
+        } elseif (!empty($filters['status']) && $filters['status'] === 'rejected') {
+            $query->where('transaction_reviewers.status', 're_submit');
+        } elseif (!empty($filters['status']) && $filters['status'] === 'pending') {
+            $query->where('transaction_reviewers.status', 'pending');
+        }
+
+        // Apply date filters
+        if (!empty($filters['date_from'])) {
+            $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
+        }
+
+        if (!empty($filters['date_to'])) {
+            $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
+        }
+
+        // Apply year and period filters
+        if (!empty($filters['year'])) {
+            $year = $filters['year'];
+            if (!empty($filters['period'])) {
+                if ($filters['period'] === 'jan-jun') {
+                    $query->whereBetween('transaction_reviewers.created_at', [
+                        "{$year}-01-01 00:00:00",
+                        "{$year}-06-30 23:59:59"
+                    ]);
+                } elseif ($filters['period'] === 'jul-dec') {
+                    $query->whereBetween('transaction_reviewers.created_at', [
+                        "{$year}-07-01 00:00:00",
+                        "{$year}-12-31 23:59:59"
+                    ]);
+                }
+            } else {
+                $query->whereYear('transaction_reviewers.created_at', $year);
+            }
+        }
+
+        // Get counts
+        $totalReviews = (clone $query)->count();
+        $approvedCount = (clone $query)->where('transaction_reviewers.status', 'approved')->count();
+        $returnedCount = (clone $query)->where('transaction_reviewers.status', 're_submit')->count();
+        $pendingCount = (clone $query)->where('transaction_reviewers.status', 'pending')->count();
+
+        // Get reviewer breakdown
+        $reviewerBreakdown = (clone $query)
+            ->with('reviewer')
+            ->select('transaction_reviewers.reviewer_id', DB::raw('count(*) as total'),
+                DB::raw('sum(case when transaction_reviewers.status = "approved" then 1 else 0 end) as approved'),
+                DB::raw('sum(case when transaction_reviewers.status = "re_submit" then 1 else 0 end) as returned'),
+                DB::raw('sum(case when transaction_reviewers.status = "pending" then 1 else 0 end) as pending'))
+            ->groupBy('transaction_reviewers.reviewer_id')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        // Get recent reviews
+        $recentReviews = (clone $query)
+            ->with(['transaction', 'reviewer', 'transaction.workflow.transactionType'])
+            ->where('transaction_reviewers.status', '!=', 'pending')
+            ->orderBy('transaction_reviewers.reviewed_at', 'desc')
+            ->limit(20)
+            ->get();
+
+        // Get detailed reviewed transactions with timing information
+        $reviewedTransactions = (clone $query)
+            ->with([
+                'transaction',
+                'transaction.workflow.transactionType',
+                'transaction.creator',
+                'transaction.requestedByStaff',
+                'reviewer'
+            ])
+            ->whereIn('transaction_reviewers.status', ['approved', 're_submit'])
+            ->orderBy('transaction_reviewers.reviewed_at', 'desc')
+            ->limit(50)
+            ->get()
+            ->map(function ($review) {
+                $processingHours = null;
+                $isBeyondTime = false;
+
+                if ($review->created_at && $review->reviewed_at) {
+                    $processingHours = $review->created_at->diffInHours($review->reviewed_at);
+
+                    // Check if beyond due date (if due_date is set)
+                    if ($review->due_date && $review->reviewed_at > $review->due_date) {
+                        $isBeyondTime = true;
+                    }
+                }
+
+                return [
+                    'review' => $review,
+                    'processing_hours' => $processingHours,
+                    'is_beyond_time' => $isBeyondTime,
+                ];
+            });
+
+        return [
+            'total_reviews' => $totalReviews,
+            'approved_count' => $approvedCount,
+            'returned_count' => $returnedCount,
+            'pending_count' => $pendingCount,
+            'reviewer_breakdown' => $reviewerBreakdown,
+            'recent_reviews' => $recentReviews,
+            'reviewed_transactions' => $reviewedTransactions,
+        ];
     }
 }

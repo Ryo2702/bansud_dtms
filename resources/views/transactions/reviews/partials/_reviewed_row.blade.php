@@ -20,16 +20,7 @@
         @include('transactions.reviews.partials._requested_by', ['transaction' => $review->transaction])
     </td>
     <td class="px-4 py-3">
-        <div class="flex items-center gap-2">
-            @if ($review->transaction->originDepartment && $review->transaction->originDepartment->logo)
-                <div class="w-8 h-8 rounded-full ring-2 ring-gray-300 ring-offset-1 flex-shrink-0">
-                    <img src="{{ asset('storage/' . $review->transaction->originDepartment->logo) }}"
-                        alt="{{ $review->transaction->originDepartment->name ?? 'Department' }} Logo"
-                        class="rounded-full object-cover w-full h-full" />
-                </div>
-            @endif
-            <span class="font-medium text-sm">{{ $review->transaction->originDepartment->name ?? 'N/A' }}</span>
-        </div>
+        @include('transactions.reviews.partials._origin_department', ['review' => $review])
     </td>
     <td class="px-4 py-3">
         @include('transactions.reviews.partials._current_step', ['transaction' => $review->transaction])

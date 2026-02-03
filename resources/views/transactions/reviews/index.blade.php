@@ -107,7 +107,7 @@
                     ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
                     ['label' => 'Transaction Number', 'key' => 'transaction_code', 'sortable' => true],
                     ['label' => 'Transaction Type'],
-                    ['label' => 'Requested By'],
+                    ['label' => 'Requester'],
                     ['label' => 'Origin Department'],
                     ['label' => 'Workflow'],
                     ['label' => 'Current Step'],

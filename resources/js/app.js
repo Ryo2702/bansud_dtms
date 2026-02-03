@@ -59,7 +59,9 @@ import {
     Mail,
     ListFilter,
     List,
-    CheckCircle
+    CheckCircle,
+    UserPlus,
+    CornerUpLeft
 } from "lucide";
 
 createIcons({
@@ -120,7 +122,9 @@ createIcons({
         ListFilter,
         Inbox,
         List,
-        CheckCircle
+        CheckCircle,
+        UserPlus,
+        CornerUpLeft
     },
 });
 

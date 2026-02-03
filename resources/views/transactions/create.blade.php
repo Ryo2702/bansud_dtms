@@ -130,7 +130,7 @@
                                         class="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-1 whitespace-nowrap"
                                         title="Add New Staff">
                                         <i data-lucide="user-plus" class="w-4 h-4"></i>
-                                        <span class="hidden sm:inline">Add Staff</span>
+                                        <span class="hidden sm:inline">Add</span>
                                     </button>
                                 </div>
                                 @error('assign_staff_id')
@@ -147,182 +147,14 @@
                             <div class="border border-gray-300 rounded-lg overflow-hidden">
                                 <div class="p-3 max-h-64 overflow-y-auto" id="documentTagsContainer">
                                     <div class="space-y-2">
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Purchase Request (PR)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Purchase Request (PR)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Project Procurement Management Plan (PPMP)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Project Procurement Management Plan (PPMP)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Annual Procurement Plan (APP)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Annual Procurement Plan (APP)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="APP Supplement" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">APP Supplement</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Certificate of Availability of Funds (CAF)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Certificate of Availability of Funds (CAF)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Request for Quotation (RFQ)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Request for Quotation (RFQ)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Abstract of Quotation" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Abstract of Quotation</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Abstract of Bids" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Abstract of Bids</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Notice of Award" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Notice of Award</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Purchase Order (PO)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Purchase Order (PO)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Contract Agreement" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Contract Agreement</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Approved Contract" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Approved Contract</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Program of Work (POW)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Program of Work (POW)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Detailed Engineering Design" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Detailed Engineering Design</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Approved Budget for the Contract (ABC)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Approved Budget for the Contract (ABC)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Notice to Proceed" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Notice to Proceed</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Inspection and Acceptance Report (IAR)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Inspection and Acceptance Report (IAR)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Delivery Receipt" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Delivery Receipt</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Sales Invoice" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Sales Invoice</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Official Receipt" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Official Receipt</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Disbursement Voucher (DV)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Disbursement Voucher (DV)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Obligation Request and Status (ORS)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Obligation Request and Status (ORS)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Payroll Register" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Payroll Register</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Daily Time Record (DTR)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Daily Time Record (DTR)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Job Order Request" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Job Order Request</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Contract of Service" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Contract of Service</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Personal Data Sheet (PDS)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Personal Data Sheet (PDS)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Travel Order" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Travel Order</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Itinerary of Travel" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Itinerary of Travel</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Liquidation Report" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Liquidation Report</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Summary of Expenses" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Summary of Expenses</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Billing Statement" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Billing Statement</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Property Acknowledgement Receipt (PAR)" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Property Acknowledgement Receipt (PAR)</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Stock Card" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Stock Card</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Progress Billing" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Progress Billing</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Inspection Report" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Inspection Report</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Certificate of Completion" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Certificate of Completion</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Leave Application Form" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Leave Application Form</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Medical Certificate" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Medical Certificate</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Leave Ledger" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Leave Ledger</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Memorandum" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Memorandum</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Office Order" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Office Order</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Routing Slip" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Routing Slip</span>
-                                        </label>
-                                        <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                            <input type="checkbox" name="attached_documents[]" value="Sanggunian Resolution" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                            <span class="text-sm">Sanggunian Resolution</span>
-                                        </label>
+                                        @forelse($documentTags as $tag)
+                                            <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
+                                                <input type="checkbox" name="attached_documents[]" value="{{ $tag->name }}" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
+                                                <span class="text-sm">{{ $tag->name }}</span>
+                                            </label>
+                                        @empty
+                                            <p class="text-sm text-gray-500 text-center py-4">No document tags available</p>
+                                        @endforelse
                                     </div>
                                 </div>
                                 <div class="border-t border-gray-200 p-3">
@@ -518,13 +350,7 @@
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         required>
                         <option value="">Select a Role</option>
-                        <option value="Mayor">Mayor</option>
-                        <option value="Vice Mayor">Vice Mayor</option>
-                        <option value="City Councilor">City Councilor</option>
-                        <option value="Punong Barangay">Punong Barangay</option>
-                        <option value="Barangay Councilor">Barangay Councilor</option>
-                        <option value="City Administrator">City Administrator</option>
-                        <option value="Department Head">Department Head</option>
+                        <option value="Personnel">Personnel</option>
                         <option value="Staff">Staff</option>
                     </select>
                     <p id="staffRoleError" class="text-red-500 text-sm mt-1 hidden"></p>

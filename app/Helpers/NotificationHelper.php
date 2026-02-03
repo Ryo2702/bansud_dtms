@@ -27,7 +27,7 @@ class NotificationHelper
                 'actor_id' => $receiver->id,
                 'actor_department' => $receiver->department?->name,
                 'title' => 'Transaction Received',
-                'message' => "Your transaction {$transaction->transaction_code} has been received by {$receiver->name} from {$receiver->department?->name}.",
+                'message' => "Transaction {$transaction->transaction_code} has been received by {$receiver->name} at {$receiver->department?->name}.",
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
@@ -57,8 +57,8 @@ class NotificationHelper
                     'action_type' => 'received',
                     'actor_id' => $receiver->id,
                     'actor_department' => $receiver->department?->name,
-                    'title' => 'Transaction Update',
-                    'message' => "Transaction {$transaction->transaction_code} has been received by {$receiver->name} from {$receiver->department?->name}.",
+                    'title' => 'Transaction Update: Received',
+                    'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been received by {$receiver->name} at {$receiver->department?->name}.",
                     'is_read' => false,
                     'data' => [
                         'transaction_code' => $transaction->transaction_code,
@@ -71,7 +71,7 @@ class NotificationHelper
     }
 
     /**
-     * Create notification for transaction rejected
+     * Create notification for transaction returned for resubmission
      */
     public static function notifyTransactionRejected(Transaction $transaction, User $rejector, string $reason = null)
     {
@@ -81,25 +81,25 @@ class NotificationHelper
                 'user_id' => $transaction->creator->id,
                 'transaction_id' => $transaction->id,
                 'transaction_status' => $transaction->transaction_status,
-                'type' => 'rejected',
+                'type' => 'returned',
                 'priority' => $transaction->level_of_urgency,
-                'action_type' => 'rejected',
+                'action_type' => 'returned',
                 'actor_id' => $rejector->id,
                 'actor_department' => $rejector->department?->name,
-                'title' => 'Transaction Rejected',
-                'message' => "Your transaction {$transaction->transaction_code} has been rejected by @{$rejector->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
+                'title' => 'Transaction Returned for Resubmission',
+                'message' => "Transaction {$transaction->transaction_code} has been returned by {$rejector->name} from {$rejector->department?->name} and requires corrections." . ($reason ? " Reason: {$reason}" : ""),
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
                     'rejector_name' => $rejector->name,
                     'rejector_department' => $rejector->department?->name,
                     'reason' => $reason,
-                    'rejected_at' => now()->toDateTimeString(),
+                    'returned_at' => now()->toDateTimeString(),
                 ],
             ]);
 
             // Send email notification
-            self::sendEmailNotification($transaction->creator, $transaction, 'rejected', $rejector, $reason);
+            self::sendEmailNotification($transaction->creator, $transaction, 'returned', $rejector, $reason);
         }
 
         // Notify origin department head
@@ -108,13 +108,13 @@ class NotificationHelper
                 'user_id' => $transaction->originDepartment->head->id,
                 'transaction_id' => $transaction->id,
                 'transaction_status' => $transaction->transaction_status,
-                'type' => 'rejected',
+                'type' => 'returned',
                 'priority' => $transaction->level_of_urgency,
-                'action_type' => 'rejected',
+                'action_type' => 'returned',
                 'actor_id' => $rejector->id,
                 'actor_department' => $rejector->department?->name,
-                'title' => 'Transaction Rejected',
-                'message' => "Transaction {$transaction->transaction_code} from your department has been rejected by @{$rejector->department?->name}.",
+                'title' => 'Department Transaction Returned',
+                'message' => "Transaction {$transaction->transaction_code} from your department has been returned by {$rejector->name} at {$rejector->department?->name} for resubmission." . ($reason ? " Reason: {$reason}" : ""),
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
@@ -136,13 +136,13 @@ class NotificationHelper
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
                     'transaction_status' => $transaction->transaction_status,
-                    'type' => 'rejected',
+                    'type' => 'returned',
                     'priority' => $transaction->level_of_urgency,
-                    'action_type' => 'rejected',
+                    'action_type' => 'returned',
                     'actor_id' => $rejector->id,
                     'actor_department' => $rejector->department?->name,
-                    'title' => 'Transaction Rejected',
-                    'message' => "Transaction {$transaction->transaction_code} has been rejected by @{$rejector->department?->name}.",
+                    'title' => 'Transaction Update: Returned',
+                    'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been returned by {$rejector->name} at {$rejector->department?->name} for corrections and resubmission.",
                     'is_read' => false,
                 ]);
             }
@@ -169,7 +169,7 @@ class NotificationHelper
                     'actor_id' => $canceller->id,
                     'actor_department' => $canceller->department?->name,
                     'title' => 'Transaction Cancelled',
-                    'message' => "Transaction {$transaction->transaction_code} has been cancelled by {$canceller->name} from {$canceller->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
+                    'message' => "Transaction {$transaction->transaction_code} has been cancelled by {$canceller->name} at {$canceller->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
                     'is_read' => false,
                     'data' => [
                         'transaction_code' => $transaction->transaction_code,
@@ -198,8 +198,8 @@ class NotificationHelper
                 'action_type' => 'cancelled',
                 'actor_id' => $canceller->id,
                 'actor_department' => $canceller->department?->name,
-                'title' => 'Transaction Cancelled',
-                'message' => "Transaction {$transaction->transaction_code} from your department has been cancelled.",
+                'title' => 'Department Transaction Cancelled',
+                'message' => "Transaction {$transaction->transaction_code} from your department has been cancelled by {$canceller->name} at {$canceller->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
                 'is_read' => false,
                 'data' => [
                     'reason' => $reason,
@@ -213,6 +213,13 @@ class NotificationHelper
      */
     public static function notifyNewReview(Transaction $transaction, User $reviewer, $reviewerRecord = null)
     {
+        $urgencyLabel = match($transaction->level_of_urgency) {
+            'highly_urgent' => 'HIGHLY URGENT',
+            'urgent' => 'URGENT',
+            default => ''
+        };
+        $urgencyPrefix = $urgencyLabel ? "[{$urgencyLabel}] " : '';
+
         Notification::create([
             'user_id' => $reviewer->id,
             'transaction_id' => $transaction->id,
@@ -223,7 +230,7 @@ class NotificationHelper
             'actor_id' => $transaction->created_by,
             'actor_department' => $transaction->originDepartment?->name,
             'title' => 'New Transaction for Review',
-            'message' => "You have a new {$transaction->level_of_urgency} transaction {$transaction->transaction_code} from {$transaction->originDepartment?->name} awaiting your review.",
+            'message' => "{$urgencyPrefix}Transaction {$transaction->transaction_code} from {$transaction->originDepartment?->name} is now pending your review (Step {$transaction->current_workflow_step} of {$transaction->total_workflow_steps}).",
             'is_read' => false,
             'data' => [
                 'transaction_code' => $transaction->transaction_code,
@@ -254,7 +261,7 @@ class NotificationHelper
                 'actor_id' => $approver->id,
                 'actor_department' => $approver->department?->name,
                 'title' => 'Transaction Approved',
-                'message' => "Your transaction {$transaction->transaction_code} has been approved by {$approver->name} from {$approver->department?->name}.",
+                'message' => "Transaction {$transaction->transaction_code} has been approved by {$approver->name} at {$approver->department?->name} (Step {$transaction->current_workflow_step} of {$transaction->total_workflow_steps}).",
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
@@ -279,8 +286,8 @@ class NotificationHelper
                 'type' => 'completed',
                 'priority' => $transaction->level_of_urgency,
                 'action_type' => 'completed',
-                'title' => 'Transaction Completed',
-                'message' => "Your transaction {$transaction->transaction_code} has been completed successfully!",
+                'title' => 'Transaction Completed Successfully',
+                'message' => "Good news! Transaction {$transaction->transaction_code} has completed all review steps and is now ready for your confirmation.",
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
@@ -304,7 +311,7 @@ class NotificationHelper
                     'priority' => $transaction->level_of_urgency,
                     'action_type' => 'completed',
                     'title' => 'Transaction Completed',
-                    'message' => "Transaction {$transaction->transaction_code} that you reviewed has been completed.",
+                    'message' => "Transaction {$transaction->transaction_code} you previously reviewed has successfully completed all workflow steps.",
                     'is_read' => false,
                 ]);
             }
@@ -330,8 +337,8 @@ class NotificationHelper
             'action_type' => 'overdue',
             'actor_id' => $reviewer->id,
             'actor_department' => $reviewer->department?->name,
-            'title' => 'Transaction Overdue',
-            'message' => "URGENT: Transaction {$transaction->transaction_code} is overdue by {$hoursOverdue} hours and requires immediate attention!",
+            'title' => 'URGENT: Transaction Overdue',
+            'message' => "⚠️ IMMEDIATE ACTION REQUIRED: Transaction {$transaction->transaction_code} is overdue by {$hoursOverdue} hours and needs your review NOW!",
             'is_read' => false,
             'data' => [
                 'transaction_code' => $transaction->transaction_code,
@@ -438,8 +445,8 @@ class NotificationHelper
                 'action_type' => 'created',
                 'actor_id' => $transaction->created_by,
                 'actor_department' => $transaction->creator?->department?->name,
-                'title' => 'Transaction Created For You',
-                'message' => "{$transaction->creator?->name} has created a transaction ({$transaction->transaction_code}) on your behalf.",
+                'title' => 'Transaction Created on Your Behalf',
+                'message' => "{$transaction->creator?->name} has created transaction {$transaction->transaction_code} for you. Workflow: {$transaction->workflow?->transactionType?->name}.",
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
