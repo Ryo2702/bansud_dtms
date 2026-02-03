@@ -54,9 +54,30 @@
             <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
             Review
         </a>
+        
+        {{-- Skip button (only for heads/admins if workflow allows) --}}
+        @if((auth()->user()->isHead() || auth()->user()->isAdmin()) && 
+            $review->transaction->workflow->allowsSkipping() && 
+            $review->transaction->workflow->canSkipStep($review->transaction->current_workflow_step))
+            <button type="button"
+                onclick="document.getElementById('skipModal{{ $review->id }}').showModal()"
+                class="btn btn-sm btn-warning" 
+                title="Skip this step">
+                <i data-lucide="fast-forward" class="w-4 h-4 mr-1"></i>
+                Skip
+            </button>
+        @endif
     @endif
     <a href="{{ route('transactions.reviews.show', $review) }}"
         class="btn btn-sm btn-ghost" title="View Review Details">
         <i data-lucide="eye" class="w-4 h-4"></i>
     </a>
 </div>
+
+{{-- Include skip modal if applicable --}}
+@if($review->status === 'pending' && 
+    (auth()->user()->isHead() || auth()->user()->isAdmin()) && 
+    $review->transaction->workflow->allowsSkipping() && 
+    $review->transaction->workflow->canSkipStep($review->transaction->current_workflow_step))
+    @include('transactions.reviews.partials._skip_modal', ['review' => $review])
+@endif

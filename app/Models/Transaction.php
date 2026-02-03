@@ -262,7 +262,7 @@ class Transaction extends Model
     }
 
     //transactionn tracking number
-    public static function generateTransactionCode(string $prefix = 'TTN'){
+    public static function generateTransactionCode(string $prefix = 'DTN'){
         $date = now()->format('Ymd');
         $random = strtoupper(substr(uniqid(), -4));
         $count = static::whereDate('created_at', today())->count() + 1;

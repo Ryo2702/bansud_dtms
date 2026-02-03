@@ -12,6 +12,14 @@ class Workflow extends Model
         'difficulty',
         'workflow_config',
         'origin_departments',
+        'expected_processing_time',
+        'beyond_processing_threshold',
+        'overdue_threshold',
+        'allow_step_skipping',
+        'is_custom_workflow',
+        'created_by_head_id',
+        'skippable_steps',
+        'skip_conditions',
         'is_default',
         'status',
         'is_archived'
@@ -20,6 +28,13 @@ class Workflow extends Model
     protected $casts = [
         'workflow_config' => 'array',
         'origin_departments' => 'array',
+        'expected_processing_time' => 'integer',
+        'beyond_processing_threshold' => 'integer',
+        'overdue_threshold' => 'integer',
+        'allow_step_skipping' => 'boolean',
+        'is_custom_workflow' => 'boolean',
+        'skippable_steps' => 'array',
+        'skip_conditions' => 'array',
         'is_default' => 'boolean',
         'status' => 'boolean',
         'is_archived' => 'boolean'
@@ -198,5 +213,89 @@ class Workflow extends Model
             $syncData[$tagId] = ['is_required' => $isRequired];
         }
         $this->documentTags()->sync($syncData);
+    }
+
+    /**
+     * Check if step skipping is allowed for this workflow
+     */
+    public function allowsSkipping(): bool
+    {
+        return $this->allow_step_skipping === true;
+    }
+
+    /**
+     * Check if a specific step can be skipped
+     */
+    public function canSkipStep(int $stepNumber): bool
+    {
+        if (!$this->allowsSkipping()) {
+            return false;
+        }
+
+        $skippableSteps = $this->skippable_steps ?? [];
+        return in_array($stepNumber, $skippableSteps);
+    }
+
+    /**
+     * Get skip conditions for a specific step
+     */
+    public function getSkipConditions(int $stepNumber): ?array
+    {
+        $conditions = $this->skip_conditions ?? [];
+        $stepKey = "step_{$stepNumber}";
+        
+        return $conditions[$stepKey] ?? null;
+    }
+
+    /**
+     * Check if skip conditions are met for a step
+     */
+    public function canSkipStepWithConditions(int $stepNumber, array $context = []): bool
+    {
+        if (!$this->canSkipStep($stepNumber)) {
+            return false;
+        }
+
+        $conditions = $this->getSkipConditions($stepNumber);
+        if (!$conditions) {
+            return true; // No conditions means can skip
+        }
+
+        // Check urgency condition
+        if (isset($conditions['allowed_urgency'])) {
+            $urgency = $context['urgency'] ?? 'normal';
+            if (!in_array($urgency, $conditions['allowed_urgency'])) {
+                return false;
+            }
+        }
+
+        // Check authority level
+        if (isset($conditions['min_authority_level'])) {
+            $userLevel = $context['user_level'] ?? 'staff';
+            $requiredLevel = $conditions['min_authority_level'];
+            
+            $levels = ['staff' => 1, 'head' => 2, 'admin' => 3];
+            if (($levels[$userLevel] ?? 0) < ($levels[$requiredLevel] ?? 0)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Get the department head who created this custom workflow
+     */
+    public function createdByHead()
+    {
+        return $this->belongsTo(User::class, 'created_by_head_id');
+    }
+
+    /**
+     * Check if this is a custom workflow
+     */
+    public function isCustomWorkflow(): bool
+    {
+        return $this->is_custom_workflow === true;
     }
 }

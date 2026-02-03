@@ -416,11 +416,36 @@ class TransactionReviewerController extends Controller
             $documentAttachments = array_merge($documentAttachments, array_filter($otherDocs));
         }
 
+        // Calculate processing time and status
+        $actionTakenAt = now();
+        $actualProcessingMinutes = null;
+        $processingTimeStatus = null;
+
+        if ($reviewer->started_processing_at) {
+            $actualProcessingMinutes = $reviewer->started_processing_at->diffInMinutes($actionTakenAt);
+            $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
+
+            // Determine status based on workflow thresholds
+            $workflow = $reviewer->transaction->workflow;
+            $beyondThreshold = $workflow->beyond_processing_threshold ?? 60;
+
+            if ($actualProcessingMinutes <= $expectedMinutes) {
+                $processingTimeStatus = 'on_time';
+            } elseif ($actualProcessingMinutes <= $beyondThreshold) {
+                $processingTimeStatus = 'beyond_processing';
+            } else {
+                $processingTimeStatus = 'overdue';
+            }
+        }
+
         // Update the reviewer record
         $reviewer->update([
             'status' => 'approved',
             'action_type' => $validated['action_type'],
             'reviewed_at' => now(),
+            'action_taken_at' => $actionTakenAt,
+            'actual_processing_minutes' => $actualProcessingMinutes,
+            'processing_time_status' => $processingTimeStatus,
             'remarks' => $validated['remarks'] ?? null,
             'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
         ]);
@@ -559,20 +584,6 @@ class TransactionReviewerController extends Controller
     }
 
     /**
-     * Calculate due date based on process time configuration
-     */
-    protected function calculateDueDate(int $value, string $unit, ?\Carbon\Carbon $startAt = null): \Carbon\Carbon
-    {
-        $start = $startAt ?: now();
-
-        return match ($unit) {
-            'hours' => $start->copy()->addHours($value),
-            'weeks' => $start->copy()->addWeeks($value),
-            default => $start->copy()->addDays($value),
-        };
-    }
-
-    /**
      * Return the transaction for resubmission
      */
     public function reject(Request $request, TransactionReviewer $reviewer)
@@ -601,11 +612,36 @@ class TransactionReviewerController extends Controller
             'resubmission_deadline' => 'nullable|date|after:today',
         ]);
 
+        // Calculate processing time and status
+        $actionTakenAt = now();
+        $actualProcessingMinutes = null;
+        $processingTimeStatus = null;
+
+        if ($reviewer->started_processing_at) {
+            $actualProcessingMinutes = $reviewer->started_processing_at->diffInMinutes($actionTakenAt);
+            $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
+
+            // Determine status based on workflow thresholds
+            $workflow = $reviewer->transaction->workflow;
+            $beyondThreshold = $workflow->beyond_processing_threshold ?? 60;
+
+            if ($actualProcessingMinutes <= $expectedMinutes) {
+                $processingTimeStatus = 'on_time';
+            } elseif ($actualProcessingMinutes <= $beyondThreshold) {
+                $processingTimeStatus = 'beyond_processing';
+            } else {
+                $processingTimeStatus = 'overdue';
+            }
+        }
+
         // Update the reviewer record with resubmission details
         $reviewer->update([
             'status' => 're_submit',
             'action_type' => $validated['action_type'],
             'reviewed_at' => now(),
+            'action_taken_at' => $actionTakenAt,
+            'actual_processing_minutes' => $actualProcessingMinutes,
+            'processing_time_status' => $processingTimeStatus,
             'rejection_reason' => $validated['rejection_reason'],
             'rejection_reason_category' => $validated['rejection_reason_category'],
             'resubmission_deadline' => $validated['resubmission_deadline'] ?? null,
@@ -912,6 +948,15 @@ class TransactionReviewerController extends Controller
             'received_at' => now(),
         ];
 
+        // Start processing timer when transaction is received
+        if ($validated['received_status'] === 'received') {
+            $updates['started_processing_at'] = now();
+
+            // Get expected processing time from workflow
+            $workflow = $transaction->workflow;
+            $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
+        }
+
         if ($validated['received_status'] === 'received' && $currentStep) {
             $updates['due_date'] = $this->calculateDueDate(
                 $currentStep['process_time_value'] ?? 3,
@@ -933,7 +978,7 @@ class TransactionReviewerController extends Controller
 
         $receiverName = $receivedBy === $user->id ? 'you' : User::find($receivedBy)->name ?? 'the selected staff';
         $message = $validated['received_status'] === 'received'
-            ? "Transaction marked as received by {$receiverName} successfully. Timer started."
+            ? "Transaction marked as received by {$receiverName} successfully."
             : 'Transaction marked as not received.';
 
         return back()->with('success', $message);
@@ -996,13 +1041,21 @@ class TransactionReviewerController extends Controller
                     'received_at' => now(),
                 ];
 
-                if ($validated['received_status'] === 'received' && $nextStepConfig) {
-                    $updates['due_date'] = $this->calculateDueDate(
-                        $nextStepConfig['process_time_value'] ?? 3,
-                        $nextStepConfig['process_time_unit'] ?? 'days',
-                        $updates['received_at']
-                    );
-                    $updates['is_overdue'] = false;
+                if ($validated['received_status'] === 'received') {
+                    $updates['started_processing_at'] = now();
+
+                    // Get expected processing time from workflow
+                    $workflow = $transaction->workflow;
+                    $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
+
+                    if ($nextStepConfig) {
+                        $updates['due_date'] = $this->calculateDueDate(
+                            $nextStepConfig['process_time_value'] ?? 3,
+                            $nextStepConfig['process_time_unit'] ?? 'days',
+                            $updates['received_at']
+                        );
+                        $updates['is_overdue'] = false;
+                    }
                 }
 
                 $nextReviewer->update($updates);
@@ -1048,7 +1101,12 @@ class TransactionReviewerController extends Controller
             'received_status' => 'received',
             'received_by' => $user->id,
             'received_at' => now(),
+            'started_processing_at' => now(),
         ];
+
+        // Get expected processing time from workflow
+        $workflow = $transaction->workflow;
+        $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
 
         if ($currentStep) {
             $updates['due_date'] = $this->calculateDueDate(
@@ -1061,6 +1119,133 @@ class TransactionReviewerController extends Controller
 
         $reviewer->update($updates);
 
-        return back()->with('success', 'Transaction resubmitted successfully. Review timer started.');
+        return back()->with('success', 'Transaction resubmitted successfully.');
+    }
+
+    /**
+     * Skip a review step
+     */
+    public function skip(Request $request, TransactionReviewer $reviewer)
+    {
+        // Ensure the current user is authorized (must be head or have authority)
+        $user = $request->user();
+        if (!$user->isHead() && !$user->isAdmin()) {
+            return back()->with('error', 'Only department heads or admins can skip review steps.');
+        }
+
+        // Ensure the review is still pending
+        if ($reviewer->status !== 'pending') {
+            return back()->with('error', 'This review has already been processed.');
+        }
+
+        $transaction = $reviewer->transaction;
+        $workflow = $transaction->workflow;
+
+        // Check if workflow allows skipping
+        if (!$workflow->allowsSkipping()) {
+            return back()->with('error', 'Step skipping is not allowed for this workflow.');
+        }
+
+        // Check if this specific step can be skipped
+        $currentStep = $transaction->current_workflow_step;
+        if (!$workflow->canSkipStep($currentStep)) {
+            return back()->with('error', 'This step cannot be skipped according to workflow rules.');
+        }
+
+        $validated = $request->validate([
+            'skip_reason' => 'required|string|max:1000',
+            'skip_category' => 'required|in:urgent_priority,reviewer_unavailable,not_applicable,emergency_bypass,delegated_authority,technical_issue,pre_approved,duplicate_review,temporary_skip,other',
+        ]);
+
+        // Check skip conditions
+        $context = [
+            'urgency' => $transaction->level_of_urgency,
+            'user_level' => $user->isAdmin() ? 'admin' : ($user->isHead() ? 'head' : 'staff'),
+        ];
+
+        if (!$workflow->canSkipStepWithConditions($currentStep, $context)) {
+            return back()->with('error', 'Skip conditions are not met for this step.');
+        }
+
+        // Mark reviewer as skipped
+        $reviewer->update([
+            'status' => 'skipped',
+            'action_type' => 'skip',
+            'was_skipped' => true,
+            'skipped_by' => $user->id,
+            'skipped_at' => now(),
+            'skip_reason' => $validated['skip_reason'],
+            'skip_category' => $validated['skip_category'],
+        ]);
+
+        // Move to next step
+        $transaction->increment('current_workflow_step');
+
+        // Create next reviewer if not at end
+        $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
+        $nextStepIndex = $transaction->current_workflow_step - 1;
+
+        if (isset($steps[$nextStepIndex])) {
+            $nextStep = $steps[$nextStepIndex];
+
+            // Find the reviewer for the next step
+            $nextReviewerId = $nextStep['reviewer_id'] ?? null;
+            if ($nextReviewerId) {
+                TransactionReviewer::create([
+                    'transaction_id' => $transaction->id,
+                    'reviewer_id' => $nextReviewerId,
+                    'department_id' => $nextStep['department_id'],
+                    'requested_by' => $transaction->requested_by ?? $transaction->created_by,
+                    'status' => 'pending',
+                    'due_date' => $this->calculateDueDate(
+                        $nextStep['process_time_value'] ?? 3,
+                        $nextStep['process_time_unit'] ?? 'days'
+                    ),
+                    'iteration_number' => $transaction->revision_number,
+                ]);
+
+                // Send notification to next reviewer
+                $nextReviewer = User::find($nextReviewerId);
+                if ($nextReviewer) {
+                    NotificationHelper::notifyNewReview($transaction, $nextReviewer);
+                }
+            }
+        } else {
+            // Workflow completed
+            $transaction->update([
+                'transaction_status' => 'completed',
+                'completed_at' => now(),
+                'current_state' => 'completed',
+            ]);
+        }
+
+        // Log the skip action
+        TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $transaction->current_state,
+            'to_state' => isset($steps[$nextStepIndex]) ? 'pending_next_step' : 'completed',
+            'action' => 'skip_step',
+            'action_by' => $user->id,
+            'remarks' => "Step {$currentStep} skipped: {$validated['skip_reason']} (Category: {$validated['skip_category']})",
+        ]);
+
+        return redirect()->route('transactions.reviews.index')
+            ->with('success', 'Review step skipped successfully. Transaction moved to next step.');
+    }
+
+    /**
+     * Calculate due date based on process time
+     */
+    protected function calculateDueDate(int $value, string $unit, ?\Carbon\Carbon $startDate = null): \Carbon\Carbon
+    {
+        $date = $startDate ?? now();
+
+        return match($unit) {
+            'minutes' => $date->copy()->addMinutes($value),
+            'hours' => $date->copy()->addHours($value),
+            'days' => $date->copy()->addDays($value),
+            'weeks' => $date->copy()->addWeeks($value),
+            default => $date->copy()->addDays($value),
+        };
     }
 }

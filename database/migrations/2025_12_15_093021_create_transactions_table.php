@@ -25,7 +25,6 @@ return new class extends Migration
             $table->enum('transaction_status', ['draft', 'in_progress', 'completed', 'cancelled', 'overdue'])->default('in_progress');
             $table->enum('receiving_status', ['pending', 'received', 'not_received'])->nullable();
 
-            // Current state: pending_{dept}_review, returned_to_{dept}, completed, cancelled
             $table->string('current_state')->default('pending');
             $table->integer('revision_number')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users');
@@ -42,15 +41,6 @@ return new class extends Migration
             $table->json('workflow_history')->nullable();
             $table->json('workflow_snapshot')->nullable();
 
-            // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
-            // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
-            // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
-            // Detailed Engineering Design, Approved Budget for the Contract (ABC), Notice to Proceed, Inspection and Acceptance Report (IAR),
-            // Delivery Receipt, Sales Invoice, Official Receipt, Disbursement Voucher (DV), Obligation Request and Status (ORS),
-            // Payroll Register, Daily Time Record (DTR), Job Order Request, Contract of Service, Personal Data Sheet (PDS),
-            // Travel Order, Itinerary of Travel, Liquidation Report, Summary of Expenses, Billing Statement,
-            // Property Acknowledgement Receipt (PAR), Stock Card, Progress Billing, Inspection Report, Certificate of Completion,
-            // Leave Application Form, Medical Certificate, Leave Ledger, Memorandum, Office Order, Routing Slip, Sanggunian Resolution
             $table->json('custom_document_attach')->nullable();
             $table->timestamps();
 
@@ -65,17 +55,17 @@ return new class extends Migration
             $table->foreignId('reviewer_id')->constrained('users');
             $table->foreignId('department_id')->constrained('departments');
             $table->foreignId('requested_by')->required()->constrained('users');
-            $table->enum('status', ['pending', 're_submit', 'return_to_orginating', 'approved', 'cancelled'])->default('pending');
+            $table->enum('status', ['pending', 're_submit', 'return_to_orginating', 'approved', 'cancelled', 'skipped'])->default('pending');
             $table->enum('action_type', [
-                'review',           // Checks correctness without assuming liability
-                'validate',         // Confirms compliance with rules, plans, or law
-                'approve',          // Exercises legal authority. This is a binding signature
-                'certify',          // Attests to a specific fact (funds, delivery, inspection)
-                'return_revision',  // Sends document back with findings; keeps it alive
-                'resubmit',          // Re-enters the approval path after corrections
+                'review',
+                'validate',
+                'approve',
+                'certify',
+                'return_revision',
+                'resubmit',
+                'skip',
             ])->nullable();
 
-            // Add remarks field
             $table->text('remarks')->nullable();
             $table->timestamp('due_date');
             $table->boolean('is_overdue')->default(0);
@@ -87,11 +77,39 @@ return new class extends Migration
             $table->foreignId('received_by_staff_id')->nullable()->constrained('assign_staff')->nullOnDelete();
             $table->timestamp('received_at')->nullable();
 
+            // Processing time tracking
+            $table->timestamp('started_processing_at')->nullable(); // When reviewer actually started working
+            $table->timestamp('action_taken_at')->nullable(); // When approve/reject action was taken
+            $table->integer('expected_processing_minutes')->default(30); // Expected time to process (from workflow config)
+            $table->integer('actual_processing_minutes')->nullable(); // Calculated: action_taken_at - started_processing_at
+            $table->enum('processing_time_status', ['on_time', 'beyond_processing', 'overdue'])->nullable();
+
+            // Skip tracking with categories
+            $table->boolean('was_skipped')->default(false);
+            $table->foreignId('skipped_by')->nullable()->constrained('users');
+            $table->timestamp('skipped_at')->nullable();
+            $table->text('skip_reason')->nullable();
+            $table->enum('skip_category', [
+                'urgent_priority',           // Urgent transaction, need to expedite
+                'reviewer_unavailable',      // Assigned reviewer is unavailable
+                'not_applicable',            // Step not applicable for this transaction
+                'emergency_bypass',          // Emergency situation requiring bypass
+                'delegated_authority',       // Authority delegated to next level
+                'technical_issue',           // System/technical issues
+                'pre_approved',              // Already pre-approved by management
+                'duplicate_review',          // Already reviewed in previous step
+                'temporary_skip',            // Will return to this step later
+                'other'
+            ])->nullable();
+            $table->boolean('returned_after_skip')->default(false);
+            $table->timestamp('returned_at')->nullable();
+            $table->foreignId('return_approved_by')->nullable()->constrained('users');
+
             $table->timestamps();
 
             $table->integer('iteration_number')->default(1);
             $table->text('rejection_reason')->nullable();
-                        $table->enum('rejection_reason_category', [
+            $table->enum('rejection_reason_category', [
                 'incomplete_documents',
                 'incorrect_information',
                 'missing_signatures',
@@ -103,21 +121,15 @@ return new class extends Migration
             ])->nullable();
             $table->timestamp('resubmission_deadline')->nullable();
             $table->foreignId('previous_reviewer_id')->nullable()->references('id')->on('users');
-            // Valid values: Purchase Request (PR), Project Procurement Management Plan (PPMP), Annual Procurement Plan (APP),
-            // APP Supplement, Certificate of Availability of Funds (CAF), Request for Quotation (RFQ), Abstract of Quotation,
-            // Abstract of Bids, Notice of Award, Purchase Order (PO), Contract Agreement, Approved Contract, Program of Work (POW),
-            // Detailed Engineering Design, Approved Budget for the Contract (ABC), Notice to Proceed, Inspection and Acceptance Report (IAR),
-            // Delivery Receipt, Sales Invoice, Official Receipt, Disbursement Voucher (DV), Obligation Request and Status (ORS),
-            // Payroll Register, Daily Time Record (DTR), Job Order Request, Contract of Service, Personal Data Sheet (PDS),
-            // Travel Order, Itinerary of Travel, Liquidation Report, Summary of Expenses, Billing Statement,
-            // Property Acknowledgement Receipt (PAR), Stock Card, Progress Billing, Inspection Report, Certificate of Completion,
-            // Leave Application Form, Medical Certificate, Leave Ledger, Memorandum, Office Order, Routing Slip, Sanggunian Resolution
             $table->json('custom_document_attach')->nullable();
 
             $table->index(['transaction_id', 'status']);
             $table->index(['is_overdue', 'status']);
             $table->index('due_date');
             $table->index('received_status');
+            $table->index('processing_time_status');
+            $table->index('was_skipped');
+            $table->index('skip_category');
         });
 
         Schema::create('transaction_logs', function (Blueprint $table) {
@@ -125,7 +137,7 @@ return new class extends Migration
             $table->foreignId('transaction_id')->constrained('transactions');
             $table->string('from_state');
             $table->string('to_state');
-            $table->string('action'); // approve, reject, resubmit, cancel
+            $table->string('action');
             $table->foreignId('action_by')->constrained('users');
             $table->text('remarks')->nullable();
             $table->timestamps();

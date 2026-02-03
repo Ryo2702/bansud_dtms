@@ -116,14 +116,14 @@
                     </li>
                 @else
                     <li class="px-3 pt-4 pb-2">
-                        <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">My Transactions</span>
+                        <span class="text-white/70 text-xs font-semibold uppercase tracking-wider">Transactions</span>
                     </li>
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.create') }}"
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.create' ? 'bg-white/20' : '' }}">
                             <i data-lucide="file-text" class="w-5 h-5"></i>
-                            <span>Create Transactions</span>
+                            <span>Create Documents</span>
                         </a>
                     </li>
 
@@ -131,7 +131,7 @@
                         <a href="{{ route('transactions.list') }}"
                             class="flex items-center gap-3 p-3 rounded-lg text-white hover:bg-white/10 {{ request()->route()->getName() === 'transactions.list' ? 'bg-white/20' : '' }}">
                             <i data-lucide="folder-open" class="w-5 h-5"></i>
-                            <span>Transactions</span>
+                            <span>Document Tracking</span>
                             @php
                                 $myTransactionsCount = \App\Models\Transaction::where('created_by', $user->id)
                                     ->where('transaction_status', 'in_progress')

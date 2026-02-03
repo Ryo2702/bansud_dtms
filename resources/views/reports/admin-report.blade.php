@@ -125,12 +125,14 @@
                 </select>
             </div>
 
-            {{-- Beyond Time Filter --}}
+            {{-- Process Status Filter --}}
             <div>
-                <label for="beyond_time" class="block text-sm font-medium text-gray-700 mb-1">Beyond Time Processing</label>
-                <select name="beyond_time" id="beyond_time" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                    <option value="">All Transactions</option>
-                    <option value="yes" {{ request('beyond_time') == 'yes' ? 'selected' : '' }}>Overdue Only</option>
+                <label for="process_status" class="block text-sm font-medium text-gray-700 mb-1">Process Status</label>
+                <select name="process_status" id="process_status" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">All Status</option>
+                    <option value="on_time" {{ request('process_status') == 'on_time' ? 'selected' : '' }}>On Time</option>
+                    <option value="beyond_process" {{ request('process_status') == 'beyond_process' ? 'selected' : '' }}>Beyond Process</option>
+                    <option value="overdue" {{ request('process_status') == 'overdue' ? 'selected' : '' }}>Overdue</option>
                 </select>
             </div>
 
@@ -180,10 +182,12 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transaction Code</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offices Involved</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created By</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Beyond Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Process Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Overall Process Time</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created At</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Updated At</th>
                         </tr>
@@ -209,9 +213,11 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transaction Code</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offices Involved</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Beyond Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Process Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Overall Process Time</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested By</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created At</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewed At</th>
@@ -312,7 +318,7 @@ document.addEventListener('DOMContentLoaded', function() {
             requested_by: document.getElementById('requested_by').value,
             year: document.getElementById('year').value,
             period: document.getElementById('period').value,
-            beyond_time: document.getElementById('beyond_time').value
+            process_status: document.getElementById('process_status').value
         };
 
         // Show loading
@@ -432,13 +438,25 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.innerHTML = transactions.map(tx => {
             const badgeClass = statusBadges[tx.status] || 'bg-gray-100 text-gray-800';
             const statusLabel = statusLabels[tx.status] || tx.status;
+            const officesInvolved = tx.offices_involved && tx.offices_involved.length > 0
+                ? tx.offices_involved.join(', ')
+                : 'N/A';
+
+            const processStatusBadge = {
+                'on_time': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>',
+                'beyond_process': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Beyond Process</span>',
+                'overdue': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>'
+            };
 
             return `
                 <tr class="hover:bg-gray-50">
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.id}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${tx.transaction_code}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.type || 'N/A'}</td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.department || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.origin_department || tx.department || 'N/A'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-900">
+                        <div class="max-w-xs truncate" title="${officesInvolved}">${officesInvolved}</div>
+                    </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.created_by || 'N/A'}</td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">
@@ -446,7 +464,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         </span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                        ${tx.is_beyond_time ? '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>' : '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>'}
+                        ${processStatusBadge[tx.process_status] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <span class="font-semibold">${tx.processing_time || 'N/A'}</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${tx.created_at || 'N/A'}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${tx.updated_at || 'N/A'}</td>
@@ -475,26 +496,44 @@ document.addEventListener('DOMContentLoaded', function() {
             approved: 'bg-green-100 text-green-800'
         };
 
-        tbody.innerHTML = reviews.map(review => `
-            <tr class="hover:bg-gray-50">
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.id}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${review.transaction_code}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.type || 'N/A'}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.reviewer || 'N/A'}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.department || 'N/A'}</td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadgeClasses[review.status] || 'bg-gray-100 text-gray-800'}">
-                        ${review.status_label || review.status}
-                    </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                    ${review.is_beyond_time ? '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>' : '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>'}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.requested_by || 'N/A'}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${review.created_at || 'N/A'}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${review.reviewed_at || 'N/A'}</td>
-            </tr>
-        `).join('');
+        const processStatusBadge = {
+            'on_time': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>',
+            'beyond_process': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Beyond Process</span>',
+            'overdue': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>'
+        };
+
+        tbody.innerHTML = reviews.map(review => {
+            const officesInvolved = review.offices_involved && review.offices_involved.length > 0
+                ? review.offices_involved.join(', ')
+                : 'N/A';
+
+            return `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.id}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${review.transaction_code}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.type || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.reviewer || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.origin_department || review.department || 'N/A'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-900">
+                        <div class="max-w-xs truncate" title="${officesInvolved}">${officesInvolved}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadgeClasses[review.status] || 'bg-gray-100 text-gray-800'}">
+                            ${review.status_label || review.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        ${processStatusBadge[review.process_status] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <span class="font-semibold">${review.processing_time || 'N/A'}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.requested_by || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${review.created_at || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${review.reviewed_at || 'N/A'}</td>
+                </tr>
+            `;
+        }).join('');
 
         table.classList.remove('hidden');
     }

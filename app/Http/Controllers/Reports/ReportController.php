@@ -98,7 +98,7 @@ class ReportController extends Controller
         if ($reportType === 'created') {
             // Get created transactions
             $query = Transaction::query()
-                ->with(['creator', 'workflow.transactionType', 'department', 'requestedByStaff', 'reviewers']);
+                ->with(['creator', 'workflow.transactionType', 'department', 'originDepartment', 'requestedByStaff', 'reviewers']);
 
             // Apply filters
             $query = $this->applyFilters($query, $filters, false);
@@ -114,29 +114,56 @@ class ReportController extends Controller
                         })
                         ->isNotEmpty();
 
+                    // Get offices involved from workflow steps
+                    $officesInvolved = [];
+                    if ($tx->workflow && $tx->workflow->workflow_config && isset($tx->workflow->workflow_config['steps'])) {
+                        // Extract department names from workflow_config steps
+                        foreach ($tx->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+
+                    // Calculate process status
+                    $processStatus = $this->calculateProcessStatus($tx);
+
+                    // Calculate processing time
+                    $processingTime = $this->calculateOverallProcessingTime($tx);
+
                     return [
                         'id' => $tx->id,
                         'transaction_code' => $tx->transaction_code,
                         'type' => $tx->workflow?->transactionType?->name,
                         'department' => $tx->department?->name,
+                        'origin_department' => $tx->originDepartment?->name ?? $tx->department?->name,
+                        'offices_involved' => $officesInvolved,
                         'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
                         'status' => $tx->transaction_status,
+                        'process_status' => $processStatus,
+                        'processing_time' => $processingTime,
                         'is_beyond_time' => $isBeyondTime,
                         'created_at' => $tx->created_at?->format('M d, Y H:i'),
                         'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
                     ];
                 });
 
+            // Collect transaction objects for processing time calculation
+            $txObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
+            $processingTime = $this->getProcessingTimeData($txObjects);
+
             return response()->json([
                 'stats' => [
                     'total' => $transactions->count()
                 ],
-                'transactions' => $transactions
+                'transactions' => $transactions,
+                'processing_time' => $processingTime
             ]);
         } elseif ($reportType === 'reviewed') {
             // Get reviewed transactions
             $query = TransactionReviewer::query()
-                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.requestedByStaff', 'reviewer', 'department']);
+                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department']);
 
             // Apply review status filter
             if ($reportStatus === 'approved') {
@@ -201,14 +228,36 @@ class ReportController extends Controller
                         $isBeyondTime = $review->reviewed_at > $review->due_date;
                     }
 
+                    // Get offices involved from workflow steps
+                    $officesInvolved = [];
+                    if ($review->transaction && $review->transaction->workflow && $review->transaction->workflow->workflow_config && isset($review->transaction->workflow->workflow_config['steps'])) {
+                        // Extract department names from workflow_config steps
+                        foreach ($review->transaction->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+
+                    // Calculate process status
+                    $processStatus = $this->calculateProcessStatus($review->transaction);
+
+                    // Calculate processing time
+                    $processingTime = $this->calculateOverallProcessingTime($review->transaction);
+
                     return [
                         'id' => $review->id,
                         'transaction_code' => $review->transaction?->transaction_code,
                         'type' => $review->transaction?->workflow?->transactionType?->name,
                         'reviewer' => $review->reviewer?->full_name,
                         'department' => $review->department?->name,
+                        'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
+                        'offices_involved' => $officesInvolved,
                         'status' => $review->status,
                         'status_label' => $statusLabels[$review->status] ?? $review->status,
+                        'process_status' => $processStatus,
+                        'processing_time' => $processingTime,
                         'is_beyond_time' => $isBeyondTime,
                         'requested_by' => $review->transaction?->requestedByStaff
                             ? $review->transaction->requestedByStaff->full_name
@@ -218,11 +267,16 @@ class ReportController extends Controller
                     ];
                 });
 
+            // Get transactions for processing time calculation
+            $reviewObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
+            $processingTime = $this->getProcessingTimeData($reviewObjects->pluck('transaction')->filter());
+
             return response()->json([
                 'stats' => [
                     'total' => $reviews->count()
                 ],
-                'reviews' => $reviews
+                'reviews' => $reviews,
+                'processing_time' => $processingTime
             ]);
         }
 
@@ -1027,5 +1081,161 @@ class ReportController extends Controller
             'recent_reviews' => $recentReviews,
             'reviewed_transactions' => $reviewedTransactions,
         ];
+    }
+
+    /**
+     * Calculate process status for a transaction
+     */
+    protected function calculateProcessStatus($transaction)
+    {
+        if (!$transaction || !$transaction->due_date) {
+            return null;
+        }
+
+        $now = now();
+        $dueDate = $transaction->due_date;
+
+        // If transaction is completed
+        if ($transaction->transaction_status === 'completed' || $transaction->transaction_status === 'cancelled') {
+            if ($transaction->completed_at) {
+                if ($transaction->completed_at <= $dueDate) {
+                    return 'on_time';
+                } else {
+                    return 'overdue';
+                }
+            }
+        }
+
+        // If transaction is still in progress
+        if ($now <= $dueDate) {
+            return 'on_time';
+        } elseif ($now > $dueDate && $now <= $dueDate->addDays(2)) {
+            return 'beyond_process';
+        } else {
+            return 'overdue';
+        }
+    }
+
+    /**
+     * Calculate overall processing time for a transaction
+     */
+    protected function calculateOverallProcessingTime($transaction)
+    {
+        if (!$transaction) {
+            return 'N/A';
+        }
+
+        try {
+            $startedAt = $transaction->submitted_at ?? $transaction->created_at;
+            $completedAt = $transaction->completed_at;
+
+            // Ensure dates are Carbon instances
+            if (!$startedAt instanceof \Carbon\Carbon) {
+                return 'N/A';
+            }
+
+            // Calculate processing time if completed
+            if ($completedAt && $completedAt instanceof \Carbon\Carbon) {
+                $totalHours = (int) $startedAt->diffInHours($completedAt);
+                $days = (int) floor($totalHours / 24);
+                $hours = $totalHours % 24;
+
+                if ($days > 0) {
+                    return "{$days} day(s), {$hours} hour(s)";
+                } else {
+                    return "{$totalHours} hour(s)";
+                }
+            } else {
+                // In progress
+                $totalHours = (int) $startedAt->diffInHours(now());
+                $days = (int) floor($totalHours / 24);
+                $hours = $totalHours % 24;
+
+                if ($days > 0) {
+                    return "{$days} day(s), {$hours} hour(s) (In Progress)";
+                } else {
+                    return "{$totalHours} hour(s) (In Progress)";
+                }
+            }
+        } catch (\Exception $e) {
+            return 'N/A';
+        }
+    }
+
+    /**
+     * Get processing time data for transactions
+     */
+    protected function getProcessingTimeData($transactions)
+    {
+        return $transactions->map(function ($tx) {
+            if (!$tx) {
+                return null;
+            }
+
+            $startedAt = $tx->submitted_at ?? $tx->created_at;
+            $completedAt = $tx->completed_at;
+            $expectedTime = null;
+            $processingTime = null;
+            $status = null;
+
+            // Calculate processing time if completed
+            if ($startedAt && $completedAt) {
+                $hours = $startedAt->diffInHours($completedAt);
+                $days = $startedAt->diffInDays($completedAt);
+
+                if ($days > 0) {
+                    $processingTime = "{$days} day(s), " . ($hours % 24) . " hour(s)";
+                } else {
+                    $processingTime = "{$hours} hour(s)";
+                }
+            } elseif ($startedAt) {
+                $hours = $startedAt->diffInHours(now());
+                $days = $startedAt->diffInDays(now());
+
+                if ($days > 0) {
+                    $processingTime = "{$days} day(s), " . ($hours % 24) . " hour(s) (In Progress)";
+                } else {
+                    $processingTime = "{$hours} hour(s) (In Progress)";
+                }
+            }
+
+            // Calculate expected time from due date
+            if ($tx->due_date && $startedAt) {
+                $expectedHours = $startedAt->diffInHours($tx->due_date);
+                $expectedDays = $startedAt->diffInDays($tx->due_date);
+
+                if ($expectedDays > 0) {
+                    $expectedTime = "{$expectedDays} day(s), " . ($expectedHours % 24) . " hour(s)";
+                } else {
+                    $expectedTime = "{$expectedHours} hour(s)";
+                }
+            }
+
+            // Determine status
+            $status = $this->calculateProcessStatus($tx);
+
+            // Get offices involved
+            $officesInvolved = [];
+            if ($tx->workflow && $tx->workflow->workflow_config && isset($tx->workflow->workflow_config['steps'])) {
+                // Extract department names from workflow_config steps
+                foreach ($tx->workflow->workflow_config['steps'] as $step) {
+                    if (isset($step['department_name'])) {
+                        $officesInvolved[] = $step['department_name'];
+                    }
+                }
+                $officesInvolved = array_unique($officesInvolved);
+            }
+
+            return [
+                'transaction_code' => $tx->transaction_code,
+                'type' => $tx->workflow?->transactionType?->name,
+                'origin_department' => $tx->originDepartment?->name ?? $tx->department?->name,
+                'started_at' => $startedAt?->format('M d, Y H:i'),
+                'completed_at' => $completedAt?->format('M d, Y H:i') ?? 'In Progress',
+                'processing_time' => $processingTime,
+                'expected_time' => $expectedTime,
+                'status' => $status,
+            ];
+        })->filter()->values();
     }
 }

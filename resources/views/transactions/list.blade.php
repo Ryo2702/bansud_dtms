@@ -8,7 +8,7 @@
         <div>
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-4">
                 <div>
-                    <h1 class="text-3xl font-bold">My Transactions</h1>
+                    <h1 class="text-3xl font-bold">Documents List</h1>
                     <p class="text-gray-600 mt-1">Track and manage your submitted transactions</p>
                 </div>
 
@@ -144,7 +144,7 @@
                         <a href="{{ route('transactions.my', ['tab' => 'rejected']) }}"
                             class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors">
                             <i data-lucide="clipboard-list" class="w-4 h-4 mr-2"></i>
-                            View Rejected Transactions
+                            View Rejected Documents
                         </a>
                     </div>
                 </div>
@@ -162,7 +162,7 @@
                 <x-data-table :headers="[
                     ['label' => 'ID', 'key' => 'id', 'sortable' => true],
                     ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
-                    ['label' => 'Transaction Code', 'key' => 'transaction_code', 'sortable' => true],
+                    ['label' => 'Document Track #', 'key' => 'transaction_code', 'sortable' => true],
                     ['label' => 'Transaction Type'],
                     ['label' => 'Requester'],
                     ['label' => 'Workflow'],

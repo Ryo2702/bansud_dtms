@@ -27,6 +27,19 @@ class TransactionReviewer extends Model
         'received_by',
         'received_by_staff_id',
         'received_at',
+        'started_processing_at',
+        'action_taken_at',
+        'expected_processing_minutes',
+        'actual_processing_minutes',
+        'processing_time_status',
+        'was_skipped',
+        'skipped_by',
+        'skipped_at',
+        'skip_reason',
+        'skip_category',
+        'returned_after_skip',
+        'returned_at',
+        'return_approved_by',
         'custom_document_attach',
     ];
 
@@ -35,7 +48,15 @@ class TransactionReviewer extends Model
         'reviewed_at' => 'datetime',
         'resubmission_deadline' => 'datetime',
         'received_at' => 'datetime',
+        'started_processing_at' => 'datetime',
+        'action_taken_at' => 'datetime',
+        'skipped_at' => 'datetime',
+        'returned_at' => 'datetime',
+        'expected_processing_minutes' => 'integer',
+        'actual_processing_minutes' => 'integer',
         'is_overdue' => 'boolean',
+        'was_skipped' => 'boolean',
+        'returned_after_skip' => 'boolean',
         'custom_document_attach' => 'array',
     ];
 
@@ -138,6 +159,161 @@ class TransactionReviewer extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Get processing time status badge class
+     */
+    public function getProcessingTimeBadgeClass(): string
+    {
+        return match($this->processing_time_status) {
+            'on_time' => 'badge-success',
+            'beyond_processing' => 'badge-warning',
+            'overdue' => 'badge-error',
+            default => 'badge-ghost'
+        };
+    }
+
+    /**
+     * Get processing time status label
+     */
+    public function getProcessingTimeLabel(): string
+    {
+        return match($this->processing_time_status) {
+            'on_time' => 'On Time',
+            'beyond_processing' => 'Beyond Processing',
+            'overdue' => 'Overdue',
+            default => 'Not Started'
+        };
+    }
+
+    /**
+     * Get formatted processing time
+     */
+    public function getFormattedProcessingTime(): string
+    {
+        if (!$this->actual_processing_minutes) {
+            return 'N/A';
+        }
+
+        $hours = floor($this->actual_processing_minutes / 60);
+        $minutes = $this->actual_processing_minutes % 60;
+
+        if ($hours > 0) {
+            return sprintf('%dh %dm', $hours, $minutes);
+        }
+
+        return sprintf('%dm', $minutes);
+    }
+
+    /**
+     * Calculate current processing time if still in progress
+     */
+    public function getCurrentProcessingMinutes(): ?int
+    {
+        if (!$this->started_processing_at) {
+            return null;
+        }
+
+        if ($this->action_taken_at) {
+            return $this->actual_processing_minutes;
+        }
+
+        return $this->started_processing_at->diffInMinutes(now());
+    }
+
+    /**
+     * Get current processing time status (for ongoing reviews)
+     */
+    public function getCurrentProcessingTimeStatus(): ?string
+    {
+        if ($this->processing_time_status) {
+            return $this->processing_time_status;
+        }
+
+        $currentMinutes = $this->getCurrentProcessingMinutes();
+        if (!$currentMinutes) {
+            return null;
+        }
+
+        $expectedMinutes = $this->expected_processing_minutes ?? 30;
+        $workflow = $this->transaction->workflow ?? null;
+        $beyondThreshold = $workflow ? ($workflow->beyond_processing_threshold ?? 60) : 60;
+
+        if ($currentMinutes <= $expectedMinutes) {
+            return 'on_time';
+        } elseif ($currentMinutes <= $beyondThreshold) {
+            return 'beyond_processing';
+        } else {
+            return 'overdue';
+        }
+    }
+
+    /**
+     * Check if this review was skipped
+     */
+    public function isSkipped(): bool
+    {
+        return $this->was_skipped === true || $this->status === 'skipped';
+    }
+
+    /**
+     * Get skip category label
+     */
+    public function getSkipCategoryLabel(): string
+    {
+        return match($this->skip_category) {
+            'urgent_priority' => 'Urgent Priority',
+            'reviewer_unavailable' => 'Reviewer Unavailable',
+            'not_applicable' => 'Not Applicable',
+            'emergency_bypass' => 'Emergency Bypass',
+            'delegated_authority' => 'Delegated Authority',
+            'technical_issue' => 'Technical Issue',
+            'pre_approved' => 'Pre-approved',
+            'duplicate_review' => 'Duplicate Review',
+            'temporary_skip' => 'Temporary Skip',
+            'other' => 'Other',
+            default => 'N/A'
+        };
+    }
+
+    /**
+     * Get skip category badge class
+     */
+    public function getSkipCategoryBadgeClass(): string
+    {
+        return match($this->skip_category) {
+            'urgent_priority', 'emergency_bypass' => 'badge-error',
+            'reviewer_unavailable', 'technical_issue' => 'badge-warning',
+            'not_applicable', 'duplicate_review' => 'badge-info',
+            'pre_approved', 'delegated_authority' => 'badge-success',
+            'temporary_skip' => 'badge-primary',
+            default => 'badge-ghost'
+        };
+    }
+
+    /**
+     * Get who skipped this review
+     */
+    public function skippedBy()
+    {
+        return $this->belongsTo(User::class, 'skipped_by');
+    }
+
+    /**
+     * Get who approved the return after skip
+     */
+    public function returnApprovedBy()
+    {
+        return $this->belongsTo(User::class, 'return_approved_by');
+    }
+
+    /**
+     * Check if this step was returned to after being skipped
+     */
+    public function wasReturnedAfterSkip(): bool
+    {
+        return $this->returned_after_skip === true;
     }
 
     public function getRouteKey()

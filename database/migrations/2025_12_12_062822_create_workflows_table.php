@@ -26,6 +26,18 @@ return new class extends Migration
             $table->enum('difficulty', ['simple', 'complex', 'highly_technical'])->default('simple');
             $table->json('workflow_config')->nullable();
             $table->json('origin_departments')->nullable();
+
+            $table->integer('expected_processing_time')->default(30); // Default 30 minutes
+            $table->integer('beyond_processing_threshold')->default(60); // 1 hour - turns orange
+            $table->integer('overdue_threshold')->default(120); // 2 hours - turns red
+
+            // Workflow customization
+            $table->boolean('allow_step_skipping')->default(false); // Allow skipping steps
+            $table->boolean('is_custom_workflow')->default(false); // Created by department head
+            $table->foreignId('created_by_head_id')->nullable()->constrained('users'); // Which head created this
+            $table->json('skippable_steps')->nullable(); // Which steps can be skipped [1, 3, 5]
+            $table->json('skip_conditions')->nullable(); // Conditions for skipping
+
             $table->boolean('status')->default(true);
             $table->boolean('is_archived')->default(false);
             $table->timestamps();
