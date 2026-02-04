@@ -841,11 +841,12 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {{-- Primary Information --}}
                         <div>
-                            <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
-                            <dd class="font-mono font-bold text-primary text-lg">
-                                {{ $transaction->workflow_id ?? 'N/A' }}
+                            <dt class="text-sm text-gray-500">Transaction Code</dt>
+                            <dd class="font-mono font-bold text-primary">
+                                {{ is_array($transaction->transaction_code) ? implode(', ', $transaction->transaction_code) : $transaction->transaction_code }}
                             </dd>
                         </div>
+
                         <div>
                             <dt class="text-sm text-gray-500">Transaction Type</dt>
                             <dd class="font-semibold text-lg text-blue-600">
@@ -874,17 +875,17 @@
                                 @endif
                             </dd>
                         </div>
+                         <div class="md:col-span-2">
+                            <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
+                            <dd class="font-mono font-bold text-primary text-lg">
+                                {{ $transaction->workflow_id ?? 'N/A' }}
+                            </dd>
+                        </div>
 
                         {{-- Divider --}}
                         <div class="md:col-span-2 border-t border-gray-200 my-2"></div>
 
-                        {{-- Additional Details --}}
-                        <div>
-                            <dt class="text-sm text-gray-500">Transaction Code</dt>
-                            <dd class="font-mono font-bold text-primary">
-                                {{ is_array($transaction->transaction_code) ? implode(', ', $transaction->transaction_code) : $transaction->transaction_code }}
-                            </dd>
-                        </div>
+
                         <div>
                             <dt class="text-sm text-gray-500">Status</dt>
                             <dd>
