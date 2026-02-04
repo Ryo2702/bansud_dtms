@@ -120,8 +120,17 @@
                 <label for="period" class="block text-sm font-medium text-gray-700 mb-1">Period</label>
                 <select name="period" id="period" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     <option value="">Whole Year</option>
-                    <option value="jan-jun" {{ request('period') == 'jan-jun' ? 'selected' : '' }}>January - June</option>
-                    <option value="jul-dec" {{ request('period') == 'jul-dec' ? 'selected' : '' }}>July - December</option>
+                    <option value="jan-jun" {{ request('period') == 'jan-jun' ? 'selected' : '' }}>January to June</option>
+                    <option value="jul-dec" {{ request('period') == 'jul-dec' ? 'selected' : '' }}>July to December</option>
+                </select>
+            </div>
+
+            {{-- Beyond Time Filter --}}
+            <div>
+                <label for="beyond_time" class="block text-sm font-medium text-gray-700 mb-1">Beyond Time Processing</label>
+                <select name="beyond_time" id="beyond_time" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">All Transactions</option>
+                    <option value="yes" {{ request('beyond_time') == 'yes' ? 'selected' : '' }}>Overdue Only</option>
                 </select>
             </div>
 
@@ -148,7 +157,7 @@
                 </button>
                 <button type="button" id="exportReportBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md transition duration-150 ml-auto" disabled>
                     <i data-lucide="download" class="w-4 h-4 inline mr-1"></i>
-                    Export to Word
+                    Export to PDF
                 </button>
             </div>
         </form>

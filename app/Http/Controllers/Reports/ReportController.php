@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\TransactionReportExport;
+use App\Exports\TransactionReportPdfExport;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ReportController extends Controller
 {
@@ -37,7 +39,7 @@ class ReportController extends Controller
             'requested_by' => $request->input('requested_by'),
             'year' => $request->input('year'),
             'period' => $request->input('period'),
-            'beyond_time' => $request->input('beyond_time'), // Filter for overdue/beyond time processing
+            'process_status' => $request->input('process_status'), // Filter for on_time, beyond_process, overdue
         ];
 
         // Get all transaction types for filter dropdown
@@ -186,33 +188,33 @@ class ReportController extends Controller
             }
 
             if (!empty($filters['date_from'])) {
-                $query->where('created_at', '>=', $filters['date_from']);
+                $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
             }
 
             if (!empty($filters['date_to'])) {
-                $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
+                $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
             }
 
             if (!empty($filters['year'])) {
                 $year = $filters['year'];
                 if (!empty($filters['period'])) {
                     if ($filters['period'] === 'jan-jun') {
-                        $query->whereBetween('created_at', [
+                        $query->whereBetween('transaction_reviewers.created_at', [
                             "{$year}-01-01 00:00:00",
                             "{$year}-06-30 23:59:59"
                         ]);
                     } elseif ($filters['period'] === 'jul-dec') {
-                        $query->whereBetween('created_at', [
+                        $query->whereBetween('transaction_reviewers.created_at', [
                             "{$year}-07-01 00:00:00",
                             "{$year}-12-31 23:59:59"
                         ]);
                     }
                 } else {
-                    $query->whereYear('created_at', $year);
+                    $query->whereYear('transaction_reviewers.created_at', $year);
                 }
             }
 
-            $reviews = $query->orderBy('created_at', 'desc')
+            $reviews = $query->orderBy('transaction_reviewers.created_at', 'desc')
                 ->limit(100)
                 ->get()
                 ->map(function ($review) {
@@ -310,7 +312,7 @@ class ReportController extends Controller
             'requested_by' => $request->input('requested_by'),
             'year' => $request->input('year'),
             'period' => $request->input('period'),
-            'beyond_time' => $request->input('beyond_time'), // Filter for overdue/beyond time processing
+            'process_status' => $request->input('process_status'), // Filter for on_time, beyond_process, overdue
         ];
 
         // Get all transaction types for filter dropdown
@@ -434,33 +436,33 @@ class ReportController extends Controller
             }
 
             if (!empty($filters['date_from'])) {
-                $query->where('created_at', '>=', $filters['date_from']);
+                $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
             }
 
             if (!empty($filters['date_to'])) {
-                $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
+                $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
             }
 
             if (!empty($filters['year'])) {
                 $year = $filters['year'];
                 if (!empty($filters['period'])) {
                     if ($filters['period'] === 'jan-jun') {
-                        $query->whereBetween('created_at', [
+                        $query->whereBetween('transaction_reviewers.created_at', [
                             "{$year}-01-01 00:00:00",
                             "{$year}-06-30 23:59:59"
                         ]);
                     } elseif ($filters['period'] === 'jul-dec') {
-                        $query->whereBetween('created_at', [
+                        $query->whereBetween('transaction_reviewers.created_at', [
                             "{$year}-07-01 00:00:00",
                             "{$year}-12-31 23:59:59"
                         ]);
                     }
                 } else {
-                    $query->whereYear('created_at', $year);
+                    $query->whereYear('transaction_reviewers.created_at', $year);
                 }
             }
 
-            $reviews = $query->orderBy('created_at', 'desc')
+            $reviews = $query->orderBy('transaction_reviewers.created_at', 'desc')
                 ->limit(100)
                 ->get()
                 ->map(function ($review) {
@@ -820,11 +822,11 @@ class ReportController extends Controller
 
         // Filter by date range
         if (!empty($filters['date_from'])) {
-            $query->where('created_at', '>=', $filters['date_from']);
+            $query->where('transactions.created_at', '>=', $filters['date_from']);
         }
 
         if (!empty($filters['date_to'])) {
-            $query->where('created_at', '<=', $filters['date_to'] . ' 23:59:59');
+            $query->where('transactions.created_at', '<=', $filters['date_to'] . ' 23:59:59');
         }
 
         // Filter by year and period (Jan-Jun or Jul-Dec)
@@ -832,19 +834,19 @@ class ReportController extends Controller
             $year = $filters['year'];
             if (!empty($filters['period'])) {
                 if ($filters['period'] === 'jan-jun') {
-                    $query->whereBetween('created_at', [
+                    $query->whereBetween('transactions.created_at', [
                         "{$year}-01-01 00:00:00",
                         "{$year}-06-30 23:59:59"
                     ]);
                 } elseif ($filters['period'] === 'jul-dec') {
-                    $query->whereBetween('created_at', [
+                    $query->whereBetween('transactions.created_at', [
                         "{$year}-07-01 00:00:00",
                         "{$year}-12-31 23:59:59"
                     ]);
                 }
             } else {
                 // Just filter by year
-                $query->whereYear('created_at', $year);
+                $query->whereYear('transactions.created_at', $year);
             }
         }
 
@@ -863,12 +865,43 @@ class ReportController extends Controller
             }
         }
 
-        // Filter by beyond time processing (overdue reviews)
-        if (!empty($filters['beyond_time']) && $filters['beyond_time'] === 'yes') {
-            $query->whereHas('reviewers', function ($q) {
-                $q->whereNotNull('due_date')
-                  ->whereNotNull('reviewed_at')
-                  ->whereColumn('reviewed_at', '>', 'due_date');
+        // Filter by process status (on_time, beyond_process, overdue)
+        if (!empty($filters['process_status'])) {
+            $processStatus = $filters['process_status'];
+            $now = now();
+
+            $query->where(function ($q) use ($processStatus, $now) {
+                if ($processStatus === 'on_time') {
+                    // On time: either completed before due date OR still in progress and not past due date
+                    $q->where(function ($subQ) use ($now) {
+                        $subQ->where('transaction_status', 'completed')
+                             ->whereNotNull('completed_at')
+                             ->whereNotNull('due_date')
+                             ->whereColumn('completed_at', '<=', 'due_date');
+                    })->orWhere(function ($subQ) use ($now) {
+                        $subQ->whereNotIn('transaction_status', ['completed', 'cancelled'])
+                             ->whereNotNull('due_date')
+                             ->where('due_date', '>=', $now);
+                    });
+                } elseif ($processStatus === 'beyond_process') {
+                    // Beyond process: in progress and 1-2 days past due date
+                    $q->whereNotIn('transaction_status', ['completed', 'cancelled'])
+                      ->whereNotNull('due_date')
+                      ->where('due_date', '<', $now)
+                      ->where('due_date', '>=', $now->copy()->subDays(2));
+                } elseif ($processStatus === 'overdue') {
+                    // Overdue: completed after due date OR in progress more than 2 days past due
+                    $q->where(function ($subQ) use ($now) {
+                        $subQ->where('transaction_status', 'completed')
+                             ->whereNotNull('completed_at')
+                             ->whereNotNull('due_date')
+                             ->whereColumn('completed_at', '>', 'due_date');
+                    })->orWhere(function ($subQ) use ($now) {
+                        $subQ->whereNotIn('transaction_status', ['completed', 'cancelled'])
+                             ->whereNotNull('due_date')
+                             ->where('due_date', '<', $now->copy()->subDays(2));
+                    });
+                }
             });
         }
 
@@ -893,44 +926,176 @@ class ReportController extends Controller
             'requested_by' => $request->input('requested_by'),
             'year' => $request->input('year'),
             'period' => $request->input('period'),
-            'beyond_time' => $request->input('beyond_time'),
+            'process_status' => $request->input('process_status'),
         ];
 
         // Log filters for debugging
         \Log::info('Export filters: ' . json_encode($filters));
 
-        // Build query - ignore report_type filter for export, get all transactions
-        $query = Transaction::with([
-            'creator',
-            'workflow.transactionType',
-            'department',
-            'requestedByStaff',
-            'assignStaff',
-            'originDepartment'
-        ]);
+        // Determine what to export based on report_type
+        $reportType = $filters['report_type'] ?? 'created';
+        $reportStatus = $filters['report_status'] ?? null;
 
-        // Apply role-based filtering
-        if ($user->hasRole('Head') && $user->department_id) {
-            // For Head: filter by origin department
-            $query->where('origin_department_id', $user->department_id);
+        $transactions = collect();
+
+        if ($reportType === 'created') {
+            // Export created transactions
+            $query = Transaction::with([
+                'creator',
+                'workflow.transactionType',
+                'department',
+                'requestedByStaff',
+                'assignStaff',
+                'originDepartment'
+            ]);
+
+            // Apply role-based filtering
+            if ($user->hasRole('Head') && $user->department_id) {
+                // For Head: filter by origin department
+                $query->where('origin_department_id', $user->department_id);
+            }
+
+            // Apply report status filter for created transactions
+            if (!empty($reportStatus)) {
+                if ($reportStatus === 'completed') {
+                    $query->where('transaction_status', 'completed');
+                } elseif ($reportStatus === 'returned') {
+                    $query->where('transaction_status', 'returned');
+                } elseif ($reportStatus === 'cancelled') {
+                    $query->where('transaction_status', 'cancelled');
+                }
+            }
+
+            // Apply other filters
+            $exportFilters = $filters;
+            unset($exportFilters['report_type']);
+            unset($exportFilters['report_status']);
+
+            $query = $this->applyFilters($query, $exportFilters, $user->hasRole('Head'));
+            $query->orderBy('created_at', 'desc');
+
+            // Log the SQL query
+            \Log::info('Export SQL: ' . $query->toSql());
+            \Log::info('Export bindings: ' . json_encode($query->getBindings()));
+
+            $transactions = $query->get();
+
+        } elseif ($reportType === 'reviewed') {
+            // Export reviewed transactions
+            $query = TransactionReviewer::with([
+                'transaction.creator',
+                'transaction.workflow.transactionType',
+                'transaction.department',
+                'transaction.requestedByStaff',
+                'transaction.assignStaff',
+                'transaction.originDepartment',
+                'reviewer'
+            ]);
+
+            // Apply role-based filtering
+            if ($user->hasRole('Head') && $user->department_id) {
+                $query->whereHas('transaction', function ($q) use ($user) {
+                    $q->where('origin_department_id', $user->department_id);
+                });
+            }
+
+            // Apply report status filter for reviewed transactions
+            if (!empty($reportStatus)) {
+                if ($reportStatus === 'approved') {
+                    $query->where('status', 'approved');
+                } elseif ($reportStatus === 'returned') {
+                    $query->where('status', 're_submit');
+                } elseif ($reportStatus === 'pending') {
+                    $query->where('status', 'pending');
+                }
+            }
+
+            // Apply other filters
+            if (!empty($filters['transaction_type_id'])) {
+                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
+                    $q->where('transaction_type_id', $filters['transaction_type_id']);
+                });
+            }
+
+            if (!empty($filters['department_id'])) {
+                $query->whereHas('transaction', function ($q) use ($filters) {
+                    $q->where('department_id', $filters['department_id']);
+                });
+            }
+
+            if (!empty($filters['date_from'])) {
+                $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
+            }
+
+            if (!empty($filters['date_to'])) {
+                $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
+            }
+
+            if (!empty($filters['year'])) {
+                $year = $filters['year'];
+                if (!empty($filters['period'])) {
+                    if ($filters['period'] === 'jan-jun') {
+                        $query->whereMonth('transaction_reviewers.created_at', '>=', 1)
+                            ->whereMonth('transaction_reviewers.created_at', '<=', 6)
+                            ->whereYear('transaction_reviewers.created_at', $year);
+                    } elseif ($filters['period'] === 'jul-dec') {
+                        $query->whereMonth('transaction_reviewers.created_at', '>=', 7)
+                            ->whereMonth('transaction_reviewers.created_at', '<=', 12)
+                            ->whereYear('transaction_reviewers.created_at', $year);
+                    }
+                } else {
+                    $query->whereYear('transaction_reviewers.created_at', $year);
+                }
+            }
+
+            $query->orderBy('transaction_reviewers.created_at', 'desc');
+
+            // Get the reviews and map them to transaction format for export
+            $reviews = $query->get();
+
+            // Transform reviews to transaction-like format for export
+            $transactions = $reviews->map(function ($review) {
+                $transaction = $review->transaction;
+                if ($transaction) {
+                    // Add reviewer information to the transaction
+                    $transaction->reviewer_name = $review->reviewer?->name ?? 'N/A';
+                    $transaction->review_status = $review->status;
+                    $transaction->reviewed_at = $review->reviewed_at;
+
+                    // Add offices involved
+                    $officesInvolved = [];
+                    if ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
+                        foreach ($transaction->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+                    $transaction->offices_involved = $officesInvolved;
+                }
+                return $transaction;
+            })->filter();
         }
 
-        // Apply other filters but exclude report_type, report_status, and beyond_time
-        // Export should get ALL transactions without these UI-specific filters
-        $exportFilters = $filters;
-        unset($exportFilters['report_type']);
-        unset($exportFilters['report_status']);
-        unset($exportFilters['beyond_time']);
-
-        $query = $this->applyFilters($query, $exportFilters, $user->hasRole('Head'));
-
-        $query->orderBy('created_at', 'desc');
-
-        // Log the SQL query
-        \Log::info('Export SQL: ' . $query->toSql());
-        \Log::info('Export bindings: ' . json_encode($query->getBindings()));
-
-        $transactions = $query->get();
+        // Add offices_involved to created transactions if not already present
+        if ($reportType === 'created' && $transactions->isNotEmpty()) {
+            $transactions = $transactions->map(function ($transaction) {
+                if (!isset($transaction->offices_involved)) {
+                    $officesInvolved = [];
+                    if ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
+                        foreach ($transaction->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+                    $transaction->offices_involved = $officesInvolved;
+                }
+                return $transaction;
+            });
+        }
 
         // Log for debugging
         \Log::info('Export transactions count: ' . $transactions->count());
@@ -938,25 +1103,24 @@ class ReportController extends Controller
             \Log::info('First transaction: ' . json_encode($transactions->first()->toArray()));
         }
 
-        // Generate Word document
-        $export = new TransactionReportExport($transactions);
-        $phpWord = $export->generate();
-
-        // Save the document
-        $filename = 'transaction-report-' . now()->format('Y-m-d') . '.docx';
-        $tempFile = storage_path('app/temp/' . $filename);
-
-        // Ensure temp directory exists
-        if (!file_exists(storage_path('app/temp'))) {
-            mkdir(storage_path('app/temp'), 0755, true);
+        // Check if we have data
+        if ($transactions->isEmpty()) {
+            return back()->with('error', 'No transactions found matching the selected filters.');
         }
 
-        // Save to temp file
-        $objWriter = \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007');
-        $objWriter->save($tempFile);
+        // Generate PDF document
+        $export = new TransactionReportPdfExport($transactions);
+        $html = $export->generateHtml();
 
-        // Return download response and delete temp file
-        return response()->download($tempFile, $filename)->deleteFileAfterSend(true);
+        // Generate PDF using DomPDF
+        $pdf = Pdf::loadHTML($html);
+        $pdf->setPaper('A4', 'landscape');
+
+        // Save the document
+        $filename = 'transaction-report-' . now()->format('Y-m-d') . '.pdf';
+
+        // Return download response
+        return $pdf->download($filename);
     }
 
     /**
@@ -1109,7 +1273,7 @@ class ReportController extends Controller
         // If transaction is still in progress
         if ($now <= $dueDate) {
             return 'on_time';
-        } elseif ($now > $dueDate && $now <= $dueDate->addDays(2)) {
+        } elseif ($now > $dueDate && $now <= $dueDate->copy()->addDays(2)) {
             return 'beyond_process';
         } else {
             return 'overdue';

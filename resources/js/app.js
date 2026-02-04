@@ -61,7 +61,8 @@ import {
     List,
     CheckCircle,
     UserPlus,
-    CornerUpLeft
+    CornerUpLeft,
+    Flag
 } from "lucide";
 
 createIcons({
@@ -124,7 +125,8 @@ createIcons({
         List,
         CheckCircle,
         UserPlus,
-        CornerUpLeft
+        CornerUpLeft,
+        Flag
     },
 });
 

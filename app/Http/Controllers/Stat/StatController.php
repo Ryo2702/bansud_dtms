@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Stat;
 
 use App\Http\Controllers\Controller;
 use App\Models\Workflow;
+use App\Models\TransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -29,22 +30,31 @@ class StatController extends Controller
      public function workflowUsage(Request $r)
     {
         [$from, $to] = $this->parseRange($r);
-        $cacheKey = "stats:workflow-usage:{$from}:{$to}";
-        $resp = Cache::remember($cacheKey, 300, function () use ($from, $to) {
-            $rows = DB::table('transactions')
-                ->select('workflow_id', DB::raw('count(*) as total'))
-                ->whereNotNull('workflow_id')
-                ->whereBetween('created_at', [$from, $to])
-                ->groupBy('workflow_id')
+        $transactionTypeId = $r->input('transaction_type_id');
+        $cacheKey = "stats:workflow-usage:{$from}:{$to}:" . ($transactionTypeId ?? 'all');
+
+        $resp = Cache::remember($cacheKey, 300, function () use ($from, $to, $transactionTypeId) {
+            $query = DB::table('transactions')
+                ->join('workflows', 'transactions.workflow_id', '=', 'workflows.id')
+                ->select('workflows.transaction_type_id', DB::raw('count(*) as total'))
+                ->whereNotNull('workflows.transaction_type_id')
+                ->whereBetween('transactions.created_at', [$from, $to]);
+
+            // Apply transaction type filter if provided
+            if ($transactionTypeId) {
+                $query->where('workflows.transaction_type_id', $transactionTypeId);
+            }
+
+            $rows = $query->groupBy('workflows.transaction_type_id')
                 ->orderByDesc('total')
                 ->limit(10)
                 ->get();
 
             $data = $rows->map(function ($r) {
-                $wf = Workflow::find($r->workflow_id);
+                $type = TransactionType::find($r->transaction_type_id);
                 return [
-                    'id' => $r->workflow_id,
-                    'name' => $wf?->transaction_name ?? $r->workflow_id,
+                    'id' => $r->transaction_type_id,
+                    'name' => $type?->name ?? 'Unknown',
                     'count' => (int) $r->total,
                 ];
             })->values();
@@ -83,26 +93,33 @@ class StatController extends Controller
      public function exportWorkflowUsage(Request $r)
     {
         [$from, $to] = $this->parseRange($r);
+        $transactionTypeId = $r->input('transaction_type_id');
 
-        $rows = DB::table('transactions')
-            ->select('workflow_id', DB::raw('count(*) as total'))
-            ->whereNotNull('workflow_id')
-            ->whereBetween('created_at', [$from, $to])
-            ->groupBy('workflow_id')
+        $query = DB::table('transactions')
+            ->join('workflows', 'transactions.workflow_id', '=', 'workflows.id')
+            ->select('workflows.transaction_type_id', DB::raw('count(*) as total'))
+            ->whereNotNull('workflows.transaction_type_id')
+            ->whereBetween('transactions.created_at', [$from, $to]);
+
+        if ($transactionTypeId) {
+            $query->where('workflows.transaction_type_id', $transactionTypeId);
+        }
+
+        $rows = $query->groupBy('workflows.transaction_type_id')
             ->orderByDesc('total')
             ->get();
 
         $response = new StreamedResponse(function () use ($rows) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['workflow_id', 'workflow_name', 'count']);
+            fputcsv($handle, ['transaction_type_id', 'transaction_type_name', 'count']);
             foreach ($rows as $r) {
-                $wf = Workflow::find($r->workflow_id);
-                fputcsv($handle, [$r->workflow_id, $wf?->transaction_name ?? $r->workflow_id, $r->total]);
+                $type = TransactionType::find($r->transaction_type_id);
+                fputcsv($handle, [$r->transaction_type_id, $type?->name ?? 'Unknown', $r->total]);
             }
             fclose($handle);
         }, 200);
 
-        $filename = 'workflow-usage-'.now()->format('Ymd-His').'.csv';
+        $filename = 'transaction-types-usage-'.now()->format('Ymd-His').'.csv';
         $response->headers->set('Content-Type','text/csv');
         $response->headers->set('Content-Disposition',"attachment; filename=\"{$filename}\"");
         return $response;

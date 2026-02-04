@@ -73,8 +73,8 @@ class TransactionReportExport
         $table->addCell(1400, $headerCellStyle)->addText('Type', $headerStyle, $headerParaStyle);
         $table->addCell(1000, $headerCellStyle)->addText('Status', $headerStyle, $headerParaStyle);
         $table->addCell(1400, $headerCellStyle)->addText('Requested By', $headerStyle, $headerParaStyle);
-        $table->addCell(1400, $headerCellStyle)->addText('Department', $headerStyle, $headerParaStyle);
         $table->addCell(1400, $headerCellStyle)->addText('Origin Dept', $headerStyle, $headerParaStyle);
+        $table->addCell(2000, $headerCellStyle)->addText('Offices Involved', $headerStyle, $headerParaStyle);
         $table->addCell(1400, $headerCellStyle)->addText('Reviewer', $headerStyle, $headerParaStyle);
         $table->addCell(1300, $headerCellStyle)->addText('Created At', $headerStyle, $headerParaStyle);
         $table->addCell(1300, $headerCellStyle)->addText('Completed At', $headerStyle, $headerParaStyle);
@@ -98,8 +98,25 @@ class TransactionReportExport
             }
             $table->addCell(1400, $cellStyle)->addText($requestedBy, $textStyle);
 
-            $table->addCell(1400, $cellStyle)->addText($transaction->department?->name ?? 'N/A', $textStyle);
             $table->addCell(1400, $cellStyle)->addText($transaction->originDepartment?->name ?? 'N/A', $textStyle);
+
+            // Offices Involved - handle both array and object properties
+            $officesInvolved = 'N/A';
+            if (isset($transaction->offices_involved) && is_array($transaction->offices_involved) && count($transaction->offices_involved) > 0) {
+                $officesInvolved = implode(', ', $transaction->offices_involved);
+            } elseif ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
+                $offices = [];
+                foreach ($transaction->workflow->workflow_config['steps'] as $step) {
+                    if (isset($step['department_name'])) {
+                        $offices[] = $step['department_name'];
+                    }
+                }
+                if (count($offices) > 0) {
+                    $officesInvolved = implode(', ', array_unique($offices));
+                }
+            }
+            $table->addCell(2000, $cellStyle)->addText($officesInvolved, $textStyle);
+
             $table->addCell(1400, $cellStyle)->addText($transaction->assignStaff?->full_name ?? 'N/A', $textStyle);
 
             // Created At

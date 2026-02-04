@@ -31,6 +31,9 @@
                 $totalDepartments = \App\Models\Department::where('status', 1)->count();
                 $totalDocumentTags = \App\Models\Transaction::whereNotNull('custom_document_attach')->count();
                 $totalTransactions = \App\Models\Transaction::count();
+
+                // Get all transaction types for dropdown
+                $transactionTypes = \App\Models\TransactionType::where('is_active', 1)->orderBy('name')->get();
             @endphp
 
             {{-- Stats Grid --}}
@@ -125,30 +128,98 @@
                 </div>
             </div>
 
-            {{-- Reports Quick Access for Admin --}}
-            <div class="grid grid-cols-1 md:grid-cols-1 gap-6 mb-6">
-                <a href="{{ route('reports.index') }}" class="block bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-150">
-                    <div class="flex items-center">
-                        <div class="bg-indigo-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            {{-- Performance Metrics --}}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+                {{-- Average Processing Time --}}
+                <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg shadow-md p-6 text-white">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-blue-100">Avg. Processing Time</p>
+                            <p class="text-3xl font-bold mt-2" id="avgProcessingTime">—</p>
+                            <p class="text-xs text-blue-100 mt-1">days per transaction</p>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-400 bg-opacity-30 rounded-lg flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                         </div>
-                        <div class="ml-4">
-                            <h3 class="font-semibold text-gray-900">View Reports & Analytics</h3>
-                            <p class="text-sm text-gray-600 mt-1">Access comprehensive reports and transaction statistics</p>
+                    </div>
+                </div>
+
+                {{-- On-Time Completion Rate --}}
+                <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg shadow-md p-6 text-white">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-green-100">On-Time Rate</p>
+                            <p class="text-3xl font-bold mt-2" id="onTimeRate">—</p>
+                            <p class="text-xs text-green-100 mt-1">completed on schedule</p>
+                        </div>
+                        <div class="w-12 h-12 bg-green-400 bg-opacity-30 rounded-lg flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
                         </div>
                     </div>
-                </a>
+                </div>
+
+                {{-- Active Transactions --}}
+                <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg shadow-md p-6 text-white">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-purple-100">Active Now</p>
+                            <p class="text-3xl font-bold mt-2" id="activeTransactions">—</p>
+                            <p class="text-xs text-purple-100 mt-1">in progress</p>
+                        </div>
+                        <div class="w-12 h-12 bg-purple-400 bg-opacity-30 rounded-lg flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Analytics Section Header --}}
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900">Analytics Overview</h2>
+                    <p class="text-sm text-gray-500 mt-1">System-wide transaction insights</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('reports.index') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        View Reports
+                    </a>
+                    <button id="refreshAllCharts" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        Refresh
+                    </button>
+                </div>
             </div>
 
             {{-- Charts Section --}}
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                {{-- Top Workflows Chart --}}
+                {{-- Top Transaction Types Chart --}}
                 <div class="bg-white rounded-lg shadow-md overflow-hidden">
                     <div class="p-6 border-b border-gray-200">
-                        <h3 class="text-lg font-semibold text-gray-900">Top Workflows</h3>
-                        <p class="text-sm text-gray-500 mt-1">Most used workflows (by transactions)</p>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-900">Top Transaction Types</h3>
+                                <p class="text-sm text-gray-500 mt-1">Transaction volume by type</p>
+                            </div>
+                            <div>
+                                <select id="transactionTypeFilter" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                    <option value="">All Types</option>
+                                    @foreach($transactionTypes as $type)
+                                        <option value="{{ $type->id }}">{{ $type->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <div class="p-6">
                         <canvas id="workflowUsageChart" height="120"></canvas>
@@ -171,34 +242,12 @@
             <div class="grid grid-cols-1 gap-6 mb-6">
                 <div class="bg-white rounded-lg shadow-md overflow-hidden">
                     <div class="p-6 border-b border-gray-200">
-                        <h3 class="text-lg font-semibold text-gray-900">Transaction Status</h3>
-                        <p class="text-sm text-gray-500 mt-1">By status (excluding admins)</p>
+                        <h3 class="text-lg font-semibold text-gray-900">Transaction Status Overview</h3>
+                        <p class="text-sm text-gray-500 mt-1">Current status distribution</p>
                     </div>
                     <div class="p-6">
                         <canvas id="transactionStatusChart" height="100"></canvas>
                     </div>
-                </div>
-            </div>
-
-
-            <div class="flex items-center justify-between gap-4 mb-4">
-                <div class="flex items-center gap-2">
-                    <select id="rangeSelect" class="form-select">
-                        <option value="7">Last 7 days</option>
-                        <option value="30" selected>Last 30 days</option>
-                        <option value="90">Last 90 days</option>
-                        <option value="custom">Custom</option>
-                    </select>
-
-                    <input type="date" id="fromDate" class="hidden form-input" />
-                    <input type="date" id="toDate" class="hidden form-input" />
-                    <button id="refreshBtn" class="btn btn-sm">Refresh</button>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <div id="kpiTotal" class="px-3 py-2 bg-gray-50 rounded shadow-sm text-sm">Total: —</div>
-                    <div id="kpiDelta" class="px-3 py-2 rounded text-sm">Δ: —</div>
-                    <button id="exportBtn" class="btn btn-outline btn-sm">Export CSV</button>
                 </div>
             </div>
         @else
@@ -409,62 +458,107 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Workflow Usage Chart
-            const endpoint = '{{ route('admin.stats.workflow-usage') }}';
-            fetch(endpoint, {
-                    credentials: 'same-origin'
-                })
-                .then(r => r.json())
-                .then(json => {
-                    const labels = json.data.map(d => d.name + ' (' + d.id + ')');
-                    const data = json.data.map(d => d.count);
+            // === Performance Metrics ===
+            async function loadPerformanceMetrics() {
+                try {
+                    const response = await fetch('{{ route("admin.stats.workflow-usage") }}?range=30');
+                    const data = await response.json();
 
-                    const ctx = document.getElementById('workflowUsageChart').getContext('2d');
-                    new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels,
-                            datasets: [{
-                                label: 'Transactions',
-                                data,
-                                backgroundColor: '#6366F1',
-                                borderRadius: 6,
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: {
-                                    beginAtZero: true,
-                                    ticks: {
-                                        precision: 0
+                    // Update performance metrics
+                    const avgDays = data.kpis?.avg_completion_days || 0;
+                    document.getElementById('avgProcessingTime').textContent = avgDays ? avgDays.toFixed(1) : '—';
+
+                    // Calculate on-time rate (placeholder - you can add this to backend)
+                    document.getElementById('onTimeRate').textContent = '—';
+
+                    // Get active transactions count
+                    const activeResponse = await fetch('{{ route("admin.stats.transaction-status") }}');
+                    const activeData = await activeResponse.json();
+                    const activeCount = activeData.data.reduce((sum, item) => sum + item.count, 0);
+                    document.getElementById('activeTransactions').textContent = activeCount;
+                } catch (error) {
+                    console.error('Failed to load performance metrics', error);
+                }
+            }
+
+            // === Transaction Types Chart ===
+            let transactionTypeChart = null;
+            const transactionTypeFilter = document.getElementById('transactionTypeFilter');
+
+            function loadTransactionTypeChart() {
+                const typeId = transactionTypeFilter ? transactionTypeFilter.value : '';
+                const endpoint = '{{ route("admin.stats.workflow-usage") }}' + (typeId ? '?transaction_type_id=' + typeId : '');
+
+                fetch(endpoint, {
+                        credentials: 'same-origin'
+                    })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.name);
+                        const data = json.data.map(d => d.count);
+
+                        const ctx = document.getElementById('workflowUsageChart').getContext('2d');
+
+                        // Destroy existing chart if it exists
+                        if (transactionTypeChart) {
+                            transactionTypeChart.destroy();
+                        }
+
+                        transactionTypeChart = new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Transactions',
+                                    data,
+                                    backgroundColor: '#6366F1',
+                                    borderRadius: 6,
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            precision: 0
+                                        }
+                                    }
+                                },
+                                plugins: {
+                                    legend: {
+                                        display: false
+                                    },
+                                    tooltip: {
+                                        mode: 'index',
+                                        intersect: false
                                     }
                                 }
-                            },
-                            plugins: {
-                                legend: {
-                                    display: false
-                                },
-                                tooltip: {
-                                    mode: 'index',
-                                    intersect: false
-                                }
                             }
-                        }
+                        });
+                    })
+                    .catch(err => {
+                        console.error('Failed to load transaction type stats', err);
                     });
-                })
-                .catch(err => {
-                    console.error('Failed to load workflow usage stats', err);
-                });
+            }
 
-            // Department Requests Pie Chart
-            const deptEndpoint = '{{ route('admin.stats.department-requests') }}';
-            fetch(deptEndpoint, {
-                    credentials: 'same-origin'
-                })
-                .then(r => r.json())
-                .then(json => {
+            // Load initial chart
+            loadTransactionTypeChart();
+
+            // Add event listener for filter change
+            if (transactionTypeFilter) {
+                transactionTypeFilter.addEventListener('change', loadTransactionTypeChart);
+            }
+
+            // === Department Requests Pie Chart ===
+            function loadDepartmentChart() {
+                const deptEndpoint = '{{ route("admin.stats.department-requests") }}';
+                fetch(deptEndpoint, {
+                        credentials: 'same-origin'
+                    })
+                    .then(r => r.json())
+                    .then(json => {
                     const labels = json.data.map(d => d.department);
                     const data = json.data.map(d => d.count);
 
@@ -533,17 +627,19 @@
                         }
                     });
                 })
-                .catch(err => {
-                    console.error('Failed to load department requests stats', err);
-                });
+                    .catch(err => {
+                        console.error('Failed to load department requests stats', err);
+                    });
+            }
 
-            // Transaction Status Bar Chart
-            const statusEndpoint = '{{ route('admin.stats.transaction-status') }}';
-            fetch(statusEndpoint, {
-                    credentials: 'same-origin'
-                })
-                .then(r => r.json())
-                .then(json => {
+            // === Transaction Status Bar Chart ===
+            function loadStatusChart() {
+                const statusEndpoint = '{{ route("admin.stats.transaction-status") }}';
+                fetch(statusEndpoint, {
+                        credentials: 'same-origin'
+                    })
+                    .then(r => r.json())
+                    .then(json => {
                     const labels = json.data.map(d => d.status);
                     const data = json.data.map(d => d.count);
 
@@ -590,92 +686,35 @@
                         }
                     });
                 })
-                .catch(err => {
-                    console.error('Failed to load transaction status stats', err);
-                });
-        });
-
-
-
-        document.addEventListener('DOMContentLoaded', function() {
-            const rangeSelect = document.getElementById('rangeSelect');
-            const fromInput = document.getElementById('fromDate');
-            const toInput = document.getElementById('toDate');
-            const refreshBtn = document.getElementById('refreshBtn');
-            const exportBtn = document.getElementById('exportBtn');
-
-            function getParams() {
-                if (rangeSelect.value === 'custom' && fromInput.value && toInput.value) {
-                    return `from=${fromInput.value}&to=${toInput.value}`;
-                }
-                return `range=${encodeURIComponent(rangeSelect.value)}`;
-            }
-
-            async function loadChart() {
-                const endpoint = '{{ route('admin.stats.workflow-usage') }}?' + getParams();
-                const r = await fetch(endpoint, {
-                    credentials: 'same-origin'
-                });
-                const json = await r.json();
-
-                const labels = json.data.map(d => d.name + ' (' + d.id + ')');
-                const data = json.data.map(d => d.count);
-
-                // update KPIs
-                document.getElementById('kpiTotal').textContent = 'Total: ' + (json.kpis?.total_current ?? '—');
-                const pct = json.kpis?.percent_change;
-                const kpDelta = document.getElementById('kpiDelta');
-                kpDelta.textContent = 'Δ: ' + (pct === null ? '—' : (pct > 0 ? '+' + pct + '%' : pct + '%'));
-
-                // (re)render chart or update dataset
-                // assume you created global Chart instance `workflowChart`
-                if (window.workflowChart) {
-                    window.workflowChart.data.labels = labels;
-                    window.workflowChart.data.datasets[0].data = data;
-                    window.workflowChart.update();
-                } else {
-                    const ctx = document.getElementById('workflowUsageChart').getContext('2d');
-                    window.workflowChart = new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels,
-                            datasets: [{
-                                label: 'Transactions',
-                                data,
-                                backgroundColor: '#6366F1'
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: {
-                                    beginAtZero: true
-                                }
-                            }
-                        }
+                    .catch(err => {
+                        console.error('Failed to load transaction status stats', err);
                     });
-                }
             }
 
-            refreshBtn.addEventListener('click', loadChart);
-            rangeSelect.addEventListener('change', function() {
-                if (this.value === 'custom') {
-                    fromInput.classList.remove('hidden');
-                    toInput.classList.remove('hidden');
-                } else {
-                    fromInput.classList.add('hidden');
-                    toInput.classList.add('hidden');
-                }
-            });
+            // === Refresh All Charts ===
+            const refreshAllBtn = document.getElementById('refreshAllCharts');
+            if (refreshAllBtn) {
+                refreshAllBtn.addEventListener('click', function() {
+                    loadPerformanceMetrics();
+                    loadTransactionTypeChart();
+                    loadDepartmentChart();
+                    loadStatusChart();
+                });
+            }
 
-            exportBtn.addEventListener('click', function() {
-                const endpoint = '{{ route('admin.stats.workflow-usage.export') }}?' + getParams();
-                window.location = endpoint; // browsers will download CSV
-            });
+            // === Initial Load ===
+            loadPerformanceMetrics();
+            loadTransactionTypeChart();
+            loadDepartmentChart();
+            loadStatusChart();
 
-            // initial load
-            loadChart();
+            // Auto-refresh every 5 minutes
+            setInterval(function() {
+                loadPerformanceMetrics();
+                loadTransactionTypeChart();
+                loadDepartmentChart();
+                loadStatusChart();
+            }, 300000);
         });
     </script>
 @endsection

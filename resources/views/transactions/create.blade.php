@@ -72,7 +72,7 @@
                                 <select name="requested_by" id="requestedBySelect" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                                     <option value="user_{{ auth()->id() }}" selected>
-                                        Myself ({{ auth()->user()->name }})
+                                        Head ({{ auth()->user()->name }})
                                     </option>
                                     @foreach($assignStaff as $staff)
                                         <option value="staff_{{ $staff->id }}"

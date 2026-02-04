@@ -25,40 +25,34 @@
             <div class="border-b border-gray-200">
                 <nav class="flex space-x-1 overflow-x-auto" aria-label="Tabs">
                     <a href="{{ route('transactions.my', ['tab' => 'all']) }}"
-                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'all' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'all' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         All
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-gray-400 rounded-full">{{ $stats['all'] ?? 0 }}</span>
                     </a>
                     <a href="{{ route('transactions.my', ['tab' => 'in_progress']) }}"
                         class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'in_progress' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         In Progress
-                        @if ($stats['in_progress'] > 0)
-                            <span
-                                class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-blue-500 rounded-full">{{ $stats['in_progress'] }}</span>
-                        @endif
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white {{ ($stats['in_progress'] ?? 0) > 0 ? 'bg-blue-500' : 'bg-gray-400' }} rounded-full">{{ $stats['in_progress'] ?? 0 }}</span>
                     </a>
                     <a href="{{ route('transactions.my', ['tab' => 'rejected']) }}"
                         class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'rejected' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         Resubmission
-                        @if (($stats['rejected'] ?? 0) > 0)
-                            <span
-                                class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">{{ $stats['rejected'] }}</span>
-                        @endif
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white {{ ($stats['rejected'] ?? 0) > 0 ? 'bg-red-500' : 'bg-gray-400' }} rounded-full">{{ $stats['rejected'] ?? 0 }}</span>
                     </a>
                     <a href="{{ route('transactions.my', ['tab' => 'pending_receipt']) }}"
                         class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'pending_receipt' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
-                        Pending Receipt
-                        @if (($stats['pending_receipt'] ?? 0) > 0)
-                            <span
-                                class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-yellow-500 rounded-full">{{ $stats['pending_receipt'] }}</span>
-                        @endif
+                        On Receive
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white {{ ($stats['pending_receipt'] ?? 0) > 0 ? 'bg-yellow-500' : 'bg-gray-400' }} rounded-full">{{ $stats['pending_receipt'] ?? 0 }}</span>
                     </a>
                     <a href="{{ route('transactions.my', ['tab' => 'completed']) }}"
-                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'completed' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'completed' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         Completed
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white {{ ($stats['completed'] ?? 0) > 0 ? 'bg-green-500' : 'bg-gray-400' }} rounded-full">{{ $stats['completed'] ?? 0 }}</span>
                     </a>
                     <a href="{{ route('transactions.my', ['tab' => 'cancelled']) }}"
-                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'cancelled' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                        class="whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-2 {{ $tab === 'cancelled' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         Cancelled
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-gray-400 rounded-full">{{ $stats['cancelled'] ?? 0 }}</span>
                     </a>
                 </nav>
             </div>
@@ -354,15 +348,13 @@
                                     @endif
 
                                     @if ($tab === 'pending_receipt' && $transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending')
-                                        <form action="{{ route('transactions.confirm-received', $transaction) }}" method="POST" class="inline" onsubmit="return confirm('Confirm that you have received this transaction?');">
-                                            @csrf
-                                            <button type="submit"
-                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                                                    title="Confirm Received">
-                                                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                                                Confirm Received
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                onclick="openConfirmReceiveModal({{ $transaction->id }}, '{{ $transaction->transaction_code }}')"
+                                                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                                                title="Confirm Received">
+                                            <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                                            Confirm Received
+                                        </button>
                                     @endif
                                 </div>
                             </td>
@@ -378,7 +370,71 @@
         </x-card>
     </x-container>
 
+    {{-- Confirm Receive Modal --}}
+    <x-modal id="confirmReceiveModal" title="Confirm Transaction Receipt" size="md">
+        <div class="space-y-4">
+            <div class="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
+                <div class="flex-shrink-0">
+                    <i data-lucide="package-check" class="w-10 h-10 text-green-600"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-green-900">Confirm Receipt</h4>
+                    <p class="text-sm text-green-700 mt-1">Are you sure you want to confirm that you have received this transaction?</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 rounded-lg">
+                <div class="text-sm">
+                    <span class="font-medium text-gray-700">Transaction Code:</span>
+                    <span class="ml-2 font-mono text-gray-900" id="modalTransactionCode">-</span>
+                </div>
+            </div>
+
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                <div class="flex items-start">
+                    <i data-lucide="info" class="w-5 h-5 text-blue-600 mt-0.5 mr-3 flex-shrink-0"></i>
+                    <p class="text-sm text-blue-700">
+                        Once confirmed, this transaction will be marked as received and completed. This action cannot be undone.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <x-slot name="actions">
+            <button type="button"
+                    onclick="window['confirmReceiveModal'].close()"
+                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                Cancel
+            </button>
+            <form id="confirmReceiveForm" method="POST" class="inline">
+                @csrf
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors inline-flex items-center gap-2">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    Confirm Received
+                </button>
+            </form>
+        </x-slot>
+    </x-modal>
+
     <script>
+        function openConfirmReceiveModal(transactionId, transactionCode) {
+            // Update modal content
+            document.getElementById('modalTransactionCode').textContent = transactionCode;
+
+            // Update form action
+            const form = document.getElementById('confirmReceiveForm');
+            form.action = `/transactions/${transactionId}/confirm-received`;
+
+            // Show modal
+            window['confirmReceiveModal'].showModal();
+
+            // Re-initialize lucide icons in modal
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
+
         function openCreateModal() {
             window['createUserModal'].showModal();
         }
