@@ -427,6 +427,7 @@ class TransactionReviewer extends Model
             'from_next_step' => 'From Next Step',
             'from_later_step' => 'From Later Step',
             'from_originator' => 'From Originator',
+            'from_completed_workflow' => 'From Completed Workflow',
             default => 'N/A'
         };
     }

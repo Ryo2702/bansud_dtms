@@ -136,6 +136,9 @@ class WorkflowEngineService
 
             $transaction->update($updateData);
 
+            // Update overall processing status after state change
+            $transaction->fresh()->updateOverallProcessingStatus();
+
             DB::commit();
             return true;
 

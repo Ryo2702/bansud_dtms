@@ -27,7 +27,8 @@ class TransactionReviewerController extends Controller
      */
     public function index(Request $request)
     {
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
         $tab = $request->get('tab', 'pending');
         $dateFrom = $request->get('date_from');
         $dateTo = $request->get('date_to');
@@ -37,7 +38,7 @@ class TransactionReviewerController extends Controller
         $sortBy = $request->get('sort_by', 'due_date');
         $sortOrder = $request->get('sort_order', 'asc');
 
-        // Pending reviews - only transactions with pending status
+        // Pending reviews - Admin can see all pending reviews from all departments
         $pendingReviewsQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -49,9 +50,14 @@ class TransactionReviewerController extends Controller
             'receivedBy',
             'previousReviewer',
             'previousReviewer.department'
-        ])
-            ->forReviewer($userId)
-            ->where('status', 'pending')
+        ]);
+
+        // Only filter by reviewer if not admin
+        if (!$user->isAdmin()) {
+            $pendingReviewsQuery->forReviewer($userId);
+        }
+
+        $pendingReviewsQuery->where('status', 'pending')
             ->whereHas('transaction', function($query) {
                 $query->where('transaction_status', '!=', 'cancelled');
             });
@@ -90,7 +96,7 @@ class TransactionReviewerController extends Controller
 
         $pendingReviews = $pendingReviewsQuery->paginate(20)->appends($request->except('page'));
 
-        // Reviewed by me - only approved reviews, unique transactions (latest review only)
+        // Reviewed by me - Admin can see all approved reviews from all departments
         $reviewedByMeQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -104,9 +110,14 @@ class TransactionReviewerController extends Controller
             'receivedByStaff',
             'previousReviewer',
             'previousReviewer.department'
-        ])
-            ->forReviewer($userId)
-            ->where('status', 'approved'); // Only show approved reviews
+        ]);
+
+        // Only filter by reviewer if not admin
+        if (!$user->isAdmin()) {
+            $reviewedByMeQuery->forReviewer($userId);
+        }
+
+        $reviewedByMeQuery->where('status', 'approved'); // Only show approved reviews
 
         // Apply transaction code filter to reviewed by me
         if ($transactionCode) {
@@ -165,7 +176,7 @@ class TransactionReviewerController extends Controller
             ['path' => $request->url(), 'query' => $request->except('page')]
         );
 
-        // All reviews - all transactions assigned to this reviewer
+        // All reviews - Admin can see all reviews from all departments
         $allReviewsQuery = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -177,9 +188,14 @@ class TransactionReviewerController extends Controller
             'receivedBy',
             'previousReviewer',
             'previousReviewer.department'
-        ])
-            ->forReviewer($userId)
-            ->whereHas('transaction', function($query) {
+        ]);
+
+        // Only filter by reviewer if not admin
+        if (!$user->isAdmin()) {
+            $allReviewsQuery->forReviewer($userId);
+        }
+
+        $allReviewsQuery->whereHas('transaction', function($query) {
                 $query->where('transaction_status', '!=', 'cancelled');
             });
 
@@ -271,8 +287,10 @@ class TransactionReviewerController extends Controller
      */
     public function review(Request $request, TransactionReviewer $reviewer)
     {
-        // Ensure the current user is the assigned reviewer
-        if ($reviewer->reviewer_id !== $request->user()->id) {
+        $user = $request->user();
+
+        // Admin can access any review, otherwise ensure the current user is the assigned reviewer
+        if (!$user->isAdmin() && $reviewer->reviewer_id !== $user->id) {
             abort(403, 'You are not authorized to review this transaction.');
         }
 
@@ -350,8 +368,10 @@ class TransactionReviewerController extends Controller
      */
     public function approve(Request $request, TransactionReviewer $reviewer)
     {
-        // Ensure the current user is the assigned reviewer
-        if ($reviewer->reviewer_id !== $request->user()->id) {
+        $user = $request->user();
+
+        // Admin can approve any review, otherwise ensure the current user is the assigned reviewer
+        if (!$user->isAdmin() && $reviewer->reviewer_id !== $user->id) {
             abort(403, 'You are not authorized to review this transaction.');
         }
 
@@ -578,6 +598,9 @@ class TransactionReviewerController extends Controller
         $processTimeUnit = $nextStep['process_time_unit'] ?? 'days';
         $dueDate = $this->calculateDueDate($processTimeValue, $processTimeUnit);
 
+        // Calculate expected processing minutes
+        $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
+
         // Find the department head (or designated reviewer) for the next department
         $nextReviewerUser = \App\Models\User::where('department_id', $nextDepartmentId)
             ->where('type', 'Head')
@@ -600,6 +623,7 @@ class TransactionReviewerController extends Controller
                 'approve_type' => $nextStep['action_type'] ?? 'review',
                 'received_status' => 'pending',
                 'due_date' => $dueDate,
+                'expected_processing_minutes' => $expectedProcessingMinutes,
                 'iteration_number' => $nextIterationNumber,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,
             ]);
@@ -616,8 +640,10 @@ class TransactionReviewerController extends Controller
      */
     public function reject(Request $request, TransactionReviewer $reviewer)
     {
-        // Ensure the current user is the assigned reviewer
-        if ($reviewer->reviewer_id !== $request->user()->id) {
+        $user = $request->user();
+
+        // Admin can reject any review, otherwise ensure the current user is the assigned reviewer
+        if (!$user->isAdmin() && $reviewer->reviewer_id !== $user->id) {
             abort(403, 'You are not authorized to review this transaction.');
         }
 
@@ -921,14 +947,14 @@ class TransactionReviewerController extends Controller
      */
     public function receive(Request $request, TransactionReviewer $reviewer)
     {
-        // Check if user is authorized (must be head or staff)
+        // Check if user is authorized (must be admin, head or staff)
         $user = $request->user();
-        if (!$user->isHead() && $user->type !== 'Staff') {
-            return back()->with('error', 'Only department heads or staff can receive transactions.');
+        if (!$user->isAdmin() && !$user->isHead() && $user->type !== 'Staff') {
+            return back()->with('error', 'Only admins, department heads or staff can receive transactions.');
         }
 
-        // Check if user is from the same department as the reviewer
-        if ($reviewer->reviewer->department_id !== $user->department_id) {
+        // Admin can receive from any department, others must be from same department
+        if (!$user->isAdmin() && $reviewer->reviewer->department_id !== $user->department_id) {
             return back()->with('error', 'You can only receive transactions assigned to your department.');
         }
 
@@ -1119,14 +1145,14 @@ class TransactionReviewerController extends Controller
      */
     public function resubmit(Request $request, TransactionReviewer $reviewer)
     {
-        // Check if user is authorized (must be head or staff)
+        // Check if user is authorized (must be admin, head or staff)
         $user = $request->user();
-        if (!$user->isHead() && $user->type !== 'Staff') {
-            return back()->with('error', 'Only department heads or staff can resubmit transactions.');
+        if (!$user->isAdmin() && !$user->isHead() && $user->type !== 'Staff') {
+            return back()->with('error', 'Only admins, department heads or staff can resubmit transactions.');
         }
 
-        // Check if user is from the same department as the reviewer
-        if ($reviewer->reviewer->department_id !== $user->department_id) {
+        // Admin can resubmit from any department, others must be from same department
+        if (!$user->isAdmin() && $reviewer->reviewer->department_id !== $user->department_id) {
             return back()->with('error', 'You can only resubmit transactions assigned to your department.');
         }
 
@@ -1302,13 +1328,29 @@ class TransactionReviewerController extends Controller
             default => $date->copy()->addDays($value),
         };
     }
+
+    /**
+     * Calculate expected processing minutes from time value and unit
+     */
+    protected function calculateExpectedProcessingMinutes(int $value, string $unit): int
+    {
+        return match ($unit) {
+            'minutes' => $value,
+            'hours' => $value * 60,
+            'days' => $value * 1440,
+            'weeks' => $value * 10080,
+            default => $value * 1440, // default to days
+        };
+    }
     /**
      * Return transaction to previous step
      */
     public function returnToPreviousStep(Request $request, TransactionReviewer $reviewer)
     {
-        // Ensure the current user is the assigned reviewer
-        if ($reviewer->reviewer_id !== $request->user()->id) {
+        $user = $request->user();
+
+        // Admin can return any review, otherwise ensure the current user is the assigned reviewer
+        if (!$user->isAdmin() && $reviewer->reviewer_id !== $user->id) {
             abort(403, 'You are not authorized to review this transaction.');
         }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Notification\NotificationController;
+use App\Http\Controllers\Head\HeadDashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'web'])->group(function () {
@@ -15,6 +16,18 @@ Route::middleware(['auth', 'web'])->group(function () {
 
   Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])
     ->name('notifications.mark-all-read');
+
+  // Head Dashboard Stats API
+  Route::prefix('head')->group(function () {
+    Route::get('/my-transaction-status', [HeadDashboardController::class, 'getMyTransactionStatus'])
+      ->name('head.my-transaction-status');
+
+    Route::get('/my-review-activity', [HeadDashboardController::class, 'getMyReviewActivity'])
+      ->name('head.my-review-activity');
+
+    Route::get('/my-transaction-trends', [HeadDashboardController::class, 'getMyTransactionTrends'])
+      ->name('head.my-transaction-trends');
+  });
 });
 
 

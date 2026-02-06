@@ -82,6 +82,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/workflow-usage/export', [StatController::class, 'exportWorkflowUsage'])->name('workflow-usage.export');
             Route::get('/department-requests', [StatController::class, 'departmentRequests'])->name('department-requests');
             Route::get('/transaction-status', [StatController::class, 'transactionStatus'])->name('transaction-status');
+            Route::get('/transaction-trends', [StatController::class, 'getTransactionTrends'])->name('transaction-trends');
+            Route::get('/processing-time-by-department', [StatController::class, 'getProcessingTimeByDepartment'])->name('processing-time-department');
+            Route::get('/reviewer-performance', [StatController::class, 'getReviewerPerformance'])->name('reviewer-performance');
         });
     });
 });

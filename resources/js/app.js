@@ -130,7 +130,7 @@ createIcons({
         CornerUpLeft,
         Flag,
         Zap,
-        Info
+        Info,
     },
 });
 

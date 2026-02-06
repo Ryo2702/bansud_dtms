@@ -198,4 +198,111 @@ class StatController extends Controller
         return response()->json($resp);
     }
 
+    public function getTransactionTrends(Request $r)
+    {
+        $days = (int) $r->input('days', 30);
+        $cacheKey = "stats:transaction-trends:{$days}";
+
+        $resp = Cache::remember($cacheKey, 300, function () use ($days) {
+            $startDate = now()->subDays($days - 1)->startOfDay();
+
+            // Get transaction counts per day
+            $rows = DB::table('transactions')
+                ->select(
+                    DB::raw('DATE(created_at) as date'),
+                    DB::raw('count(*) as count')
+                )
+                ->where('created_at', '>=', $startDate)
+                ->groupBy(DB::raw('DATE(created_at)'))
+                ->orderBy('date', 'asc')
+                ->get();
+
+            // Fill in missing dates with zero counts
+            $data = [];
+            for ($i = $days - 1; $i >= 0; $i--) {
+                $date = now()->subDays($i)->format('Y-m-d');
+                $row = $rows->firstWhere('date', $date);
+                $data[] = [
+                    'date' => \Carbon\Carbon::parse($date)->format('M d'),
+                    'count' => $row ? (int) $row->count : 0,
+                ];
+            }
+
+            return [
+                'data' => $data,
+            ];
+        });
+
+        return response()->json($resp);
+    }
+
+    public function getProcessingTimeByDepartment(Request $r)
+    {
+        $cacheKey = "stats:processing-time-by-department";
+
+        $resp = Cache::remember($cacheKey, 300, function () {
+            // Get average processing time by department (from submitted to completed)
+            $rows = DB::table('transactions')
+                ->join('departments', 'transactions.department_id', '=', 'departments.id')
+                ->select(
+                    'departments.name as department_name',
+                    DB::raw('AVG(TIMESTAMPDIFF(SECOND, submitted_at, completed_at)) / 86400 as avg_days')
+                )
+                ->whereNotNull('transactions.submitted_at')
+                ->whereNotNull('transactions.completed_at')
+                ->where('transactions.transaction_status', 'completed')
+                ->groupBy('departments.id', 'departments.name')
+                ->orderBy('avg_days', 'desc')
+                ->limit(10)
+                ->get();
+
+            $data = $rows->map(function ($r) {
+                return [
+                    'department' => $r->department_name,
+                    'avg_days' => round($r->avg_days, 2),
+                ];
+            })->values();
+
+            return [
+                'data' => $data,
+            ];
+        });
+
+        return response()->json($resp);
+    }
+
+    public function getReviewerPerformance(Request $r)
+    {
+        $cacheKey = "stats:reviewer-performance";
+
+        $resp = Cache::remember($cacheKey, 300, function () {
+            // Get top reviewers by number of reviews completed in the last 30 days
+            $rows = DB::table('transaction_reviewers')
+                ->join('users', 'transaction_reviewers.reviewer_id', '=', 'users.id')
+                ->select(
+                    'users.name as reviewer_name',
+                    DB::raw('count(*) as review_count')
+                )
+                ->whereNotNull('transaction_reviewers.action')
+                ->where('transaction_reviewers.updated_at', '>=', now()->subDays(30))
+                ->groupBy('transaction_reviewers.reviewer_id', 'users.name')
+                ->orderBy('review_count', 'desc')
+                ->limit(10)
+                ->get();
+
+            $data = $rows->map(function ($r) {
+                return [
+                    'reviewer' => $r->reviewer_name,
+                    'count' => (int) $r->review_count,
+                ];
+            })->values();
+
+            return [
+                'data' => $data,
+            ];
+        });
+
+        return response()->json($resp);
+    }
+
 }

@@ -12,13 +12,15 @@
                     <p class="text-gray-600 mt-1">Track and manage your submitted transactions</p>
                 </div>
 
-                <div class="flex gap-2">
-                    <a href="{{ route('transactions.create') }}"
-                        class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">
-                        <i data-lucide="plus" class="w-4 h-4 mr-2"></i>
-                        New Transaction
-                    </a>
-                </div>
+                @if (!Auth::user()->isAdmin())
+                    <div class="flex gap-2">
+                        <a href="{{ route('transactions.create') }}"
+                            class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4 mr-2"></i>
+                            New Transaction
+                        </a>
+                    </div>
+                @endif
             </div>
 
             {{-- Tabs --}}

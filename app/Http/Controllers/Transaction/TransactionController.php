@@ -44,10 +44,15 @@ class TransactionController extends Controller
         $sortOrder = $request->get('sort_order', 'desc');
 
         // Build base query based on view
-        $query = match($view) {
-            'requested' => Transaction::where('requested_by', $user->id), // Transactions requested by user
-            default => Transaction::where('created_by', $user->id), // Transactions created by user
-        };
+        // Admin can see all transactions from all departments
+        if ($user->isAdmin()) {
+            $query = Transaction::query();
+        } else {
+            $query = match($view) {
+                'requested' => Transaction::where('requested_by', $user->id), // Transactions requested by user
+                default => Transaction::where('created_by', $user->id), // Transactions created by user
+            };
+        }
 
         $query->with(['workflow', 'transactionType', 'assignStaff', 'department', 'currentReviewer', 'originDepartment',
                       'creator', 'requester', 'requestedByStaff', 'reviewers' => function($query) {
@@ -106,10 +111,15 @@ class TransactionController extends Controller
         $transactions = $transactions->paginate(15);
 
         // Stats for tabs - separate for created and requested
-        $baseQuery = match($view) {
-            'requested' => Transaction::where('requested_by', $user->id),
-            default => Transaction::where('created_by', $user->id),
-        };
+        // Admin can see all transactions from all departments
+        if ($user->isAdmin()) {
+            $baseQuery = Transaction::query();
+        } else {
+            $baseQuery = match($view) {
+                'requested' => Transaction::where('requested_by', $user->id),
+                default => Transaction::where('created_by', $user->id),
+            };
+        }
 
         $stats = [
             'all' => $baseQuery->clone()->where('transaction_status', '!=', 'completed')->count(),
@@ -427,8 +437,8 @@ class TransactionController extends Controller
     {
         $user = $request->user();
 
-        // Check if user is the creator of the transaction
-        if ($user->id !== $transaction->created_by) {
+        // Admin can cancel any transaction, otherwise check if user is the creator
+        if (!$user->isAdmin() && $user->id !== $transaction->created_by) {
             abort(403, 'You are not authorized to cancel this transaction.');
         }
 
@@ -474,8 +484,8 @@ class TransactionController extends Controller
     {
         $user = $request->user();
 
-        // Check if user belongs to the origin department
-        if ($user->department_id !== $transaction->origin_department_id) {
+        // Admin can confirm any transaction, otherwise check if user belongs to the origin department
+        if (!$user->isAdmin() && $user->department_id !== $transaction->origin_department_id) {
             abort(403, 'You are not authorized to confirm receipt of this transaction.');
         }
 
@@ -512,8 +522,8 @@ class TransactionController extends Controller
     {
         $user = $request->user();
 
-        // Check if user belongs to the origin department
-        if ($user->department_id !== $transaction->origin_department_id) {
+        // Admin can update any transaction, otherwise check if user belongs to the origin department
+        if (!$user->isAdmin() && $user->department_id !== $transaction->origin_department_id) {
             abort(403, 'You are not authorized to update this transaction.');
         }
 
@@ -551,8 +561,8 @@ class TransactionController extends Controller
     {
         $user = $request->user();
 
-        // Verify the user is the creator
-        if ($transaction->created_by !== $user->id) {
+        // Admin can resubmit any transaction, otherwise verify the user is the creator
+        if (!$user->isAdmin() && $transaction->created_by !== $user->id) {
             abort(403, 'You are not authorized to resubmit this transaction.');
         }
 

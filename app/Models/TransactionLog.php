@@ -14,6 +14,11 @@ class TransactionLog extends Model
         'action_by',
         'remarks',
     ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
     public function transaction()
     {
         return $this->belongsTo(Transaction::class);

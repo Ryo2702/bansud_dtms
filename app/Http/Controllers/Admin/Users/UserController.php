@@ -248,11 +248,17 @@ class UserController extends Controller
             $user = User::findOrFail($id);
 
             if ($user->hasVerifiedEmail()) {
-                return back()->with('error', 'User email is already verified.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User email is already verified.'
+                ], 400);
             }
 
             if ($user->trashed()) {
-                return back()->with('error', 'Cannot resend verification to deleted user.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot resend verification to deleted user.'
+                ], 400);
             }
 
             // Generate new token
@@ -267,10 +273,16 @@ class UserController extends Controller
             // Resend email
             Mail::to($user->email)->send(new AccountVerificationMail($user, $tokenData['raw']));
 
-            return back()->with('success', "Verification email resent to {$user->name} ({$user->email})");
+            return response()->json([
+                'success' => true,
+                'message' => "Verification email resent to {$user->name} ({$user->email})"
+            ]);
         } catch (\Exception $e) {
             Log::error('Resend verification failed: ' . $e->getMessage());
-            return back()->with('error', 'Failed to resend verification email: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to resend verification email: ' . $e->getMessage()
+            ], 500);
         }
     }
 }

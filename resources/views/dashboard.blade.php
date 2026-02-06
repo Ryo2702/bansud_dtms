@@ -227,6 +227,53 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Additional Analytics Charts --}}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {{-- Transaction Trends Over Time --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-900">Transaction Trends</h3>
+                                <p class="text-sm text-gray-500 mt-1">Last 30 days activity</p>
+                            </div>
+                            <select id="trendPeriod" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <option value="7">Last 7 Days</option>
+                                <option value="30" selected>Last 30 Days</option>
+                                <option value="90">Last 90 Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="transactionTrendsChart" height="120"></canvas>
+                    </div>
+                </div>
+
+                {{-- Processing Time by Department --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">Avg. Processing Time by Department</h3>
+                        <p class="text-sm text-gray-500 mt-1">Department efficiency comparison</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="processingTimeChart" height="120"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Reviewer Performance --}}
+            <div class="grid grid-cols-1 gap-6 mb-6">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">Top Reviewers Performance</h3>
+                        <p class="text-sm text-gray-500 mt-1">Most active reviewers in the last 30 days</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="reviewerPerformanceChart" height="80"></canvas>
+                    </div>
+                </div>
+            </div>
         @else
             {{-- Head Dashboard --}}
             @php
@@ -429,6 +476,50 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Head Analytics Section --}}
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-1">My Analytics</h2>
+                <p class="text-sm text-gray-500">Your personal performance metrics</p>
+            </div>
+
+            {{-- Head Charts --}}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {{-- My Transaction Status --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">My Transaction Status</h3>
+                        <p class="text-sm text-gray-500 mt-1">Status breakdown of your transactions</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="myTransactionStatusChart" height="120"></canvas>
+                    </div>
+                </div>
+
+                {{-- My Review Activity --}}
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">My Review Activity</h3>
+                        <p class="text-sm text-gray-500 mt-1">Your review decisions in the last 30 days</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="myReviewActivityChart" height="120"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Monthly Trends --}}
+            <div class="grid grid-cols-1 gap-6 mb-6">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">My Transaction Trends</h3>
+                        <p class="text-sm text-gray-500 mt-1">Your activity over the last 30 days</p>
+                    </div>
+                    <div class="p-6">
+                        <canvas id="myTransactionTrendsChart" height="100"></canvas>
+                    </div>
+                </div>
+            </div>
         @endif
     </div>
 
@@ -445,8 +536,13 @@
                     const avgDays = data.kpis?.avg_completion_days || 0;
                     document.getElementById('avgProcessingTime').textContent = avgDays ? avgDays.toFixed(1) : '—';
 
-                    // Calculate on-time rate (placeholder - you can add this to backend)
-                    document.getElementById('onTimeRate').textContent = '—';
+                    // Calculate on-time rate
+                    const completedCount = data.data?.reduce((sum, item) => {
+                        return sum + (item.status === 'completed' ? item.count : 0);
+                    }, 0) || 0;
+                    const totalCount = data.data?.reduce((sum, item) => sum + item.count, 0) || 0;
+                    const onTimeRate = totalCount > 0 ? ((completedCount / totalCount) * 100).toFixed(1) : 0;
+                    document.getElementById('onTimeRate').textContent = onTimeRate + '%';
 
                     // Get active transactions count
                     const activeResponse = await fetch('{{ route("admin.stats.transaction-status") }}');
@@ -668,6 +764,164 @@
                     });
             }
 
+            // === Transaction Trends Chart ===
+            let transactionTrendsChart = null;
+            function loadTransactionTrendsChart() {
+                const period = document.getElementById('trendPeriod')?.value || '30';
+                const endpoint = '{{ route("admin.stats.transaction-trends") }}?days=' + period;
+
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.date);
+                        const data = json.data.map(d => d.count);
+
+                        const ctx = document.getElementById('transactionTrendsChart').getContext('2d');
+
+                        if (transactionTrendsChart) {
+                            transactionTrendsChart.destroy();
+                        }
+
+                        transactionTrendsChart = new Chart(ctx, {
+                            type: 'line',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Transactions',
+                                    data,
+                                    borderColor: '#6366F1',
+                                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    borderWidth: 2,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 0 }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12,
+                                        titleColor: '#fff',
+                                        bodyColor: '#fff'
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load transaction trends', err));
+            }
+
+            // === Processing Time by Department Chart ===
+            function loadProcessingTimeChart() {
+                const endpoint = '{{ route("admin.stats.processing-time-department") }}';
+
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.department);
+                        const data = json.data.map(d => parseFloat(d.avg_days));
+
+                        const ctx = document.getElementById('processingTimeChart').getContext('2d');
+                        new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Avg. Days',
+                                    data,
+                                    backgroundColor: '#10B981',
+                                    borderRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                indexAxis: 'y',
+                                scales: {
+                                    x: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 1 }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12,
+                                        callbacks: {
+                                            label: function(context) {
+                                                return context.parsed.x.toFixed(1) + ' days';
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load processing time stats', err));
+            }
+
+            // === Reviewer Performance Chart ===
+            function loadReviewerPerformanceChart() {
+                const endpoint = '{{ route("admin.stats.reviewer-performance") }}';
+
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.reviewer);
+                        const data = json.data.map(d => d.count);
+
+                        const ctx = document.getElementById('reviewerPerformanceChart').getContext('2d');
+                        new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Reviews Completed',
+                                    data,
+                                    backgroundColor: '#8B5CF6',
+                                    borderRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 0 }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load reviewer performance', err));
+            }
+
+            // Trend period filter
+            const trendPeriodFilter = document.getElementById('trendPeriod');
+            if (trendPeriodFilter) {
+                trendPeriodFilter.addEventListener('change', loadTransactionTrendsChart);
+            }
+
             // === Refresh All Charts ===
             const refreshAllBtn = document.getElementById('refreshAllCharts');
             if (refreshAllBtn) {
@@ -676,22 +930,206 @@
                     loadTransactionTypeChart();
                     loadDepartmentChart();
                     loadStatusChart();
+                    loadTransactionTrendsChart();
+                    loadProcessingTimeChart();
+                    loadReviewerPerformanceChart();
                 });
             }
 
             // === Initial Load ===
-            loadPerformanceMetrics();
-            loadTransactionTypeChart();
-            loadDepartmentChart();
-            loadStatusChart();
-
-            // Auto-refresh every 5 minutes
-            setInterval(function() {
+            @if(auth()->user()->hasRole('Admin'))
                 loadPerformanceMetrics();
                 loadTransactionTypeChart();
                 loadDepartmentChart();
                 loadStatusChart();
-            }, 300000);
+                loadTransactionTrendsChart();
+                loadProcessingTimeChart();
+                loadReviewerPerformanceChart();
+
+                // Auto-refresh every 5 minutes
+                setInterval(function() {
+                    loadPerformanceMetrics();
+                    loadTransactionTypeChart();
+                    loadDepartmentChart();
+                    loadStatusChart();
+                    loadTransactionTrendsChart();
+                    loadProcessingTimeChart();
+                    loadReviewerPerformanceChart();
+                }, 300000);
+            @else
+                // Load Head dashboard charts
+                loadMyTransactionStatus();
+                loadMyReviewActivity();
+                loadMyTransactionTrends();
+
+                // Auto-refresh every 5 minutes
+                setInterval(function() {
+                    loadMyTransactionStatus();
+                    loadMyReviewActivity();
+                    loadMyTransactionTrends();
+                }, 300000);
+            @endif
+
+            // === Head Dashboard Functions ===
+            function loadMyTransactionStatus() {
+                const endpoint = '/api/head/my-transaction-status';
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.status);
+                        const data = json.data.map(d => d.count);
+
+                        const statusColors = {
+                            'Pending': '#F59E0B',
+                            'In Progress': '#3B82F6',
+                            'Completed': '#10B981',
+                            'Resubmitted': '#8B5CF6',
+                            'Cancelled': '#EF4444'
+                        };
+                        const backgroundColors = labels.map(label => statusColors[label] || '#6B7280');
+
+                        const ctx = document.getElementById('myTransactionStatusChart')?.getContext('2d');
+                        if (!ctx) return;
+
+                        new Chart(ctx, {
+                            type: 'doughnut',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    data,
+                                    backgroundColor: backgroundColors,
+                                    borderWidth: 2,
+                                    borderColor: '#fff'
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        position: 'bottom',
+                                        labels: {
+                                            padding: 15,
+                                            font: { size: 12 }
+                                        }
+                                    },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12,
+                                        callbacks: {
+                                            label: function(context) {
+                                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                                return context.label + ': ' + context.parsed + ' (' + percentage + '%)';
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load my transaction status', err));
+            }
+
+            function loadMyReviewActivity() {
+                const endpoint = '/api/head/my-review-activity';
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.action);
+                        const data = json.data.map(d => d.count);
+
+                        const actionColors = {
+                            'Approved': '#10B981',
+                            'Rejected': '#EF4444',
+                            'Returned': '#F59E0B'
+                        };
+                        const backgroundColors = labels.map(label => actionColors[label] || '#6B7280');
+
+                        const ctx = document.getElementById('myReviewActivityChart')?.getContext('2d');
+                        if (!ctx) return;
+
+                        new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Reviews',
+                                    data,
+                                    backgroundColor: backgroundColors,
+                                    borderRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 0 }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load my review activity', err));
+            }
+
+            function loadMyTransactionTrends() {
+                const endpoint = '/api/head/my-transaction-trends?days=30';
+                fetch(endpoint, { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(json => {
+                        const labels = json.data.map(d => d.date);
+                        const data = json.data.map(d => d.count);
+
+                        const ctx = document.getElementById('myTransactionTrendsChart')?.getContext('2d');
+                        if (!ctx) return;
+
+                        new Chart(ctx, {
+                            type: 'line',
+                            data: {
+                                labels,
+                                datasets: [{
+                                    label: 'Transactions',
+                                    data,
+                                    borderColor: '#6366F1',
+                                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    borderWidth: 2,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 0 }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false },
+                                    tooltip: {
+                                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                        padding: 12
+                                    }
+                                }
+                            }
+                        });
+                    })
+                    .catch(err => console.error('Failed to load my transaction trends', err));
+            }
         });
     </script>
 @endsection

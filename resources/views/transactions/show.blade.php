@@ -399,6 +399,27 @@
                             </dd>
                         </div>
                         <div>
+                            <dt class="text-sm text-gray-500">Overall Processing Status</dt>
+                            <dd>
+                                @if($transaction->overall_processing_status)
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {{ $transaction->getProcessingStatusBadgeClass() }}">
+                                        <i data-lucide="{{ $transaction->isOnTime() ? 'check-circle' : 'alert-triangle' }}" class="w-3 h-3 mr-1"></i>
+                                        {{ $transaction->getProcessingStatusLabel() }}
+                                    </span>
+                                    @if($transaction->total_processing_minutes > 0)
+                                        <div class="text-xs text-gray-500 mt-1">
+                                            Total: {{ $transaction->getFormattedProcessingTime() }}
+                                            @if($transaction->steps_overdue > 0)
+                                                <span class="text-red-600 font-medium">({{ $transaction->steps_overdue }} {{ Str::plural('step', $transaction->steps_overdue) }} overdue)</span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="text-gray-400">Not started</span>
+                                @endif
+                            </dd>
+                        </div>
+                        <div>
                             <dt class="text-sm text-gray-500">Level of Urgency</dt>
                             <dd>
                                 <x-status-badge :status="$transaction->level_of_urgency" :labels="[
@@ -742,15 +763,38 @@
                                         </div>
                                     @endif
 
-                                    {{-- Action Type --}}
-                                    @if ($approval->action_type)
-                                        <div class="space-y-2">
-                                            <div class="text-xs text-gray-500 font-semibold">ACTION TYPE</div>
-                                            <div class="p-3 bg-white rounded-lg border border-green-100">
-                                                <span class="badge badge-success gap-2">
-                                                    <i data-lucide="check" class="w-3 h-3"></i>
-                                                    {{ ucwords(str_replace('_', ' ', $approval->action_type)) }}
-                                                </span>
+                    {{-- Processing Time Information --}}
+                    @if ($approval->actual_processing_minutes)
+                        <div class="space-y-2">
+                            <div class="text-xs text-gray-500 font-semibold">PROCESSING TIME</div>
+                            <div class="p-3 bg-white rounded-lg border border-green-100">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs text-gray-600">Time Taken:</span>
+                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold {{ $approval->getProcessingTimeBadgeClass() }}">
+                                        <i data-lucide="{{ $approval->processing_time_status === 'on_time' ? 'check-circle' : 'alert-triangle' }}" class="w-3 h-3 mr-1"></i>
+                                        {{ $approval->getFormattedProcessingTime() }}
+                                    </span>
+                                </div>
+                                @if ($approval->expected_processing_minutes)
+                                    <div class="text-xs text-gray-500 mb-1">
+                                        Expected: {{ floor($approval->expected_processing_minutes / 60) }}h {{ $approval->expected_processing_minutes % 60 }}m
+                                    </div>
+                                @endif
+                                @if ($approval->total_paused_minutes > 0)
+                                    <div class="text-xs text-yellow-600 flex items-center gap-1 mt-2 pt-2 border-t border-green-100">
+                                        <i data-lucide="pause-circle" class="w-3 h-3"></i>
+                                        <span>Paused: {{ floor($approval->total_paused_minutes / 60) }}h {{ $approval->total_paused_minutes % 60 }}m</span>
+                                        <span class="text-gray-500">({{ $approval->pause_count }} {{ Str::plural('time', $approval->pause_count) }})</span>
+                                    </div>
+                                    @if ($approval->getEffectiveProcessingMinutes())
+                                        <div class="text-xs text-gray-500 mt-1">
+                                            Effective time: {{ floor($approval->getEffectiveProcessingMinutes() / 60) }}h {{ $approval->getEffectiveProcessingMinutes() % 60 }}m
+                                        </div>
+                                    @endif
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                                             </div>
                                         </div>
                                     @endif
@@ -846,15 +890,26 @@
                                         </div>
                                     @endif
 
-                                    {{-- Rejection Reason --}}
-                                    @if ($rejection->rejection_reason)
-                                        <div class="space-y-2">
-                                            @if ($rejection->rejection_reason_category)
-                                                <div class="text-xs text-gray-500 font-semibold">REJECTION CATEGORY</div>
-                                                <div class="p-3 bg-white rounded-lg border border-red-100 mb-3">
-                                                    <span class="badge badge-error gap-2">
-                                                        <i data-lucide="tag" class="w-3 h-3"></i>
-                                                        {{ ucwords(str_replace('_', ' ', $rejection->rejection_reason_category)) }}
+                    {{-- Processing Time Information --}}
+                    @if ($rejection->actual_processing_minutes)
+                        <div class="space-y-2">
+                            <div class="text-xs text-gray-500 font-semibold">PROCESSING TIME</div>
+                            <div class="p-3 bg-white rounded-lg border border-red-100">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs text-gray-600">Time Taken:</span>
+                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold {{ $rejection->getProcessingTimeBadgeClass() }}">
+                                        <i data-lucide="{{ $rejection->processing_time_status === 'on_time' ? 'check-circle' : 'alert-triangle' }}" class="w-3 h-3 mr-1"></i>
+                                        {{ $rejection->getFormattedProcessingTime() }}
+                                    </span>
+                                </div>
+                                @if ($rejection->expected_processing_minutes)
+                                    <div class="text-xs text-gray-500">
+                                        Expected: {{ floor($rejection->expected_processing_minutes / 60) }}h {{ $rejection->expected_processing_minutes % 60 }}m
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                                                     </span>
                                                 </div>
                                             @endif

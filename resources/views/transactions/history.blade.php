@@ -154,11 +154,10 @@
                                                 <div class="flex flex-col sm:flex-row justify-between items-start gap-2 mb-2">
                                                     <div>
                                                         <h4 class="font-semibold capitalize">{{ str_replace('_', ' ', $log->action) }}</h4>
+                                                        <div class="text-sm text-gray-600 mb-1">
+                                                            {{ $log->getActionDescription() }}
+                                                        </div>
                                                         <div class="flex items-center gap-2 text-sm text-gray-500">
-                                                            @if($log->actionBy)
-                                                                <span>{{ $log->actionBy->full_name }}</span>
-                                                                <span>•</span>
-                                                            @endif
                                                             <span>{{ $log->created_at->format('M d, Y h:i A') }}</span>
                                                         </div>
                                                     </div>
@@ -224,6 +223,7 @@
                                         <th>Status</th>
                                         <th>Due Date</th>
                                         <th>Reviewed At</th>
+                                        <th>Processing Time</th>
                                         <th>Received By</th>
                                         <th>Receive Status</th>
                                     </tr>
@@ -234,17 +234,42 @@
                                             <td>{{ $reviewer->reviewer->full_name ?? 'Unknown' }}</td>
                                             <td>{{ $reviewer->department->name ?? 'N/A' }}</td>
                                             <td>
-                                                <x-status-badge
-                                                    :status="$reviewer->status"
-                                                    :labels="['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected']"
-                                                    :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error']"
-                                                />
+                                                @if($reviewer->isSkipped())
+                                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold {{ $reviewer->getSkipCategoryBadgeClass() }}">
+                                                        <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
+                                                        Skipped
+                                                    </span>
+                                                    @if($reviewer->skip_category)
+                                                        <div class="text-xs text-gray-500 mt-1">
+                                                            {{ $reviewer->getSkipCategoryLabel() }}
+                                                        </div>
+                                                    @endif
+                                                @else
+                                                    <x-status-badge
+                                                        :status="$reviewer->status"
+                                                        :labels="['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 're_submit' => 'Returned']"
+                                                        :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error', 're_submit' => 'badge-error']"
+                                                    />
+                                                @endif
                                                 @if($reviewer->is_overdue)
-                                                    <span class="badge badge-error badge-sm ml-1">Beyond Time Processing</span>
+                                                    <span class="badge badge-error badge-sm ml-1">Overdue</span>
                                                 @endif
                                             </td>
                                             <td>{{ $reviewer->due_date ? $reviewer->due_date->format('M d, Y') : 'N/A' }}</td>
                                             <td>{{ $reviewer->reviewed_at ? $reviewer->reviewed_at->format('M d, Y h:i A') : '-' }}</td>
+                                            <td>
+                                                @if($reviewer->actual_processing_minutes)
+                                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium {{ $reviewer->getProcessingTimeBadgeClass() }}">
+                                                        <i data-lucide="{{ $reviewer->processing_time_status === 'on_time' ? 'check-circle' : 'alert-triangle' }}" class="w-3 h-3 mr-1"></i>
+                                                        {{ $reviewer->getFormattedProcessingTime() }}
+                                                    </span>
+                                                    <div class="text-xs text-gray-500 mt-1">
+                                                        {{ $reviewer->getProcessingTimeLabel() }}
+                                                    </div>
+                                                @else
+                                                    <span class="text-gray-400">-</span>
+                                                @endif
+                                            </td>
                                             <td>{{ $reviewer->received_by ? $reviewer->receivedBy->full_name : '-' }}</td>
                                             <td>
                                                 @if($reviewer->received_status)

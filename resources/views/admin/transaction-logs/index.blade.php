@@ -348,8 +348,8 @@
                                         <div class="text-sm font-medium text-gray-900">
                                             {{ $log->actor->name ?? 'Unknown' }}
                                         </div>
-                                        <div class="text-sm text-gray-500">
-                                            {{ $log->actor->type ?? 'N/A' }}
+                                        <div class="text-xs text-gray-500">
+                                            {{ $log->getActionDescription() }}
                                         </div>
                                     </div>
                                 </div>

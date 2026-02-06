@@ -17,7 +17,16 @@ class NotificationController extends Controller
     {
         try {
             $user = Auth::user();
-            
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                    'unread_count' => 0,
+                    'high_priority_count' => 0,
+                ], 401);
+            }
+
             $unreadCount = Notification::where('user_id', $user->id)
                 ->where('is_read', false)
                 ->count();
@@ -33,9 +42,12 @@ class NotificationController extends Controller
                 'high_priority_count' => $highPriorityCount,
             ]);
         } catch (\Exception $e) {
+            \Log::error('Failed to fetch notification counts: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch notification counts',
+                'unread_count' => 0,
+                'high_priority_count' => 0,
             ], 500);
         }
     }
@@ -47,6 +59,16 @@ class NotificationController extends Controller
     {
         try {
             $user = Auth::user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                    'notifications' => [],
+                    'unread_count' => 0,
+                ], 401);
+            }
+
             $limit = $request->input('limit', 50);
 
             $notifications = Notification::where('user_id', $user->id)
@@ -59,7 +81,7 @@ class NotificationController extends Controller
                     // Determine the correct route based on notification type and user role
                     $route = null;
                     $transactionHashid = $notification->transaction ? encodeId($notification->transaction_id) : null;
-                    
+
                     if ($notification->transaction && $transactionHashid) {
                         // For review-related notifications, check if user has a pending review
                         if (in_array($notification->type, ['pending', 'received', 'rejected']) || $notification->action_type === 'pending_review') {
@@ -68,7 +90,7 @@ class NotificationController extends Controller
                                 ->where('reviewer_id', $user->id)
                                 ->where('status', 'pending')
                                 ->first();
-                            
+
                             if ($review) {
                                 $reviewHashid = encodeId($review->id);
                                 // Route to the review page
@@ -82,7 +104,7 @@ class NotificationController extends Controller
                             $route = "/transactions/{$transactionHashid}";
                         }
                     }
-                    
+
                     return [
                         'id' => $notification->id,
                         'transaction_id' => $notification->transaction_id,
@@ -110,9 +132,12 @@ class NotificationController extends Controller
                 'unread_count' => $unreadCount,
             ]);
         } catch (\Exception $e) {
+            \Log::error('Failed to fetch notifications: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch notifications',
+                'notifications' => [],
+                'unread_count' => 0,
             ], 500);
         }
     }
@@ -128,6 +153,14 @@ class NotificationController extends Controller
             ]);
 
             $user = Auth::user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                ], 401);
+            }
+
             $notification = Notification::where('id', $request->notification_id)
                 ->where('user_id', $user->id)
                 ->first();
@@ -146,6 +179,7 @@ class NotificationController extends Controller
                 'message' => 'Notification marked as read',
             ]);
         } catch (\Exception $e) {
+            \Log::error('Failed to mark notification as read: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to mark notification as read',
@@ -160,7 +194,14 @@ class NotificationController extends Controller
     {
         try {
             $user = Auth::user();
-            
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                ], 401);
+            }
+
             NotificationHelper::markAllAsRead($user->id);
 
             return response()->json([
@@ -168,6 +209,7 @@ class NotificationController extends Controller
                 'message' => 'All notifications marked as read',
             ]);
         } catch (\Exception $e) {
+            \Log::error('Failed to mark all notifications as read: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to mark all notifications as read',

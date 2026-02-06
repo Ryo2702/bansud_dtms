@@ -352,6 +352,9 @@ class TrasactionService
         if ($reviewerUser) {
             NotificationHelper::notifyNewReview($transaction, $reviewerUser, $reviewer);
         }
+
+        // Update overall processing status
+        $transaction->updateOverallProcessingStatus();
     }
 
     protected function updateReviewerStatus(
@@ -379,6 +382,9 @@ class TrasactionService
             'reviewed_at' => Carbon::now(),
             'rejection_reason' => $action === 'reject' ? $remarks : null,
         ]);
+
+        // Update overall processing status after action
+        $transaction->fresh()->updateOverallProcessingStatus();
     }
 
     protected function calculateDueDate(array $step)
@@ -446,8 +452,8 @@ class TrasactionService
             'completed' => (clone $query)->completed()->count(),
             'overdue' => (clone $query)->overdue()->count(),
             'urgent' => (clone $query)->where('level_of_urgency', '!=', 'normal')->count(),
-            'on_time' => (clone $query)->where('overall_processing_status', 'on_time')->count(),
-            'overdue_processing' => (clone $query)->where('overall_processing_status', 'overdue')->count(),
+            'on_time' => (clone $query)->onTime()->count(),
+            'overdue_processing' => (clone $query)->overdueProcessing()->count(),
         ];
     }
 }

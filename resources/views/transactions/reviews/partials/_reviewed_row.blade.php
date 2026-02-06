@@ -36,6 +36,14 @@
             <div class="text-xs text-gray-500">
                 {{ $review->reviewed_at->format('h:i A') }}
             </div>
+            @if ($review->actual_processing_minutes)
+                <div class="text-xs mt-1">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full font-medium {{ $review->getProcessingTimeBadgeClass() }}">
+                        <i data-lucide="{{ $review->processing_time_status === 'on_time' ? 'check-circle' : 'alert-triangle' }}" class="w-3 h-3 mr-1"></i>
+                        {{ $review->getFormattedProcessingTime() }}
+                    </span>
+                </div>
+            @endif
         @else
             <span class="text-gray-400">-</span>
         @endif
