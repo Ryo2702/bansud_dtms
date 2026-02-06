@@ -201,7 +201,7 @@ class DepartmentController extends Controller
                     'id' => $workflow->id,
                     'transaction_name' => $workflow->transaction_name,
                     'description' => $workflow->description,
-                    'difficulty' => $workflow->difficulty,
+                    'classification' => $workflow->classification,
                     'status' => $workflow->status,
                     'tags_from_department' =>  $workflow->documentTags
                         ->where('department_id', $department->id)

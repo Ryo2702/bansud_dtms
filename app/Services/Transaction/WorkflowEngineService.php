@@ -320,23 +320,13 @@ class WorkflowEngineService
                 return $reviewer->department_id == $step['department_id'];
             });
 
-            // Calculate processing time in minutes
-            $processTimeValue = $step['process_time_value'] ?? 3;
-            $processTimeUnit = $step['process_time_unit'] ?? 'days';
-            $processingMinutes = match($processTimeUnit) {
-                'minutes' => $processTimeValue,
-                'hours' => $processTimeValue * 60,
-                'days' => $processTimeValue * 24 * 60,
-                'weeks' => $processTimeValue * 7 * 24 * 60,
-                default => $processTimeValue * 24 * 60
-            };
+            // Get processing time directly from expected_processing_minutes
+            $processingMinutes = $step['expected_processing_minutes'] ?? $step['processing_time'] ?? 0;
 
             $stepData = [
                 'order' => $stepNumber,
                 'department_id' => $step['department_id'],
                 'department_name' => $step['department_name'],
-                'process_time_value' => $processTimeValue,
-                'process_time_unit' => $processTimeUnit,
                 'processing_time' => $processingMinutes,
                 'status' => $status,
             ];
@@ -348,7 +338,9 @@ class WorkflowEngineService
                 $stepData['reviewed_at'] = $latestReviewer->reviewed_at;
                 $stepData['received_at'] = $latestReviewer->received_at;
                 $stepData['received_by'] = $latestReviewer->receivedBy?->name ?? null;
-                $stepData['started_at'] = $latestReviewer->started_processing_at ?? $latestReviewer->received_at;
+                $stepData['received_status'] = $latestReviewer->received_status;
+                // Only use started_processing_at for timer - don't fall back to received_at
+                $stepData['started_at'] = $latestReviewer->started_processing_at;
                 $stepData['completed_at'] = $latestReviewer->action_taken_at ?? $latestReviewer->reviewed_at;
 
                 // Determine action based on reviewer status
@@ -360,11 +352,9 @@ class WorkflowEngineService
                 } elseif ($latestReviewer->status === 'pending') {
                     $stepData['action'] = 'pending';
                 }
-            } elseif ($status === 'current') {
-                // For current step without reviewer (not yet received), set started_at to transaction submission time
-                // This allows the timer to start immediately when transaction is submitted
-                $stepData['started_at'] = $transaction->submitted_at ?? $transaction->created_at;
             }
+            // Note: For current step without reviewer or not yet started processing,
+            // started_at will be null and no timer will be shown until processing actually begins
 
             // Add assigned staff from origin (not the reviewer of this step)
             if ($transaction->assignStaff) {

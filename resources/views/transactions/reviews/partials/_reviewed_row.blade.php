@@ -50,7 +50,7 @@
         </span>
     </td>
     <td class="px-4 py-3">
-        <a href="{{ route('transactions.reviews.show', $review) }}"
+        <a href="{{ route('transactions.reviews.review', $review) }}"
             class="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
             title="View Review Details">
             <i data-lucide="eye" class="w-4 h-4 mr-1"></i>

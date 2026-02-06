@@ -9,6 +9,7 @@ use App\Models\TransactionLog;
 use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\Transaction\WorkflowEngineService;
+use App\Services\TimeCalculationService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -266,38 +267,6 @@ class TransactionReviewerController extends Controller
         ));
     }
     /**
-     * Show review details for a specific transaction reviewer entry
-     */
-    public function show(TransactionReviewer $reviewer)
-    {
-        $reviewer->load([
-            'transaction.workflow',
-            'transaction.workflow.transactionType',
-            'transaction.workflow.documentTags',
-            'transaction.transactionType',
-            'transaction.originDepartment',
-            'transaction.department',
-            'transaction.creator',
-            'transaction.requester',
-            'transaction.requestedByStaff',
-            'transaction.reviewers',
-            'transaction.reviewers.reviewer',
-            'transaction.reviewers.department',
-            'reviewer',
-            'reviewer.department',
-            'department',
-            'previousReviewer',
-            'previousReviewer.department',
-            'receivedBy'
-        ]);
-
-        // Get workflow progress
-        $workflowProgress = $this->workflowEngine->getWorkflowProgress($reviewer->transaction);
-
-        return view('transactions.reviews.show', compact('reviewer', 'workflowProgress'));
-    }
-
-    /**
      * Show the review action page where user can approve/reject
      */
     public function review(Request $request, TransactionReviewer $reviewer)
@@ -309,14 +278,16 @@ class TransactionReviewerController extends Controller
 
         // Ensure the review is still pending
         if ($reviewer->status !== 'pending') {
-            return redirect()->route('transactions.reviews.show', $reviewer)
+            return redirect()->route('transactions.reviews.index')
                 ->with('error', 'This review has already been processed.');
         }
 
-        // Ensure the transaction has been received
-        if ($reviewer->received_status !== 'received') {
-            return redirect()->route('transactions.reviews.index')
-                ->with('error', 'This transaction must be marked as received before it can be reviewed.');
+        // Start processing timer if not already started (first time accessing review page)
+        // Only start if transaction has been received
+        if ($reviewer->received_status === 'received' && !$reviewer->started_processing_at) {
+            $reviewer->update([
+                'started_processing_at' => now(),
+            ]);
         }
 
         $reviewer->load([
@@ -397,7 +368,7 @@ class TransactionReviewerController extends Controller
         }
 
         $validated = $request->validate([
-            'action_type' => 'required|in:review,validate,approve,certify',
+            'approve_type' => 'required|in:review,validate,approve,certify',
             'remarks' => 'nullable|string|max:1000',
             'document_attachments' => 'nullable|array',
             'document_attachments.*' => 'string',
@@ -422,35 +393,38 @@ class TransactionReviewerController extends Controller
         $processingTimeStatus = null;
 
         if ($reviewer->started_processing_at) {
-            $actualProcessingMinutes = $reviewer->started_processing_at->diffInMinutes($actionTakenAt);
+            $workflow = $reviewer->transaction->workflow;
+
+            // Use workflow's time calculation method
+            $actualProcessingMinutes = $workflow->calculateProcessingMinutes(
+                $reviewer->started_processing_at,
+                $actionTakenAt
+            );
+
             $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
 
-            // Determine status based on workflow thresholds
-            $workflow = $reviewer->transaction->workflow;
-            $beyondThreshold = $workflow->beyond_processing_threshold ?? 60;
-
-            if ($actualProcessingMinutes <= $expectedMinutes) {
-                $processingTimeStatus = 'on_time';
-            } elseif ($actualProcessingMinutes <= $beyondThreshold) {
-                $processingTimeStatus = 'beyond_processing';
-            } else {
-                $processingTimeStatus = 'overdue';
-            }
+            // Simplified status determination: on_time or overdue
+            $processingTimeStatus = TimeCalculationService::determineStatus(
+                $actualProcessingMinutes,
+                $expectedMinutes
+            );
         }
 
         // Update the reviewer record
         $reviewer->update([
             'status' => 'approved',
-            'action_type' => $validated['action_type'],
+            'approve_type' => $validated['approve_type'],
             'reviewed_at' => now(),
             'action_taken_at' => $actionTakenAt,
             'actual_processing_minutes' => $actualProcessingMinutes,
             'processing_time_status' => $processingTimeStatus,
             'remarks' => $validated['remarks'] ?? null,
-            'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
         ]);
 
         $transaction = $reviewer->transaction;
+
+        // Update transaction's overall processing status
+        $transaction->updateOverallProcessingStatus();
 
         // Execute the workflow action to move to next department
         try {
@@ -492,15 +466,69 @@ class TransactionReviewerController extends Controller
                 // Send notification for completed transaction
                 NotificationHelper::notifyTransactionCompleted($transaction);
             } else {
-                // Assign the next reviewer based on workflow configuration
-                // Pass the current iteration number to maintain resubmission tracking
-                $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
+                // Check if this approval is completing a "return to previous" workflow
+                // If so, we need to return the transaction to the reviewer who originally returned it
+                $returnedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+                    ->where('status', 'returned')
+                    ->where('return_type', 'return_to_previous')
+                    ->where('is_processing_paused', true)
+                    ->first();
 
-                // Send notification to the new reviewer
-                $transaction->refresh();
-                $nextReviewer = $transaction->currentReviewer;
-                if ($nextReviewer && $nextReviewer->reviewer) {
-                    NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer, $nextReviewer);
+                if ($returnedReviewer) {
+                    // This was returned from a next step, now return it back to that step
+                    // Create a new pending reviewer for the step that returned it
+                    $returnStep = null;
+                    foreach ($steps as $stepIndex => $step) {
+                        if ($step['department_id'] == $returnedReviewer->department_id) {
+                            $returnStep = $step;
+                            break;
+                        }
+                    }
+
+                    if ($returnStep) {
+                        $newReviewer = TransactionReviewer::create([
+                            'transaction_id' => $transaction->id,
+                            'reviewer_id' => $returnedReviewer->reviewer_id,
+                            'department_id' => $returnedReviewer->department_id,
+                            'requested_by' => $transaction->requested_by ?? $transaction->created_by,
+                            'status' => 'pending',
+                            'received_status' => 'pending',
+                            'due_date' => $this->calculateDueDate(
+                                $returnStep['process_time_value'] ?? 3,
+                                $returnStep['process_time_unit'] ?? 'days'
+                            ),
+                            'iteration_number' => $reviewer->iteration_number,
+                            'previous_reviewer_id' => $reviewer->reviewer_id,
+                            'return_source' => null, // Not using enum for return-to-previous scenario
+                            'expected_processing_minutes' => $returnedReviewer->expected_processing_minutes,
+                            'started_processing_at' => $returnedReviewer->started_processing_at,
+                            'total_paused_minutes' => $returnedReviewer->total_paused_minutes,
+                            'pause_count' => $returnedReviewer->pause_count,
+                            'pause_history' => $returnedReviewer->pause_history,
+                            'is_processing_paused' => true, // Will be resumed on receive
+                        ]);
+
+                        // Update transaction department
+                        $transaction->update([
+                            'department_id' => $returnedReviewer->department_id,
+                        ]);
+
+                        // Send notification to reviewer
+                        $reviewerUser = User::find($returnedReviewer->reviewer_id);
+                        if ($reviewerUser) {
+                            NotificationHelper::notifyNewReview($transaction, $reviewerUser, $newReviewer);
+                        }
+                    }
+                } else {
+                    // Normal workflow progression - assign the next reviewer
+                    $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
+
+                    // Send notification to the new reviewer
+                    $transaction->refresh();
+                    $nextReviewer = $transaction->currentReviewer;
+                    if ($nextReviewer && $nextReviewer->reviewer) {
+                        NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer, $nextReviewer);
+                    }
                 }
             }
 
@@ -569,7 +597,7 @@ class TransactionReviewerController extends Controller
                 'department_id' => $nextDepartmentId,
                 'requested_by' => $transaction->requested_by,
                 'status' => 'pending',
-                'action_type' => $nextStep['action_type'] ?? 'review',
+                'approve_type' => $nextStep['action_type'] ?? 'review',
                 'received_status' => 'pending',
                 'due_date' => $dueDate,
                 'iteration_number' => $nextIterationNumber,
@@ -606,8 +634,8 @@ class TransactionReviewerController extends Controller
         }
 
         $validated = $request->validate([
-            'action_type' => 'required|in:return_revision,resubmit',
-            'rejection_reason' => 'required|string|max:1000',
+            'approve_type' => 'required|in:return_revision,resubmit',
+            'rejection_reason' => 'nullable|string|max:1000',
             'rejection_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
             'resubmission_deadline' => 'nullable|date|after:today',
         ]);
@@ -618,26 +646,27 @@ class TransactionReviewerController extends Controller
         $processingTimeStatus = null;
 
         if ($reviewer->started_processing_at) {
-            $actualProcessingMinutes = $reviewer->started_processing_at->diffInMinutes($actionTakenAt);
+            $workflow = $reviewer->transaction->workflow;
+
+            // Use workflow's time calculation method
+            $actualProcessingMinutes = $workflow->calculateProcessingMinutes(
+                $reviewer->started_processing_at,
+                $actionTakenAt
+            );
+
             $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
 
-            // Determine status based on workflow thresholds
-            $workflow = $reviewer->transaction->workflow;
-            $beyondThreshold = $workflow->beyond_processing_threshold ?? 60;
-
-            if ($actualProcessingMinutes <= $expectedMinutes) {
-                $processingTimeStatus = 'on_time';
-            } elseif ($actualProcessingMinutes <= $beyondThreshold) {
-                $processingTimeStatus = 'beyond_processing';
-            } else {
-                $processingTimeStatus = 'overdue';
-            }
+            // Simplified status determination: on_time or overdue
+            $processingTimeStatus = TimeCalculationService::determineStatus(
+                $actualProcessingMinutes,
+                $expectedMinutes
+            );
         }
 
         // Update the reviewer record with resubmission details
         $reviewer->update([
             'status' => 're_submit',
-            'action_type' => $validated['action_type'],
+            'approve_type' => $validated['approve_type'],
             'reviewed_at' => now(),
             'action_taken_at' => $actionTakenAt,
             'actual_processing_minutes' => $actualProcessingMinutes,
@@ -648,6 +677,9 @@ class TransactionReviewerController extends Controller
         ]);
 
         $transaction = $reviewer->transaction;
+
+        // Update transaction's overall processing status
+        $transaction->updateOverallProcessingStatus();
 
         // Send notification when transaction is returned for resubmission
         NotificationHelper::notifyTransactionRejected(
@@ -948,25 +980,37 @@ class TransactionReviewerController extends Controller
             'received_at' => now(),
         ];
 
-        // Start processing timer when transaction is received
-        if ($validated['received_status'] === 'received') {
-            $updates['started_processing_at'] = now();
-
-            // Get expected processing time from workflow
-            $workflow = $transaction->workflow;
-            $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
-        }
-
+        // Get expected processing time from workflow (but don't start timer yet)
         if ($validated['received_status'] === 'received' && $currentStep) {
+            // Calculate expected processing time in minutes from step configuration
+            $processTimeValue = $currentStep['process_time_value'] ?? 3;
+            $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
+
+            $expectedMinutes = match($processTimeUnit) {
+                'minutes' => $processTimeValue,
+                'hours' => $processTimeValue * 60,
+                'days' => $processTimeValue * 60 * 24,
+                'weeks' => $processTimeValue * 60 * 24 * 7,
+                default => $processTimeValue * 60 * 24,
+            };
+
+            $updates['expected_processing_minutes'] = $expectedMinutes;
             $updates['due_date'] = $this->calculateDueDate(
-                $currentStep['process_time_value'] ?? 3,
-                $currentStep['process_time_unit'] ?? 'days',
+                $processTimeValue,
+                $processTimeUnit,
                 $updates['received_at']
             );
             $updates['is_overdue'] = false;
+            // Note: started_processing_at will be set when reviewer actually opens the review page
         }
 
         $reviewer->update($updates);
+
+        // Check if this reviewer was previously paused (due to returning transaction to previous step)
+        // If so, resume the processing timer
+        if ($validated['received_status'] === 'received' && $reviewer->is_processing_paused) {
+            $reviewer->resumeProcessing();
+        }
 
         // Send notification when transaction is received
         if ($validated['received_status'] === 'received') {
@@ -1104,14 +1148,24 @@ class TransactionReviewerController extends Controller
             'started_processing_at' => now(),
         ];
 
-        // Get expected processing time from workflow
-        $workflow = $transaction->workflow;
-        $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
-
+        // Get expected processing time from current step
         if ($currentStep) {
+            // Calculate expected processing time in minutes from step configuration
+            $processTimeValue = $currentStep['process_time_value'] ?? 3;
+            $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
+
+            $expectedMinutes = match($processTimeUnit) {
+                'minutes' => $processTimeValue,
+                'hours' => $processTimeValue * 60,
+                'days' => $processTimeValue * 60 * 24,
+                'weeks' => $processTimeValue * 60 * 24 * 7,
+                default => $processTimeValue * 60 * 24,
+            };
+
+            $updates['expected_processing_minutes'] = $expectedMinutes;
             $updates['due_date'] = $this->calculateDueDate(
-                $currentStep['process_time_value'] ?? 3,
-                $currentStep['process_time_unit'] ?? 'days',
+                $processTimeValue,
+                $processTimeUnit,
                 $updates['received_at']
             );
             $updates['is_overdue'] = false;
@@ -1248,4 +1302,142 @@ class TransactionReviewerController extends Controller
             default => $date->copy()->addDays($value),
         };
     }
+    /**
+     * Return transaction to previous step
+     */
+    public function returnToPreviousStep(Request $request, TransactionReviewer $reviewer)
+    {
+        // Ensure the current user is the assigned reviewer
+        if ($reviewer->reviewer_id !== $request->user()->id) {
+            abort(403, 'You are not authorized to review this transaction.');
+        }
+
+        // Ensure the review is still pending
+        if ($reviewer->status !== 'pending') {
+            return redirect()->route('transactions.reviews.index')
+                ->with('error', 'This review has already been processed.');
+        }
+
+        // Ensure the transaction has been received
+        if ($reviewer->received_status !== 'received') {
+            return redirect()->route('transactions.reviews.index')
+                ->with('error', 'This transaction must be marked as received before you can return it.');
+        }
+
+        $transaction = $reviewer->transaction;
+        $currentStep = $transaction->current_workflow_step;
+
+        // Cannot return if at first step
+        if ($currentStep <= 1) {
+            return redirect()->route('transactions.reviews.index')
+                ->with('error', 'Cannot return to previous step. This is the first step in the workflow.');
+        }
+
+        $validated = $request->validate([
+            'return_reason' => 'required|string|max:1000',
+            'return_reason_category' => 'required|in:missing_information,requires_clarification,incorrect_documents,needs_correction,additional_review_needed,other',
+        ]);
+
+        // Pause the current reviewer's processing time
+        $reviewer->pauseProcessing();
+
+        // Update the current reviewer to "returned" status
+        $reviewer->update([
+            'status' => 'returned',
+            'action_taken_at' => now(),
+            'return_reason' => $validated['return_reason'],
+            'return_type' => 'return_to_previous',
+        ]);
+
+        // Get the workflow steps to find the previous step
+        $workflow = $transaction->workflow;
+        $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
+
+        // Get previous step index (current step is 1-indexed)
+        $prevStepIndex = $currentStep - 2; // -1 for previous, -1 for 0-indexed
+
+        if (!isset($steps[$prevStepIndex])) {
+            return redirect()->route('transactions.reviews.index')
+                ->with('error', 'Previous step not found.');
+        }
+
+        $prevStep = $steps[$prevStepIndex];
+        $prevDepartmentId = $prevStep['department_id'];
+
+        // Find the previous reviewer who processed this transaction
+        $previousReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+            ->where('department_id', $prevDepartmentId)
+            ->where('iteration_number', $reviewer->iteration_number)
+            ->whereIn('status', ['approved', 'returned'])
+            ->orderBy('reviewed_at', 'desc')
+            ->first();
+
+        if (!$previousReviewer) {
+            return redirect()->route('transactions.reviews.index')
+                ->with('error', 'Previous reviewer not found.');
+        }
+
+        // Create a new reviewer record for the previous step with status "pending"
+        // This is essentially resubmitting to the previous reviewer
+        $newReviewer = TransactionReviewer::create([
+            'transaction_id' => $transaction->id,
+            'reviewer_id' => $previousReviewer->reviewer_id,
+            'department_id' => $prevDepartmentId,
+            'requested_by' => $transaction->requested_by ?? $transaction->created_by,
+            'status' => 'pending',
+            'received_status' => 'pending',
+            'due_date' => $this->calculateDueDate(
+                $prevStep['process_time_value'] ?? 3,
+                $prevStep['process_time_unit'] ?? 'days'
+            ),
+            'iteration_number' => $reviewer->iteration_number,
+            'previous_reviewer_id' => $reviewer->reviewer_id,
+            'returned_after_skip' => false,
+            'return_source' => 'from_next_step',
+            'expected_processing_minutes' => ($prevStep['process_time_value'] ?? 3) *
+                match($prevStep['process_time_unit'] ?? 'days') {
+                    'minutes' => 1,
+                    'hours' => 60,
+                    'days' => 1440,
+                    'weeks' => 10080,
+                    default => 1440,
+                },
+        ]);
+
+        // Update the current reviewer to link back to the new reviewer that will return to them
+        $reviewer->update([
+            'returned_to_reviewer_id' => $newReviewer->id,
+        ]);
+
+        // Update transaction to stay at current step (don't move backward)
+        // The transaction stays at the current step, but the previous reviewer needs to reprocess
+        $transaction->update([
+            'department_id' => $prevDepartmentId,
+        ]);
+
+        // Log the return action
+        TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $transaction->current_state,
+            'to_state' => 'returned_to_previous',
+            'action' => 'return_to_previous_step',
+            'action_by' => $request->user()->id,
+            'remarks' => "Returned to previous step (Department: {$prevStep['department_name']}): {$validated['return_reason']}",
+        ]);
+
+        // Send notification to the previous reviewer
+        $prevReviewerUser = User::find($previousReviewer->reviewer_id);
+        if ($prevReviewerUser) {
+            NotificationHelper::notifyTransactionReturned(
+                $transaction,
+                $prevReviewerUser,
+                $request->user(),
+                $validated['return_reason']
+            );
+        }
+
+        return redirect()->route('transactions.reviews.index')
+            ->with('success', 'Transaction returned to previous step. The previous reviewer has been notified.');
+    }
 }
+

@@ -15,7 +15,8 @@ class User extends Authenticatable
 
     protected $fillable = [
         'employee_id',
-        'name',
+        'first_name',
+        'last_name',
         'email',
         'password',
         'department_id',
@@ -183,7 +184,12 @@ class User extends Authenticatable
 
     public function getFullNameAttribute(): string
     {
-        return $this->name;
+        return trim("{$this->first_name} {$this->last_name}");
+    }
+
+    public function getNameAttribute(): string
+    {
+        return $this->getFullNameAttribute();
     }
 
     public function getDepartmentNameAttribute(): ?string
@@ -282,7 +288,7 @@ class User extends Authenticatable
     protected function getDefaultAvatar(): string
     {
         // You can use a service like UI Avatars or return a default image
-        $name = urlencode($this->name);
+        $name = urlencode($this->full_name);
         $background = match($this->type) {
             'Admin' => 'ef4444',
             'Head' => 'f59e0b',

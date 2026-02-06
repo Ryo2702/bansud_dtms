@@ -29,7 +29,7 @@ class StaffController extends Controller
             $query->where('is_archived', false);
         }
 
-        $staffs = $query->orderBy('full_name')->paginate(10);
+        $staffs = $query->orderBy('first_name')->paginate(10);
 
         $departments = Department::orderBy('name')->get();
 
@@ -45,9 +45,8 @@ class StaffController extends Controller
         }
 
         $validated = $request->validate([
-            'full_name' => 'required|string|max:255',
-            'position' => 'nullable|string|max:255',
-            'role' => 'required|string|in:Personnel,Staff',
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
         ]);
 
         $validated['department_id'] = $user->department_id;
@@ -78,18 +77,16 @@ class StaffController extends Controller
             abort(403, 'Unauthorize person');
         }
         $validated = $request->validate([
-            'full_name' => [
+            'first_name' => [
                 'required',
                 'string',
-                Rule::unique('assign_staff', 'full_name')->ignore($staff->id)->where('department_id', $user->department_id)
+                'max:255'
             ],
-            'position' => 'nullable|string|max:255',
-            'role' => [
+            'last_name' => [
                 'required',
                 'string',
-                'in:Personnel,Staff',
-                Rule::unique('assign_staff','role')->ignore($staff->id)->where('department_id', $user->department_id)
-            ]
+                'max:255'
+            ],
         ]);
 
         $staff->update($validated);

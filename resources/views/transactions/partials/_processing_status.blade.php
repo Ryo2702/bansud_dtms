@@ -1,19 +1,31 @@
 @if (isset($currentStepInfo))
-    <div class="rounded-lg p-4 border-2 transition-all duration-300" id="processing-status-box">
+    @php
+        // Check if processing has started (not just received)
+        $hasStartedProcessing = isset($currentStepInfo['step_start']) && $currentStepInfo['step_start'] !== null;
+        $isReceived = isset($currentStepInfo['received_status']) && $currentStepInfo['received_status'] === 'received';
+    @endphp
+    <div class="rounded-lg p-4 border-2 transition-all duration-300 {{ !$hasStartedProcessing ? 'bg-blue-50 border-blue-400' : '' }}" id="processing-status-box">
         <div class="flex items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-                <i data-lucide="timer" class="w-5 h-5"></i>
+                <i data-lucide="{{ $hasStartedProcessing ? 'timer' : ($isReceived ? 'package-check' : 'package') }}" class="w-5 h-5"></i>
                 <div>
-                    <div class="text-xs font-medium opacity-80">{{ $currentStepInfo['department'] ?? 'Current Step' }} - Time Remaining</div>
-                    <div id="countdown-timer"
-                        data-step-start="{{ $currentStepInfo['step_start']->toIso8601String() }}"
-                        data-step-end="{{ $currentStepInfo['step_end']->toIso8601String() }}"
-                        data-processing-minutes="{{ $currentStepInfo['processing_minutes'] }}"
-                        class="text-lg font-bold font-mono">
-                        Calculating...
-                    </div>
+                    <div class="text-xs font-medium opacity-80">{{ $currentStepInfo['department'] ?? 'Current Step' }} - {{ $hasStartedProcessing ? 'Time Remaining' : ($isReceived ? 'Received - Awaiting Review' : 'Pending Receive') }}</div>
+                    @if ($hasStartedProcessing)
+                        <div id="countdown-timer"
+                            data-step-start="{{ $currentStepInfo['step_start']->toIso8601String() }}"
+                            data-step-end="{{ $currentStepInfo['step_end']->toIso8601String() }}"
+                            data-processing-minutes="{{ $currentStepInfo['processing_minutes'] }}"
+                            class="text-lg font-bold font-mono">
+                            Calculating...
+                        </div>
+                    @else
+                        <div class="text-lg font-bold {{ $isReceived ? 'text-blue-700' : 'text-gray-600' }}">
+                            {{ $isReceived ? 'Processing not yet started' : 'Awaiting Receive' }}
+                        </div>
+                    @endif
                 </div>
             </div>
+            @if ($hasStartedProcessing)
             <div class="text-right">
                 <div class="text-xs opacity-70">
                     Started: {{ $currentStepInfo['step_start']->format('M d, h:i A') }}
@@ -27,11 +39,14 @@
                         $stepHours = floor($stepMinutes / 60);
                         $stepMins = $stepMinutes % 60;
                     @endphp
+                    Expected: {{ $stepHours }}h {{ $stepMins }}m
                 </div>
             </div>
+            @endif
         </div>
     </div>
 
+    @if ($hasStartedProcessing)
     <script>
         (function() {
             // Use a unique ID to avoid conflicts
@@ -123,4 +138,5 @@
             setInterval(updateCountdown, 1000);
         })();
     </script>
+    @endif
 @endif

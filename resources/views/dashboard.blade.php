@@ -29,7 +29,6 @@
                 $totalRequesters = \App\Models\Transaction::distinct('created_by')->count('created_by');
 
                 $totalDepartments = \App\Models\Department::where('status', 1)->count();
-                $totalDocumentTags = \App\Models\Transaction::whereNotNull('custom_document_attach')->count();
                 $totalTransactions = \App\Models\Transaction::count();
 
                 // Get all transaction types for dropdown
@@ -37,7 +36,7 @@
             @endphp
 
             {{-- Stats Grid --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                 {{-- Total Users Card (excluding admins) --}}
                 <a href="{{ route('admin.users.index') }}"
                     class="block bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden group cursor-pointer">
@@ -101,28 +100,6 @@
                         </div>
                         <div class="mt-4">
                             <span class="text-xs text-gray-500">Active departments</span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Total Document Attachments Card --}}
-                <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
-                    <div class="p-6">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-gray-600">Document Tags</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalDocumentTags }}</p>
-                            </div>
-                            <div class="w-12 h-12 bg-orange-50 rounded-lg flex items-center justify-center">
-                                <svg class="w-6 h-6 text-orange-500" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="mt-4">
-                            <span class="text-xs text-gray-500">Total attachments</span>
                         </div>
                     </div>
                 </div>

@@ -165,6 +165,7 @@
                     ['label' => 'Urgency', 'key' => 'urgency', 'sortable' => true],
                     ['label' => 'Created', 'key' => 'created_at', 'sortable' => true],
                     ['label' => 'Due Date', 'key' => 'due_date', 'sortable' => true],
+                    ['label' => 'Process Time'],
                     ['label' => 'Actions'],
                 ]" emptyMessage="You haven't created any transactions yet."
                     emptyIcon="file-text">
@@ -206,7 +207,7 @@
                             <td class="px-4 py-3">
                                 @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
                                     <div class="font-medium text-sm">{{ $transaction->requestedByStaff->full_name }}</div>
-                                    <div class="text-xs text-gray-500">{{ $transaction->requestedByStaff->position ?? $transaction->requestedByStaff->role }}</div>
+                                    <div class="text-xs text-gray-500">{{ $transaction->requestedByStaff->position ?? 'Staff' }}</div>
                                 @elseif ($transaction->requester)
                                     <div class="font-medium text-sm">{{ $transaction->requester->name }}</div>
                                     <div class="text-xs text-gray-500">{{ $transaction->requester->email }}</div>
@@ -325,6 +326,100 @@
                                 @endif
                             </td>
 
+                            {{-- Process Time Status --}}
+                            <td class="px-4 py-3">
+                                @if ($transaction->transaction_status === 'completed')
+                                    @php
+                                        // Check if completed transaction has been received by origin
+                                        $isReceivedByOrigin = $transaction->receiving_status === 'received';
+                                    @endphp
+                                    @if ($isReceivedByOrigin)
+                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                                            <i data-lucide="check-check" class="w-3 h-3 mr-1"></i>
+                                            Completed
+                                        </span>
+                                    @else
+                                        <div class="inline-flex flex-col items-start">
+                                            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
+                                                <i data-lucide="package" class="w-3 h-3 mr-1"></i>
+                                                Awaiting Receive
+                                            </span>
+                                            <span class="text-xs text-orange-700 mt-1 ml-1">
+                                                By origin dept
+                                            </span>
+                                        </div>
+                                    @endif
+                                @elseif ($transaction->transaction_status === 'cancelled')
+                                    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                                        <i data-lucide="x-circle" class="w-3 h-3 mr-1"></i>
+                                        Cancelled
+                                    </span>
+                                @elseif ($transaction->due_date && $transaction->transaction_status === 'in_progress')
+                                    @php
+                                        // Check if current reviewer has received the transaction
+                                        $currentReviewer = $transaction->currentReviewer;
+                                        $isReceivedByReviewer = $currentReviewer && $currentReviewer->received_status === 'received';
+
+                                        if (!$isReceivedByReviewer) {
+                                            // Not yet received by current reviewer
+                                            $statusConfig = [
+                                                'bg' => 'bg-purple-100',
+                                                'text' => 'text-purple-800',
+                                                'icon' => 'inbox',
+                                                'label' => 'Not Received',
+                                                'detail' => 'By current reviewer'
+                                            ];
+                                        } else {
+                                            // Calculate time status based on due date
+                                            $now = now();
+                                            $dueDate = $transaction->due_date;
+                                            $hoursRemaining = $now->diffInHours($dueDate, false);
+                                            $isOverdue = $hoursRemaining < 0;
+                                            $isApproaching = !$isOverdue && $hoursRemaining <= 24;
+
+                                            if ($isOverdue) {
+                                                $statusConfig = [
+                                                    'bg' => 'bg-red-100',
+                                                    'text' => 'text-red-800',
+                                                    'icon' => 'alert-triangle',
+                                                    'label' => 'Overdue',
+                                                    'detail' => abs($hoursRemaining) < 24
+                                                        ? abs(round($hoursRemaining)) . 'h ago'
+                                                        : abs(round($hoursRemaining / 24)) . 'd ago'
+                                                ];
+                                            } elseif ($isApproaching) {
+                                                $statusConfig = [
+                                                    'bg' => 'bg-yellow-100',
+                                                    'text' => 'text-yellow-800',
+                                                    'icon' => 'clock',
+                                                    'label' => 'Due Soon',
+                                                    'detail' => round($hoursRemaining) . 'h left'
+                                                ];
+                                            } else {
+                                                $statusConfig = [
+                                                    'bg' => 'bg-green-100',
+                                                    'text' => 'text-green-800',
+                                                    'icon' => 'check-circle',
+                                                    'label' => 'On Time',
+                                                    'detail' => $hoursRemaining < 72
+                                                        ? round($hoursRemaining) . 'h left'
+                                                        : round($hoursRemaining / 24) . 'd left'
+                                                ];
+                                            }
+                                        }
+                                    @endphp
+                                    <div class="inline-flex flex-col items-start">
+                                        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $statusConfig['bg'] }} {{ $statusConfig['text'] }}">
+                                            <i data-lucide="{{ $statusConfig['icon'] }}" class="w-3 h-3 mr-1"></i>
+                                            {{ $statusConfig['label'] }}
+                                        </span>
+                                        <span class="text-xs {{ $statusConfig['text'] }} mt-1 ml-1">
+                                            {{ $statusConfig['detail'] }}
+                                        </span>
+                                    </div>
+                                @endif
+                            </td>
+
                             {{-- Actions --}}
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-2">
@@ -335,26 +430,59 @@
                                         View
                                     </a>
 
-                                    @if (str_starts_with($transaction->current_state, 'returned_to_'))
-                                        <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
-                                            @csrf
-                                            <button type="submit"
-                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                                                    title="Resubmit Transaction">
-                                                <i data-lucide="send" class="w-4 h-4 mr-1"></i>
-                                                Resubmit
-                                            </button>
-                                        </form>
-                                    @endif
+                                    @if ($transaction->transaction_status !== 'cancelled')
+                                        @if (str_starts_with($transaction->current_state, 'returned_to_'))
+                                            <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                                                        title="Resubmit Transaction">
+                                                    <i data-lucide="send" class="w-4 h-4 mr-1"></i>
+                                                    Resubmit
+                                                </button>
+                                            </form>
+                                        @endif
 
-                                    @if ($tab === 'pending_receipt' && $transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending')
-                                        <button type="button"
-                                                onclick="openConfirmReceiveModal({{ $transaction->id }}, '{{ $transaction->transaction_code }}')"
-                                                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                                                title="Confirm Received">
-                                            <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                                            Confirm Received
-                                        </button>
+                                        @if ($tab === 'pending_receipt' && $transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending')
+                                            <button type="button"
+                                                    onclick="openConfirmReceiveModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                                                    title="Confirm Received">
+                                                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                                                Confirm Received
+                                            </button>
+                                        @endif
+
+                                        @php
+                                            $isBeyondProcessing = $transaction->due_date && $transaction->due_date->isPast();
+                                            $isNotReceivedByOrigin = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';
+
+                                            // Check if current reviewer hasn't received
+                                            $currentReviewer = $transaction->currentReviewer;
+                                            $isNotReceivedByReviewer = $currentReviewer &&
+                                                                       $currentReviewer->received_status === 'pending' &&
+                                                                       $transaction->transaction_status === 'in_progress';
+
+                                            $showReminder = $isBeyondProcessing || $isNotReceivedByOrigin || $isNotReceivedByReviewer;
+
+                                            // Determine reminder type for frontend
+                                            $reminderType = 'false';
+                                            if ($isNotReceivedByReviewer) {
+                                                $reminderType = "'reviewer'";
+                                            } elseif ($isNotReceivedByOrigin) {
+                                                $reminderType = "'origin'";
+                                            }
+                                        @endphp
+
+                                        @if ($showReminder)
+                                            <button type="button"
+                                                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $isBeyondProcessing ? 'true' : 'false' }}, {{ $reminderType }})"
+                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $isBeyondProcessing ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
+                                                    title="Send Reminder">
+                                                <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
+                                                Reminder
+                                            </button>
+                                        @endif
                                     @endif
                                 </div>
                             </td>
@@ -417,6 +545,57 @@
         </x-slot>
     </x-modal>
 
+    {{-- Reminder Modal --}}
+    <x-modal id="reminderModal" title="Send Reminder" size="md">
+        <div class="space-y-4">
+            <div class="flex items-center gap-3 p-4 bg-yellow-50 rounded-lg">
+                <div class="flex-shrink-0">
+                    <i data-lucide="bell" class="w-10 h-10 text-yellow-600"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-yellow-900">Send Reminder</h4>
+                    <p class="text-sm text-yellow-700 mt-1">Send a reminder notification about this transaction.</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 rounded-lg">
+                <div class="text-sm">
+                    <span class="font-medium text-gray-700">Transaction Code:</span>
+                    <span class="ml-2 font-mono text-gray-900" id="reminderModalTransactionCode">-</span>
+                </div>
+            </div>
+
+            <div id="reminderReasons" class="space-y-2">
+                <!-- Reasons will be dynamically inserted here -->
+            </div>
+
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                <div class="flex items-start">
+                    <i data-lucide="info" class="w-5 h-5 text-blue-600 mt-0.5 mr-3 flex-shrink-0"></i>
+                    <p class="text-sm text-blue-700">
+                        A reminder notification will be sent to the relevant parties to follow up on this transaction.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <x-slot name="actions">
+            <button type="button"
+                    onclick="window['reminderModal'].close()"
+                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                Cancel
+            </button>
+            <form id="reminderForm" method="POST" class="inline">
+                @csrf
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-medium text-white bg-yellow-600 rounded-lg hover:bg-yellow-700 transition-colors inline-flex items-center gap-2">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    Send Reminder
+                </button>
+            </form>
+        </x-slot>
+    </x-modal>
+
     <script>
         function openConfirmReceiveModal(transactionId, transactionCode) {
             // Update modal content
@@ -433,6 +612,221 @@
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }
+        }
+
+        function openReminderModal(transactionId, transactionCode, isBeyondProcessing, isNotReceived) {
+            // Update modal content
+            document.getElementById('reminderModalTransactionCode').textContent = transactionCode;
+
+            // Build reasons HTML
+            let reasonsHtml = '<div class="space-y-2">';
+
+            if (isBeyondProcessing) {
+                reasonsHtml += `
+                    <div class="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"></i>
+                        <div>
+                            <p class="text-sm font-semibold text-red-900">Beyond Processing Time</p>
+                            <p class="text-xs text-red-700 mt-1">This transaction has exceeded its due date and requires immediate attention.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (isNotReceived === 'reviewer') {
+                reasonsHtml += `
+                    <div class="flex items-start gap-2 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                        <i data-lucide="inbox" class="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0"></i>
+                        <div>
+                            <p class="text-sm font-semibold text-orange-900">Not Received by Reviewer</p>
+                            <p class="text-xs text-orange-700 mt-1">The current reviewer has not yet acknowledged receipt of this transaction.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (isNotReceived === 'origin') {
+                reasonsHtml += `
+                    <div class="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <i data-lucide="package-x" class="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0"></i>
+                        <div>
+                            <p class="text-sm font-semibold text-yellow-900">Not Yet Received by Origin</p>
+                            <p class="text-xs text-yellow-700 mt-1">The transaction has been completed but not yet confirmed as received by the origin department.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            reasonsHtml += '</div>';
+            document.getElementById('reminderReasons').innerHTML = reasonsHtml;
+
+            // Show modal
+            window['reminderModal'].showModal();
+
+            // Re-initialize lucide icons in modal
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            // Set up the form submission handler
+            const form = document.getElementById('reminderForm');
+            form.onsubmit = function(e) {
+                e.preventDefault();
+                sendReminder(transactionId, transactionCode);
+            };
+        }
+
+        function sendReminder(transactionId, transactionCode) {
+            // Get the submit button
+            const submitBtn = document.querySelector('#reminderForm button[type="submit"]');
+            const originalBtnText = submitBtn.innerHTML;
+
+            // Disable button and show loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i>Sending...';
+
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            console.log('Sending reminder for transaction:', transactionId);
+
+            // Send the reminder via AJAX
+            fetch(`/transactions/${transactionId}/send-reminder`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    console.error('HTTP error! status:', response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Response data:', data);
+
+                // Re-enable button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+
+                // Close modal
+                window['reminderModal'].close();
+
+                // Show success toast
+                if (data.success) {
+                    // Enhanced message with recipient info
+                    let toastMessage = `Reminder notification has been sent for ${transactionCode}`;
+                    if (data.recipients && data.recipients.length > 0) {
+                        const recipientNames = data.recipients.map(r => `${r.name} (${r.department})`).join(', ');
+                        toastMessage += `\n\nSent to: ${recipientNames}`;
+                        console.log('Reminder sent to:', data.recipients);
+                        console.log('Reminder type:', data.reminder_type);
+                    }
+
+                    showToast('Reminder Sent Successfully', toastMessage, 'success');
+
+                    // Trigger immediate notification refresh for real-time response
+                    if (typeof fetchUnreadCount === 'function') {
+                        // Immediate first refresh
+                        fetchUnreadCount();
+                        // Second refresh after 2 seconds to ensure backend processed
+                        setTimeout(() => {
+                            fetchUnreadCount();
+                        }, 2000);
+                        // Third refresh after 5 seconds as backup
+                        setTimeout(() => {
+                            fetchUnreadCount();
+                        }, 5000);
+                    }
+                } else {
+                    showToast('Failed to Send Reminder', data.message || 'An error occurred while sending the reminder', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error sending reminder:', error);
+                console.error('Error details:', error.message, error.stack);
+
+                // Re-enable button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+
+                // Close modal
+                window['reminderModal'].close();
+
+                // Show error toast
+                showToast('Error', 'An error occurred while sending the reminder. Please check the console for details.', 'error');
+            });
+        }
+
+        function showToast(title, message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-yellow-500';
+            const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'alert-circle';
+
+            // Convert line breaks to <br> tags for HTML
+            const formattedMessage = message.replace(/\n/g, '<br>');
+
+            toast.className = `fixed bottom-4 right-4 z-50 max-w-md w-full ${bgColor} text-white rounded-lg shadow-xl transform transition-all duration-300 translate-y-full`;
+
+            toast.innerHTML = `
+                <div class="p-4">
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0">
+                            <i data-lucide="${icon}" class="w-6 h-6"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-sm font-semibold mb-1">${title}</h4>
+                            <p class="text-sm opacity-90" style="white-space: pre-line;">${formattedMessage}</p>
+                        </div>
+                        <button class="text-white hover:text-gray-200 close-toast">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(toast);
+
+            // Initialize Lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-full');
+            }, 100);
+
+            // Close button handler
+            const closeBtn = toast.querySelector('.close-toast');
+            closeBtn?.addEventListener('click', () => {
+                removeToast(toast);
+            });
+
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                removeToast(toast);
+            }, 5000);
+        }
+
+        function removeToast(toast) {
+            toast.classList.add('translate-y-full');
+            setTimeout(() => {
+                toast.remove();
+            }, 300);
         }
 
         function openCreateModal() {

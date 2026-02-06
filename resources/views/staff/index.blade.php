@@ -33,9 +33,9 @@
 
             <x-data-table :headers="[
                     'ID',
-                    ['label' => 'Name of Staff', 'key' => 'full_name', 'sortable' => true],
+                    ['label' => 'First Name', 'key' => 'first_name', 'sortable' => true],
+                    ['label' => 'Last Name', 'key' => 'last_name', 'sortable' => true],
                     ['label' => 'Position', 'key' => 'position', 'sortable' => true],
-                    ['label' => 'Role', 'key' => 'role', 'sortable' => true],
                     'Status',
                     ['label' => 'Created', 'key' => 'created_at', 'sortable' => true],
                     'Actions'
@@ -47,13 +47,13 @@
                             {{ $staffs->firstItem() + $loop->index }}
                         </td>
                         <td class="px-4 py-3 font-medium text-gray-900">
-                            {{ $staff->full_name }}
+                            {{ $staff->first_name }}
+                        </td>
+                        <td class="px-4 py-3 font-medium text-gray-900">
+                            {{ $staff->last_name }}
                         </td>
                         <td class="px-4 py-3 truncate text-gray-600">
                             {{ $staff->position ?? 'No Position' }}
-                        </td>
-                        <td class="px-4 py-3 truncate">
-                            {{ $staff->role }}
                         </td>
                         <td class="px-4 py-3">
                             @if ($staff->is_active)
@@ -70,7 +70,7 @@
                                 @if (!$showArchived)
                                     @if ($staff->is_active)
                                         <button type="button" class="btn btn-sm btn-ghost"
-                                            onclick="openEditModal({{ $staff->id }}, '{{ addslashes($staff->full_name) }}', '{{ addslashes($staff->position ?? '') }}', '{{ addslashes($staff->role) }}')"
+                                            onclick="openEditModal({{ $staff->id }}, '{{ addslashes($staff->first_name) }}', '{{ addslashes($staff->last_name) }}', '{{ addslashes($staff->position ?? '') }}')"
                                             title="Edit">
                                             <i data-lucide="edit" class="w-4 h-4"></i>
                                         </button>
@@ -111,26 +111,17 @@
                 @csrf
 
                 <div class="mb-4">
-                    <x-form.input name="full_name" label="Full Name" placeholder="e.g., Charles, Jhon Doe" required
+                    <x-form.input name="first_name" label="First Name" placeholder="e.g., Juan" required
+                        class="w-full" />
+                </div>
+
+                <div class="mb-4">
+                    <x-form.input name="last_name" label="Last Name" placeholder="e.g., Dela Cruz" required
                         class="w-full" />
                 </div>
 
                 <div class="mb-4">
                     <x-form.input name="position" label="Position" placeholder="Enter Position" class="w-full" />
-                </div>
-
-                <div class="mb-4">
-                    <x-form.select name="role" label="Role" required class="w-full">
-                        <option value="">Select a Role</option>
-                        <option value="Mayor">Mayor</option>
-                        <option value="Vice Mayor">Vice Mayor</option>
-                        <option value="City Councilor">City Councilor</option>
-                        <option value="Punong Barangay">Punong Barangay</option>
-                        <option value="Barangay Councilor">Barangay Councilor</option>
-                        <option value="City Administrator">City Administrator</option>
-                        <option value="Department Head">Department Head</option>
-                        <option value="Staff">Staff</option>
-                    </x-form.select>
                 </div>
             </form>
 
@@ -152,27 +143,18 @@
                 @method('PUT')
 
                 <div class="mb-4">
-                    <x-form.input name="full_name" id="edit_full_name" label="Full Name"
-                        placeholder="e.g., Charles, Jhon Doe" required class="w-full" />
+                    <x-form.input name="first_name" id="edit_first_name" label="First Name"
+                        placeholder="e.g., Juan" required class="w-full" />
+                </div>
+
+                <div class="mb-4">
+                    <x-form.input name="last_name" id="edit_last_name" label="Last Name"
+                        placeholder="e.g., Dela Cruz" required class="w-full" />
                 </div>
 
                 <div class="mb-4">
                     <x-form.input name="position" id="edit_position" label="Position" placeholder="Enter Position"
                         class="w-full" />
-                </div>
-
-                <div class="mb-4">
-                    <x-form.select name="role" id="edit_role" label="Role" required class="w-full">
-                        <option value="">Select a Role</option>
-                        <option value="Mayor">Mayor</option>
-                        <option value="Vice Mayor">Vice Mayor</option>
-                        <option value="City Councilor">City Councilor</option>
-                        <option value="Punong Barangay">Punong Barangay</option>
-                        <option value="Barangay Councilor">Barangay Councilor</option>
-                        <option value="City Administrator">City Administrator</option>
-                        <option value="Department Head">Department Head</option>
-                        <option value="Staff">Staff</option>
-                    </x-form.select>
                 </div>
             </form>
 
@@ -192,10 +174,10 @@
 
 @push('scripts')
     <script>
-        function openEditModal(id, fullName, position, role) {
-            document.getElementById('edit_full_name').value = fullName;
+        function openEditModal(id, firstName, lastName, position) {
+            document.getElementById('edit_first_name').value = firstName;
+            document.getElementById('edit_last_name').value = lastName;
             document.getElementById('edit_position').value = position;
-            document.getElementById('edit_role').value = role;
             document.getElementById('editStaffForm').action = `/staff/${id}`;
 
             editStaffModal.showModal();
@@ -211,9 +193,9 @@
                     @endphp
                     openEditModal(
                         "{{ $editingStaffId }}",
-                        "{{ addslashes(old('full_name', '')) }}",
-                        "{{ addslashes(old('position', '')) }}",
-                        "{{ addslashes(old('role', '')) }}"
+                        "{{ addslashes(old('first_name', '')) }}",
+                        "{{ addslashes(old('last_name', '')) }}",
+                        "{{ addslashes(old('position', '')) }}"
                     );
                 @else
                     addStaffModal.showModal();

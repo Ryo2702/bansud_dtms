@@ -43,7 +43,7 @@ class AuditLogController extends Controller
 
         $logs = $query->paginate(20)->withQueryString();
 
-        $users = User::orderBy('name')->get(['id', 'name']);
+        $users = User::orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
 
         $stats = $this->getStatistics();
 

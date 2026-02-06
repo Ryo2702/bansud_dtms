@@ -8,19 +8,32 @@ class Workflow extends Model
 {
     protected $fillable = [
         'transaction_type_id',
+        'transaction_name_other',
         'description',
-        'difficulty',
+        'classification',
         'workflow_config',
         'origin_departments',
         'expected_processing_time',
         'beyond_processing_threshold',
         'overdue_threshold',
+        'time_calculation_method',
+        'business_hours_start',
+        'business_hours_end',
+        'excluded_dates',
+        'allow_return_to_originator',
+        'allow_return_to_specific_step',
+        'allow_return_to_skipped_step',
+        'max_return_count',
+        'return_rules',
         'allow_step_skipping',
-        'is_custom_workflow',
-        'created_by_head_id',
         'skippable_steps',
         'skip_conditions',
-        'is_default',
+        'require_skip_approval',
+        'skip_approval_roles',
+        'allow_post_completion_return_to_skipped',
+        'post_completion_return_roles',
+        'is_custom_workflow',
+        'created_by_head_id',
         'status',
         'is_archived'
     ];
@@ -31,11 +44,22 @@ class Workflow extends Model
         'expected_processing_time' => 'integer',
         'beyond_processing_threshold' => 'integer',
         'overdue_threshold' => 'integer',
+        'business_hours_start' => 'datetime:H:i',
+        'business_hours_end' => 'datetime:H:i',
+        'excluded_dates' => 'array',
+        'allow_return_to_originator' => 'boolean',
+        'allow_return_to_specific_step' => 'boolean',
+        'allow_return_to_skipped_step' => 'boolean',
+        'max_return_count' => 'integer',
+        'return_rules' => 'array',
         'allow_step_skipping' => 'boolean',
-        'is_custom_workflow' => 'boolean',
         'skippable_steps' => 'array',
         'skip_conditions' => 'array',
-        'is_default' => 'boolean',
+        'require_skip_approval' => 'boolean',
+        'skip_approval_roles' => 'array',
+        'allow_post_completion_return_to_skipped' => 'boolean',
+        'post_completion_return_roles' => 'array',
+        'is_custom_workflow' => 'boolean',
         'status' => 'boolean',
         'is_archived' => 'boolean'
     ];
@@ -99,8 +123,35 @@ class Workflow extends Model
             ->withTimestamps();
     }
 
+    /**
+     * Get the workflow steps (new relational structure)
+     */
+    public function steps()
+    {
+        return $this->hasMany(WorkflowStep::class, 'workflow_id', 'id')->orderBy('step_number');
+    }
+
     public function getWorkflowSteps()
     {
+        // Check if using new relational structure
+        if ($this->steps()->exists()) {
+            return $this->steps()->with('department')->get()->map(function ($step) {
+                return [
+                    'order' => $step->step_number,
+                    'department_id' => $step->department_id,
+                    'department_name' => $step->department->name ?? "Department_{$step->department_id}",
+                    'step_name' => $step->step_name,
+                    'description' => $step->description,
+                    'expected_processing_minutes' => $step->expected_processing_minutes,
+                    'is_skippable' => $step->is_skippable,
+                    'is_required' => $step->is_required,
+                    'approval_type' => $step->approval_type,
+                    'require_remarks' => $step->require_remarks,
+                ];
+            })->toArray();
+        }
+
+        // Fall back to legacy JSON config
         return $this->workflow_config['steps'] ?? [];
     }
 
@@ -111,30 +162,80 @@ class Workflow extends Model
 
     public function hasWorkConfigured()
     {
+        // Check relational steps first
+        if ($this->steps()->exists()) {
+            return true;
+        }
+
+        // Fall back to JSON config
         return !empty($this->workflow_config['steps']);
     }
 
     public function getInitialState()
     {
-        $steps = $this->getWorkflowSteps();
+        // Check relational steps first
+        $firstStep = $this->steps()->where('step_number', 1)->first();
+        if ($firstStep) {
+            return $firstStep->getStateName();
+        }
 
+        // Fall back to JSON config
+        $steps = $this->getWorkflowSteps();
         if (empty($steps)) {
             return null;
         }
 
         $firstStep = reset($steps);
-
         return 'pending_' . strtolower(str_replace(' ', '_', $firstStep['department_name'])) . '_review';
     }
 
     public function getDifficultBadgeClass()
     {
-        return match ($this->difficulty) {
+        return match ($this->classification) {
             'complex' => 'badge-warning',
             'highly_technical' => 'badge-error',
             default => 'badge-success'
         };
     }
+
+    public function getClassificationBadgeClass()
+    {
+        return $this->getDifficultBadgeClass();
+    }
+
+    /**
+     * Calculate classification dynamically based on total processing time
+     */
+    public function getCalculatedClassification(): string
+    {
+        $totalMinutes = 0;
+        foreach ($this->getWorkflowSteps() as $step) {
+            $totalMinutes += $step['expected_processing_minutes'] ?? 0;
+        }
+
+        $totalDays = $totalMinutes / 1440; // Convert minutes to days
+
+        if ($totalDays > 7) {
+            return 'highly_technical';
+        } elseif ($totalDays > 3) {
+            return 'complex';
+        }
+        return 'simple';
+    }
+
+    /**
+     * Get badge class based on calculated classification
+     */
+    public function getCalculatedClassificationBadgeClass(): string
+    {
+        $classification = $this->getCalculatedClassification();
+        return match ($classification) {
+            'complex' => 'badge-warning',
+            'highly_technical' => 'badge-error',
+            default => 'badge-success'
+        };
+    }
+
     public function transactionType()
     {
         return $this->belongsTo(TransactionType::class);
@@ -243,7 +344,7 @@ class Workflow extends Model
     {
         $conditions = $this->skip_conditions ?? [];
         $stepKey = "step_{$stepNumber}";
-        
+
         return $conditions[$stepKey] ?? null;
     }
 
@@ -273,7 +374,7 @@ class Workflow extends Model
         if (isset($conditions['min_authority_level'])) {
             $userLevel = $context['user_level'] ?? 'staff';
             $requiredLevel = $conditions['min_authority_level'];
-            
+
             $levels = ['staff' => 1, 'head' => 2, 'admin' => 3];
             if (($levels[$userLevel] ?? 0) < ($levels[$requiredLevel] ?? 0)) {
                 return false;
@@ -298,4 +399,82 @@ class Workflow extends Model
     {
         return $this->is_custom_workflow === true;
     }
+
+    /**
+     * Get time calculation method
+     */
+    public function getTimeCalculationMethod(): string
+    {
+        return $this->time_calculation_method ?? 'calendar_days';
+    }
+
+    /**
+     * Check if using business days calculation
+     */
+    public function useBusinessDays(): bool
+    {
+        return $this->getTimeCalculationMethod() === 'business_days';
+    }
+
+    /**
+     * Get business hours start time
+     */
+    public function getBusinessHoursStart(): string
+    {
+        return $this->business_hours_start ?? '08:00';
+    }
+
+    /**
+     * Get business hours end time
+     */
+    public function getBusinessHoursEnd(): string
+    {
+        return $this->business_hours_end ?? '17:00';
+    }
+
+    /**
+     * Get excluded dates (holidays)
+     */
+    public function getExcludedDates(): array
+    {
+        $excludedDates = $this->excluded_dates ?? [];
+
+        // Merge with default holidays if using business days
+        if ($this->useBusinessDays()) {
+            $defaultHolidays = \App\Services\TimeCalculationService::getDefaultHolidays();
+            $excludedDates = array_unique(array_merge($excludedDates, $defaultHolidays));
+        }
+
+        return $excludedDates;
+    }
+
+    /**
+     * Calculate processing time for this workflow
+     */
+    public function calculateProcessingMinutes(\Carbon\Carbon $startTime, \Carbon\Carbon $endTime): int
+    {
+        return \App\Services\TimeCalculationService::calculateMinutes(
+            $startTime,
+            $endTime,
+            $this->getTimeCalculationMethod(),
+            $this->getExcludedDates(),
+            $this->business_hours_start,
+            $this->business_hours_end
+        );
+    }
+
+    /**
+     * Calculate expected completion time
+     */
+    public function calculateExpectedCompletionTime(int $expectedMinutes): \Carbon\Carbon
+    {
+        return \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+            $expectedMinutes,
+            $this->getTimeCalculationMethod(),
+            $this->getExcludedDates(),
+            $this->business_hours_start,
+            $this->business_hours_end
+        );
+    }
 }
+

@@ -46,7 +46,8 @@ class DatabaseSeeder extends Seeder
         $admin = User::firstOrCreate(
             ['email' => 'admin@example.com'],
             [
-                'name' => 'System Admin',
+                'first_name' => 'System',
+                'last_name' => 'Admin',
                 'employee_id' => $adminEmployeeId,
                 'password' => Hash::make('password'),
                 'department_id' => $department->id,

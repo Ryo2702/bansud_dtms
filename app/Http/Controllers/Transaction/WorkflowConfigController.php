@@ -29,7 +29,7 @@ class WorkflowConfigController extends Controller
      */
     public function index()
     {
-        $workflows = Workflow::with('documentTags.departments')
+        $workflows = Workflow::with(['documentTags.departments', 'transactionType', 'steps.department'])
             ->orderBy('created_at', 'desc')
             ->get();
         $availableDocumentTags = DocumentTag::where('status', true)->get();
@@ -47,7 +47,7 @@ class WorkflowConfigController extends Controller
             ->get();
         $documentTags = DocumentTag::where('status', true)->with('departments')->get();
         $transactionTypes = \App\Models\TransactionType::where('is_active', true)->orderBy('name')->get();
-        $currentConfig = ['steps' => [], 'transitions' => [], 'difficulty' => 'simple'];
+        $currentConfig = ['steps' => [], 'transitions' => [], 'classification' => 'simple'];
 
         return view('workflows.create', compact('departments', 'documentTags', 'transactionTypes', 'currentConfig'));
     }
@@ -63,7 +63,7 @@ class WorkflowConfigController extends Controller
 
             $steps = $request->input('steps');
             $config = $this->configService->buildWorkflowConfig($steps);
-            $config['difficulty'] = $request->input('difficulty');
+            $config['classification'] = $request->input('classification');
 
             // validate config-level rules from service
             $errors = $this->configService->validateConfig($config);
@@ -88,14 +88,33 @@ class WorkflowConfigController extends Controller
                 $transactionTypeId = $transactionType->id;
             }
 
+            // Calculate total processing time
+            $totalMinutes = 0;
+            foreach ($steps as $step) {
+                $totalMinutes += $this->configService->parseProcessTimeToMinutes($step['process_time'] ?? '00:00:30:00');
+            }
+
             $workflow = Workflow::create([
                 'transaction_type_id' => $transactionTypeId,
                 'description' => $request->input('description'),
-                'difficulty' => $request->input('difficulty'),
+                'classification' => $request->input('classification'),
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
+                'expected_processing_time' => $totalMinutes,
+                'time_calculation_method' => $request->input('time_calculation_method', 'calendar_days'),
+                'business_hours_start' => $request->input('business_hours_start'),
+                'business_hours_end' => $request->input('business_hours_end'),
+                'excluded_dates' => $request->input('excluded_dates', []),
+                'allow_step_skipping' => $request->input('allow_step_skipping', false),
+                'skippable_steps' => $request->input('skippable_steps', []),
+                'skip_conditions' => $request->input('skip_conditions', []),
+                'allow_return_to_originator' => $request->input('allow_return_to_originator', true),
+                'allow_return_to_specific_step' => $request->input('allow_return_to_specific_step', true),
                 'status' => true,
             ]);
+
+            // Create workflow steps in relational table
+            $this->configService->createWorkflowSteps($workflow, $steps);
 
             // Collect and sync document tags (unchanged)
             $allDocumentTags = [];
@@ -136,7 +155,7 @@ class WorkflowConfigController extends Controller
             ->where('name', '!=', 'System Administrator')
             ->get();
         $documentTags = DocumentTag::where('status', true)->with('departments')->get();
-        $currentConfig = $workflow->workflow_config ?? ['steps' => [], 'transitions' => [], 'difficulty' => 'simple'];
+        $currentConfig = $workflow->workflow_config ?? ['steps' => [], 'transitions' => [], 'classification' => 'simple'];
 
         $selectedTags = $workflow->documentTags->map(function ($tag) {
             return [
@@ -148,7 +167,21 @@ class WorkflowConfigController extends Controller
         $originDepartmentIds = $workflow->getOriginDepartmentIds();
         $transactionTypes = \App\Models\TransactionType::where('is_active', true)->orderBy('name')->get();
 
-        return view('workflows.edit', compact('workflow', 'departments', 'currentConfig', 'documentTags', 'selectedTags', 'originDepartmentIds', 'transactionTypes'));
+        // Get calculated classification for display
+        $calculatedClassification = $workflow->getCalculatedClassification();
+        $totalProcessingMinutes = $this->configService->calculateTotalProcessingTime($workflow);
+
+        return view('workflows.edit', compact(
+            'workflow',
+            'departments',
+            'currentConfig',
+            'documentTags',
+            'selectedTags',
+            'originDepartmentIds',
+            'transactionTypes',
+            'calculatedClassification',
+            'totalProcessingMinutes'
+        ));
     }
 
     /**
@@ -164,7 +197,7 @@ class WorkflowConfigController extends Controller
             // Build the workflow configuration with document tags per step
             $steps = $request->input('steps');
             $config = $this->configService->buildWorkflowConfig($steps);
-            $config['difficulty'] = $request->input('difficulty');
+            $config['classification'] = $request->input('classification');
 
             // Validate the configuration
             $errors = $this->configService->validateConfig($config);
@@ -193,10 +226,13 @@ class WorkflowConfigController extends Controller
             $workflow->update([
                 'transaction_type_id' => $transactionTypeId,
                 'description' => $request->input('description'),
-                'difficulty' => $request->input('difficulty'),
+                'classification' => $request->input('classification'),
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
             ]);
+
+            // Update workflow steps in relational table
+            $this->configService->updateWorkflowSteps($workflow, $steps);
 
             // Collect all document tags from all steps
             $allDocumentTags = [];

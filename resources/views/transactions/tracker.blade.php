@@ -226,7 +226,7 @@
                                                         {{ $stepReviewer->reviewer->full_name ?? 'Unknown Reviewer' }}
                                                     </div>
                                                     <div class="text-sm text-gray-500">
-                                                        {{ $stepReviewer->reviewer->position ?? $stepReviewer->reviewer->role ?? 'Reviewer' }}
+                                                        {{ $stepReviewer->reviewer->position ?? 'Reviewer' }}
                                                     </div>
                                                 </div>
                                             </div>

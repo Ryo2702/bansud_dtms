@@ -11,7 +11,7 @@
     } elseif ($review->received_status === 'pending') {
         // Transaction not yet received
         $statusClass = 'badge-ghost';
-        $statusLabel = 'Pending Receipt';
+        $statusLabel = 'Pending Receive';
         $timeDisplay = null;
     } elseif ($review->received_status === 'not_received') {
         // Transaction marked as not received
@@ -22,13 +22,11 @@
         // For ongoing reviews, calculate current status
         $statusClass = match($currentStatus) {
             'on_time' => 'badge-success',
-            'beyond_processing' => 'badge-warning',
             'overdue' => 'badge-error',
             default => 'badge-ghost'
         };
         $statusLabel = match($currentStatus) {
             'on_time' => 'On Time',
-            'beyond_processing' => 'Beyond Processing',
             'overdue' => 'Overdue',
             default => 'Not Started'
         };
@@ -49,11 +47,9 @@
     <span class="badge {{ $statusClass }} text-xs">
         @if($currentStatus === 'on_time')
             <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
-        @elseif($currentStatus === 'beyond_processing')
-            <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
         @elseif($currentStatus === 'overdue')
             <i data-lucide="alert-circle" class="w-3 h-3 mr-1"></i>
-        @elseif($statusLabel === 'Pending Receipt')
+        @elseif($statusLabel === 'Pending Receive')
             <i data-lucide="inbox" class="w-3 h-3 mr-1"></i>
         @elseif($statusLabel === 'Not Received')
             <i data-lucide="x-circle" class="w-3 h-3 mr-1"></i>

@@ -19,6 +19,10 @@ class Transaction extends Model
         'current_workflow_step',
         'transaction_status',
         'receiving_status',
+        'overall_processing_status',
+        'total_processing_minutes',
+        'steps_beyond_processing',
+        'steps_overdue',
         'current_state',
         'revision_number',
         'created_by',
@@ -42,7 +46,10 @@ class Transaction extends Model
             'due_date' => 'datetime',
             'workflow_history' => 'array',
             'workflow_snapshot' => 'array',
-            'custom_document_attach' => 'array'
+            'custom_document_attach' => 'array',
+            'total_processing_minutes' => 'integer',
+            'steps_beyond_processing' => 'integer',
+            'steps_overdue' => 'integer',
         ];
     }
 
@@ -133,6 +140,19 @@ class Transaction extends Model
         return encodeId($this->id);
     }
 
+    // Route model binding - resolve model from encoded ID
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $id = decodeId($value);
+        return $this->where('id', $id)->firstOrFail();
+    }
+
+    // Accessor for hashId attribute
+    public function getHashIdAttribute()
+    {
+        return encodeId($this->id);
+    }
+
     // Scopes
     public function scopeRequestedBy($query, $userId)
     {
@@ -169,6 +189,14 @@ class Transaction extends Model
 
     public function scopeNormal($query) {
         return $query->where('level_of_urgency', 'normal');
+    }
+
+    public function scopeOnTime($query) {
+        return $query->where('overall_processing_status', 'on_time');
+    }
+
+    public function scopeOverdueProcessing($query) {
+        return $query->where('overall_processing_status', 'overdue');
     }
 
     // State helpers
@@ -359,5 +387,84 @@ class Transaction extends Model
             $weeks = round($hours / 168, 1);
             return $weeks . ' weeks';
         }
+    }
+
+    /**
+     * Check if processing is on time
+     */
+    public function isOnTime(): bool
+    {
+        return $this->overall_processing_status === 'on_time';
+    }
+
+    /**
+     * Check if processing is overdue
+     */
+    public function isOverdueProcessing(): bool
+    {
+        return $this->overall_processing_status === 'overdue';
+    }
+
+    /**
+     * Get overall processing status label
+     */
+    public function getProcessingStatusLabel(): string
+    {
+        return match($this->overall_processing_status) {
+            'on_time' => 'On Time',
+            'overdue' => 'Overdue',
+            default => 'Unknown'
+        };
+    }
+
+    /**
+     * Get overall processing status badge class
+     */
+    public function getProcessingStatusBadgeClass(): string
+    {
+        return match($this->overall_processing_status) {
+            'on_time' => 'badge-success',
+            'overdue' => 'badge-error',
+            default => 'badge-ghost'
+        };
+    }
+
+    /**
+     * Get formatted total processing time
+     */
+    public function getFormattedProcessingTime(): string
+    {
+        if (!$this->total_processing_minutes) {
+            return '0m';
+        }
+
+        $hours = floor($this->total_processing_minutes / 60);
+        $minutes = $this->total_processing_minutes % 60;
+
+        if ($hours > 0) {
+            return sprintf('%dh %dm', $hours, $minutes);
+        }
+
+        return sprintf('%dm', $minutes);
+    }
+
+    /**
+     * Update overall processing status based on reviewers
+     */
+    public function updateOverallProcessingStatus(): void
+    {
+        $reviewers = $this->reviewers;
+
+        $totalMinutes = $reviewers->sum('actual_processing_minutes') ?? 0;
+        $overdueCount = $reviewers->where('processing_time_status', 'overdue')->count();
+
+        // Determine overall status: if ANY step is overdue, entire transaction is overdue
+        $overallStatus = $overdueCount > 0 ? 'overdue' : 'on_time';
+
+        $this->update([
+            'total_processing_minutes' => $totalMinutes,
+            'steps_overdue' => $overdueCount,
+            'overall_processing_status' => $overallStatus,
+        ]);
     }
 }

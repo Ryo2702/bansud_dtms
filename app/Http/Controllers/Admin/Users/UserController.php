@@ -32,14 +32,14 @@ class UserController extends Controller
 
     public function index()
     {
-        $sort = request()->get('sort', 'name');
+        $sort = request()->get('sort', 'first_name');
         $direction = request()->get('direction', 'asc');
         $type = request()->get('type', '');
         $verificationStatus = request()->get('verification_status', '');
 
-        $allowedSorts = ['name', 'email', 'type', 'status', 'department_id', 'created_at'];
+        $allowedSorts = ['first_name', 'last_name', 'email', 'type', 'status', 'department_id', 'created_at'];
         if (!in_array($sort, $allowedSorts)) {
-            $sort = 'name';
+            $sort = 'first_name';
         }
 
         $q = User::query();
@@ -57,7 +57,10 @@ class UserController extends Controller
             $q->unverified()->expiredTokens();
         }
 
-        $users = $q->where('name', 'not like', '%Admin%')
+        $users = $q->where(function($query) {
+                $query->where('first_name', 'not like', '%Admin%')
+                      ->where('last_name', 'not like', '%Admin%');
+            })
             ->orderBy($sort, $direction)
             ->paginate(8)
             ->appends([
@@ -91,7 +94,8 @@ class UserController extends Controller
             $tokenData = $this->tokenService->generateAndHash();
 
             $data = [
-                'name' => $validated['name'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
                 'email' => $validated['email'],
                 'password' => \Hash::make(\Str::random(16)),
                 'department_id' => $validated['department_id'] ?? null,
@@ -132,6 +136,8 @@ class UserController extends Controller
 
         return response()->json([
             'id' => $user->id,
+            'first_name' => $user->first_name,
+            'last_name' => $user->last_name,
             'name' => $user->name,
             'email' => $user->email,
             'employee_id' => $user->employee_id,
@@ -198,7 +204,8 @@ class UserController extends Controller
             }
 
             $data = [
-                'name' => $validated['name'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
                 'email' => $validated['email'],
                 'department_id' => $validated['department_id'] ?? null,
                 'employee_id' => $userId,

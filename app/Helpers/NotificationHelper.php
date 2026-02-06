@@ -420,6 +420,63 @@ class NotificationHelper
     }
 
     /**
+     * Create notification for transaction reminder
+     */
+    public static function notifyTransactionReminder(Transaction $transaction, User $recipient, string $reminderType, User $sender)
+    {
+        $title = match($reminderType) {
+            'overdue' => 'Transaction Reminder: Overdue',
+            'not_received_reviewer' => 'Transaction Reminder: Awaiting Receive',
+            'not_received_origin' => 'Transaction Reminder: Pending Receive Confirmation',
+            default => 'Transaction Reminder'
+        };
+
+        $message = match($reminderType) {
+            'overdue' => "⏰ REMINDER: Transaction {$transaction->transaction_code} is overdue and requires your immediate attention.",
+            'not_received_reviewer' => "⏰ REMINDER: You have not yet confirmed receipt of transaction {$transaction->transaction_code}. Please acknowledge receipt to proceed.",
+            'not_received_origin' => "⏰ REMINDER: Transaction {$transaction->transaction_code} has been completed and is awaiting your receipt confirmation.",
+            default => "⏰ REMINDER: Transaction {$transaction->transaction_code} requires your attention."
+        };
+
+        $priority = match($reminderType) {
+            'overdue' => 'highly_urgent',
+            'not_received_reviewer' => 'urgent',
+            default => $transaction->level_of_urgency
+        };
+
+        Notification::create([
+            'user_id' => $recipient->id,
+            'transaction_id' => $transaction->id,
+            'transaction_status' => $transaction->transaction_status,
+            'type' => $reminderType === 'overdue' ? 'overdue' : 'pending',
+            'priority' => $priority,
+            'action_type' => 'reminder',
+            'actor_id' => $sender->id,
+            'actor_department' => $sender->department?->name,
+            'title' => $title,
+            'message' => $message,
+            'is_read' => false,
+            'data' => [
+                'transaction_code' => $transaction->transaction_code,
+                'reminder_type' => $reminderType,
+                'sender_name' => $sender->name,
+                'sender_department' => $sender->department?->name,
+                'sent_at' => now()->toDateTimeString(),
+            ],
+        ]);
+
+        // Send email notification
+        $emailSubject = match($reminderType) {
+            'overdue' => 'Reminder: Transaction Overdue',
+            'not_received_reviewer' => 'Reminder: Receipt Acknowledgement Required',
+            'not_received_origin' => 'Reminder: Pending Receive Confirmation',
+            default => 'Reminder: Transaction Requires Attention'
+        };
+
+        self::sendEmailNotification($recipient, $transaction, 'reminder', $sender, $emailSubject);
+    }
+
+    /**
      * Notify requester when transaction is created for them
      */
     public static function notifyTransactionCreatedForRequester(Transaction $transaction)
@@ -465,6 +522,61 @@ class NotificationHelper
                     $transaction->creator
                 );
             }
+        }
+    }
+
+    /**
+     * Notify previous reviewer when transaction is returned to them
+     */
+    public static function notifyTransactionReturned(Transaction $transaction, User $previousReviewer, User $returner, string $reason = null)
+    {
+        // Notify the previous reviewer
+        Notification::create([
+            'user_id' => $previousReviewer->id,
+            'transaction_id' => $transaction->id,
+            'transaction_status' => $transaction->transaction_status,
+            'type' => 'returned_to_previous',
+            'priority' => $transaction->level_of_urgency,
+            'action_type' => 'returned',
+            'actor_id' => $returner->id,
+            'actor_department' => $returner->department?->name,
+            'title' => 'Transaction Returned to You',
+            'message' => "Transaction {$transaction->transaction_code} has been returned to you by {$returner->name} from {$returner->department?->name} for further action." . ($reason ? " Reason: {$reason}" : ""),
+            'is_read' => false,
+            'data' => [
+                'transaction_code' => $transaction->transaction_code,
+                'returner_name' => $returner->name,
+                'returner_department' => $returner->department?->name,
+                'reason' => $reason,
+                'returned_at' => now()->toDateTimeString(),
+            ],
+        ]);
+
+        // Send email notification
+        self::sendEmailNotification($previousReviewer, $transaction, 'returned_to_previous', $returner);
+
+        // Also notify the creator about the return
+        if ($transaction->creator && $transaction->creator->id !== $previousReviewer->id) {
+            Notification::create([
+                'user_id' => $transaction->creator->id,
+                'transaction_id' => $transaction->id,
+                'transaction_status' => $transaction->transaction_status,
+                'type' => 'update',
+                'priority' => $transaction->level_of_urgency,
+                'action_type' => 'returned',
+                'actor_id' => $returner->id,
+                'actor_department' => $returner->department?->name,
+                'title' => 'Transaction Update: Returned to Previous Step',
+                'message' => "Your transaction {$transaction->transaction_code} has been returned by {$returner->name} ({$returner->department?->name}) to {$previousReviewer->name} ({$previousReviewer->department?->name}) for further review.",
+                'is_read' => false,
+                'data' => [
+                    'transaction_code' => $transaction->transaction_code,
+                    'returner_name' => $returner->name,
+                    'returner_department' => $returner->department?->name,
+                    'previous_reviewer_name' => $previousReviewer->name,
+                    'previous_reviewer_department' => $previousReviewer->department?->name,
+                ],
+            ]);
         }
     }
 }

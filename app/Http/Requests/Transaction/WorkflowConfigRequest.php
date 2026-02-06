@@ -37,13 +37,34 @@ class WorkflowConfigRequest extends FormRequest
                 'max:255'
             ],
             'description' => 'nullable|string',
-            'difficulty' => 'required|in:simple,complex,highly_technical',
+            'classification' => 'required|in:simple,complex,highly_technical',
             'steps' => 'required|array|min:1',
             'steps.*.department_id' => 'required|exists:departments,id',
+            'steps.*.process_time' => 'required|string|regex:/^\d{2}:\d{2}:\d{2}:\d{2}$/',
+            'steps.*.notes' => 'nullable|string',
             'steps.*.document_tags' => 'nullable|array',
             'steps.*.document_tags.*' => 'exists:document_tags,id',
             'origin_departments' => 'nullable|array',
             'origin_departments.*' => 'exists:departments,id',
+
+            // Time calculation settings
+            'time_calculation_method' => 'nullable|in:calendar_days,business_days',
+            'business_hours_start' => 'nullable|date_format:H:i',
+            'business_hours_end' => 'nullable|date_format:H:i|after:business_hours_start',
+            'excluded_dates' => 'nullable|array',
+            'excluded_dates.*' => 'date',
+
+            // Step skipping settings
+            'allow_step_skipping' => 'nullable|boolean',
+            'skippable_steps' => 'nullable|array',
+            'skippable_steps.*' => 'integer|min:1',
+            'skip_conditions' => 'nullable|array',
+
+            // Return options
+            'allow_return_to_originator' => 'nullable|boolean',
+            'allow_return_to_specific_step' => 'nullable|boolean',
+            'allow_return_to_skipped_step' => 'nullable|boolean',
+            'max_return_count' => 'nullable|integer|min:0',
         ];
     }
 
@@ -56,14 +77,36 @@ class WorkflowConfigRequest extends FormRequest
             'custom_transaction_type.string' => 'The custom transaction type must be valid text.',
             'custom_transaction_type.max' => 'The custom transaction type may not exceed 255 characters.',
             'description.string' => 'The description must be valid text.',
-            'difficulty.required' => 'Difficulty is required.',
-            'difficulty.in' => 'Selected difficulty is invalid.',
+            'classification.required' => 'Classification is required.',
+            'classification.in' => 'Selected classification is invalid.',
             'steps.required' => 'At least one workflow step is required.',
             'steps.min' => 'At least one workflow step is required.',
             'steps.*.department_id.required' => 'Each step must have a department selected.',
             'steps.*.department_id.exists' => 'One or more selected departments are invalid.',
+            'steps.*.process_time.required' => 'Process time is required for each step.',
+            'steps.*.process_time.regex' => 'Process time must be in DD:HH:MM:SS format.',
+            'steps.*.notes.string' => 'Step notes must be valid text.',
             'steps.*.document_tags.*.exists' => 'One or more selected document tags are invalid.',
             'origin_departments.*.exists' => 'One or more selected origin departments are invalid.',
+
+            // Time calculation messages
+            'time_calculation_method.in' => 'Time calculation method must be either calendar_days or business_days.',
+            'business_hours_start.date_format' => 'Business hours start must be in HH:MM format (e.g., 08:00).',
+            'business_hours_end.date_format' => 'Business hours end must be in HH:MM format (e.g., 17:00).',
+            'business_hours_end.after' => 'Business hours end must be after the start time.',
+            'excluded_dates.*.date' => 'Each excluded date must be a valid date.',
+
+            // Step skipping messages
+            'allow_step_skipping.boolean' => 'Allow step skipping must be true or false.',
+            'skippable_steps.*.integer' => 'Each skippable step must be a valid step number.',
+            'skippable_steps.*.min' => 'Step numbers must be at least 1.',
+
+            // Return options messages
+            'allow_return_to_originator.boolean' => 'Allow return to originator must be true or false.',
+            'allow_return_to_specific_step.boolean' => 'Allow return to specific step must be true or false.',
+            'allow_return_to_skipped_step.boolean' => 'Allow return to skipped step must be true or false.',
+            'max_return_count.integer' => 'Maximum return count must be a number.',
+            'max_return_count.min' => 'Maximum return count must be at least 0.',
         ];
     }
 
@@ -72,6 +115,12 @@ class WorkflowConfigRequest extends FormRequest
         $validator->after(function ($validator) {
             // Keep existing duplicate-department check
             $this->validateNoDuplicateDepartments($validator);
+
+            // Validate business hours when business_days is selected
+            $this->validateBusinessHours($validator);
+
+            // Validate skippable steps are within workflow range
+            $this->validateSkippableSteps($validator);
 
             // If the admin selected "Other", validate the custom name and
             // attach user-friendly errors to the main `transaction_name` field
@@ -98,6 +147,36 @@ class WorkflowConfigRequest extends FormRequest
                 $validator->errors()->forget('transaction_name_other');
             }
         });
+    }
+
+    protected function validateBusinessHours($validator)
+    {
+        if ($this->input('time_calculation_method') === 'business_days') {
+            if (!$this->has('business_hours_start') || !$this->has('business_hours_end')) {
+                $validator->errors()->add(
+                    'business_hours_start',
+                    'Business hours start and end times are required when using business days calculation.'
+                );
+            }
+        }
+    }
+
+    protected function validateSkippableSteps($validator)
+    {
+        if ($this->input('allow_step_skipping') && $this->has('skippable_steps')) {
+            $steps = $this->input('steps', []);
+            $totalSteps = count($steps);
+            $skippableSteps = $this->input('skippable_steps', []);
+
+            foreach ($skippableSteps as $stepNumber) {
+                if ($stepNumber > $totalSteps) {
+                    $validator->errors()->add(
+                        'skippable_steps',
+                        "Step {$stepNumber} cannot be marked as skippable because the workflow only has {$totalSteps} steps."
+                    );
+                }
+            }
+        }
     }
 
     protected function validateNoDuplicateDepartments($validator)

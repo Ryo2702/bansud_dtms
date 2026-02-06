@@ -33,6 +33,30 @@
             </div>
         </div>
 
+        @php
+            // Prepare all steps including origin department
+            $allSteps = [];
+
+            // Step 1: Origin Department (Always first)
+            $originDept = $transaction->originDepartment;
+            $allSteps[] = [
+                'department_name' => $originDept->name ?? 'Unknown',
+                'department_id' => $originDept->id ?? null,
+                'status' => 'completed', // Origin is always completed
+                'processing_time' => 0,
+                'started_at' => $transaction->created_at,
+                'completed_at' => $transaction->submitted_at ?? $transaction->created_at,
+                'is_origin' => true,
+            ];
+
+            // Add workflow steps (starting from step 2)
+            if (isset($workflowProgress['steps']) && count($workflowProgress['steps']) > 0) {
+                foreach ($workflowProgress['steps'] as $step) {
+                    $allSteps[] = array_merge($step, ['is_origin' => false]);
+                }
+            }
+        @endphp
+
          {{-- Document Tracking --}}
         <x-card>
             <x-slot name="title">
@@ -45,538 +69,8 @@
                     </button>
                 </div>
             </x-slot>
-            @php
-                // Prepare all steps including origin department
-                $allSteps = [];
-
-                // Step 1: Origin Department (Always first)
-                $originDept = $transaction->originDepartment;
-                $allSteps[] = [
-                    'department_name' => $originDept->name ?? 'Unknown',
-                    'department_id' => $originDept->id ?? null,
-                    'status' => 'completed', // Origin is always completed
-                    'processing_time' => 0,
-                    'started_at' => $transaction->created_at,
-                    'completed_at' => $transaction->submitted_at ?? $transaction->created_at,
-                    'is_origin' => true,
-                ];
-
-                // Add workflow steps (starting from step 2)
-                if (isset($workflowProgress['steps']) && count($workflowProgress['steps']) > 0) {
-                    foreach ($workflowProgress['steps'] as $step) {
-                        $allSteps[] = array_merge($step, ['is_origin' => false]);
-                    }
-                }
-            @endphp
-
-            @if (count($allSteps) > 0)
-                {{-- Show rejection alert if transaction is returned --}}
-                @if ($transaction->isReturnedState())
-                    @php
-                        $lastRejectedReviewer = $transaction->reviewers()
-                            ->where('status', 're_submit')
-                            ->latest('reviewed_at')
-                            ->with(['reviewer', 'department'])
-                            ->first();
-                    @endphp
-
-                    @if ($lastRejectedReviewer)
-                        <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-lg shadow-sm">
-                            <div class="flex items-start gap-3">
-                                <i data-lucide="alert-circle" class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5"></i>
-                                <div class="flex-1">
-                                    @php
-                                        $rejectionStepNumber = 1; // Default to origin
-                                        foreach ($allSteps as $stepIdx => $s) {
-                                            if (isset($s['department_id']) && $s['department_id'] == $lastRejectedReviewer->department_id) {
-                                                $rejectionStepNumber = $stepIdx + 1;
-                                                break;
-                                            }
-                                        }
-                                    @endphp
-                                    <h4 class="font-semibold text-red-800 mb-2">
-                                        Returned from: {{ $lastRejectedReviewer->department->name ?? 'Unknown Department' }}
-                                        <span class="text-sm font-normal">(Step {{ $rejectionStepNumber }})</span>
-                                    </h4>
-                                    @if ($lastRejectedReviewer->rejection_reason)
-                                        <div class="bg-white p-3 rounded border border-red-200 text-gray-900 text-sm mb-2">
-                                            <strong class="text-red-700">Reason:</strong> {{ $lastRejectedReviewer->rejection_reason }}
-                                        </div>
-                                    @endif
-                                    <div class="text-xs text-red-700">
-                                        <strong>Rejected by:</strong> {{ $lastRejectedReviewer->reviewer->name ?? 'Unknown' }}
-                                        @if ($lastRejectedReviewer->reviewed_at)
-                                            • {{ $lastRejectedReviewer->reviewed_at->format('M d, Y h:i A') }}
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                @endif
-
-                <div class="flex flex-col lg:flex-row items-start lg:items-center gap-4 lg:gap-0 w-full overflow-x-auto py-6">
-                    @foreach ($allSteps as $index => $step)
-                        @php
-                            $isOrigin = $step['is_origin'] ?? false;
-                            $isCompleted = $step['status'] === 'completed';
-                            $isCurrent = $step['status'] === 'current';
-                            $isReturned = $step['status'] === 'returned';
-
-                            // Check if this step has a rejection from current iteration
-                            $stepRejection = null;
-                            if (isset($step['department_id']) && !$isOrigin) {
-                                $stepRejection = $transaction->reviewers()
-                                    ->where('department_id', $step['department_id'])
-                                    ->where('status', 're_submit')
-                                    ->where('iteration_number', $transaction->revision_number ?: 1)
-                                    ->latest('reviewed_at')
-                                    ->first();
-                            }
-
-                            // Calculate time status for color coding
-                            // Green: On-time (before deadline)
-                            // Orange: Beyond Time Processing (0-24 hours past deadline)
-                            // Red: Overdue (24+ hours past deadline)
-                            // Gray: Pending (not started yet)
-                            $timeStatus = 'pending'; // gray - default for pending steps
-                            $processingMinutes = $step['processing_time'] ?? 0;
-
-                            if (!$isOrigin) {
-                                if ($isCompleted && isset($step['completed_at']) && isset($step['started_at'])) {
-                                    // Step is completed/approved
-                                    $stepStart = \Carbon\Carbon::parse($step['started_at']);
-                                    $stepEnd = $stepStart->copy()->addMinutes($processingMinutes);
-                                    $completedAt = \Carbon\Carbon::parse($step['completed_at']);
-
-                                    if ($completedAt <= $stepEnd) {
-                                        $timeStatus = 'on-time'; // green - completed before deadline
-                                    } else {
-                                        // Completed after deadline
-                                        $minutesLate = $stepEnd->diffInMinutes($completedAt);
-                                        if ($minutesLate <= (24 * 60)) {
-                                            $timeStatus = 'beyond-process'; // orange - 0-24 hours late
-                                        } else {
-                                            $timeStatus = 'overdue'; // red - more than 24 hours late
-                                        }
-                                    }
-                                } elseif ($isCurrent && isset($step['started_at'])) {
-                                    // Step is still in progress (not approved yet)
-                                    $stepStart = \Carbon\Carbon::parse($step['started_at']);
-                                    $stepEnd = $stepStart->copy()->addMinutes($processingMinutes);
-                                    $now = now();
-
-                                    if ($now <= $stepEnd) {
-                                        $timeStatus = 'on-time'; // green - still before deadline
-                                    } else {
-                                        // Past deadline
-                                        $minutesLate = $stepEnd->diffInMinutes($now);
-                                        if ($minutesLate <= (24 * 60)) {
-                                            $timeStatus = 'beyond-process'; // orange - 0-24 hours past deadline
-                                        } else {
-                                            $timeStatus = 'overdue'; // red - more than 24 hours past deadline
-                                        }
-                                    }
-                                } elseif ($isCurrent && !isset($step['started_at'])) {
-                                    // Current but not started yet (not received)
-                                    $timeStatus = 'pending';
-                                }
-                            }
-
-                            // Border color based on time status
-                            $borderColor = match($timeStatus) {
-                                'on-time' => 'border-green-500',
-                                'beyond-process' => 'border-orange-500',
-                                'overdue' => 'border-red-500',
-                                default => 'border-gray-300'
-                            };
-
-                            // Status flag color
-                            $flagColor = match($timeStatus) {
-                                'on-time' => 'bg-green-500',
-                                'beyond-process' => 'bg-orange-500',
-                                'overdue' => 'bg-red-500',
-                                default => 'bg-gray-300'
-                            };
-
-                            $stepNumber = $index + 1;
-                            $modalId = 'step-modal-' . $stepNumber;
-                        @endphp
-
-                        {{-- Step Item --}}
-                        <div class="flex items-center {{ $index < count($allSteps) - 1 ? 'flex-1' : '' }}">
-                            <div class="flex flex-col items-center min-w-[180px] cursor-pointer group" onclick="window['{{ $modalId }}'].showModal()">
-                                {{-- Status Flag --}}
-                                @if($isOrigin)
-                                    <div class="w-3 h-3 bg-purple-500 rounded-full mb-1 shadow-sm"></div>
-                                @elseif($isCompleted || $isCurrent)
-                                    <div class="w-3 h-3 {{ $flagColor }} rounded-full mb-1 shadow-sm {{ $isCurrent ? 'animate-pulse' : '' }}"></div>
-                                @else
-                                    {{-- Pending step - show gray flag --}}
-                                    <div class="w-3 h-3 bg-gray-400 rounded-full mb-1 shadow-sm opacity-50"></div>
-                                @endif
-
-                                {{-- Step Circle with Border --}}
-                                <div class="w-14 h-14 rounded-full flex items-center justify-center text-sm font-bold border-4 shadow-lg transition-all group-hover:scale-110 group-hover:shadow-xl
-                                    {{ $isOrigin ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white border-purple-300' : '' }}
-                                    {{ $isCompleted && !$isOrigin ? 'bg-gradient-to-br from-green-500 to-green-600 text-white ' . $borderColor : '' }}
-                                    {{ $isCurrent ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white animate-pulse ' . $borderColor : '' }}
-                                    {{ $isReturned ? 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-300' : '' }}
-                                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
-                                ">
-                                    @if($isOrigin)
-                                        <i data-lucide="home" class="w-6 h-6"></i>
-                                    @elseif($isCompleted)
-                                        <i data-lucide="check" class="w-6 h-6"></i>
-                                    @elseif($isReturned)
-                                        <i data-lucide="x" class="w-6 h-6"></i>
-                                    @else
-                                        {{ $stepNumber }}
-                                    @endif
-                                </div>
-
-                                {{-- Step Label --}}
-                                <div class="mt-3 px-4 py-2 rounded-xl text-center max-w-[180px] border-2 {{ $isOrigin ? 'border-purple-400 bg-gradient-to-br from-purple-50 to-purple-100' : $borderColor . ' bg-white' }} shadow-md transition-all group-hover:shadow-lg">
-                                    <div class="text-xs font-bold {{ $isOrigin ? 'text-purple-600' : 'text-gray-600' }} mb-1">
-                                        {{ $isOrigin ? 'ORIGIN' : 'STEP ' . $stepNumber }}
-                                    </div>
-                                    <div class="text-sm font-bold text-gray-900 break-words leading-tight">
-                                        {{ $step['department_name'] ?? 'Unknown' }}
-                                    </div>
-                                    @if($isOrigin)
-                                        <div class="text-xs text-purple-600 mt-1 font-medium flex items-center justify-center gap-1">
-                                            <i data-lucide="building-2" class="w-3 h-3"></i>
-                                            Originating Dept
-                                        </div>
-                                    @elseif($isCompleted)
-                                        <div class="text-xs text-green-600 mt-1 font-medium flex items-center justify-center gap-1">
-                                            <i data-lucide="check-circle-2" class="w-3 h-3"></i>
-                                            Approved
-                                        </div>
-                                    @elseif($isCurrent)
-                                        <div class="text-xs text-blue-600 mt-1 font-medium flex items-center justify-center gap-1">
-                                            <i data-lucide="clock" class="w-3 h-3"></i>
-                                            In Progress
-                                        </div>
-                                    @elseif($isReturned)
-                                        <div class="text-xs text-red-600 mt-1 font-medium flex items-center justify-center gap-1">
-                                            <i data-lucide="corner-down-left" class="w-3 h-3"></i>
-                                            Returned
-                                        </div>
-                                    @else
-                                        <div class="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1">
-                                            <i data-lucide="circle-dashed" class="w-3 h-3"></i>
-                                            Pending
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-
-                            {{-- Arrow Connector --}}
-                            @if ($index < count($allSteps) - 1)
-                                <div class="hidden lg:flex flex-1 items-center justify-center px-3">
-                                    <div class="flex-1 h-1 rounded {{ $isCompleted ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}"></div>
-                                    <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
-                                </div>
-                                {{-- Mobile Arrow --}}
-                                <div class="lg:hidden flex justify-center w-full py-2">
-                                    <i data-lucide="chevron-down" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }}"></i>
-                                </div>
-                            @endif
-                        </div>
-
-                        {{-- Step Detail Modal --}}
-                        <x-modal :id="$modalId" :title="($isOrigin ? 'Origin Department: ' : 'Step ' . $stepNumber . ': ') . ($step['department_name'] ?? 'Unknown')" size="lg">
-                                    <div class="space-y-4">
-                                        {{-- Status Badge --}}
-                                        <div class="flex items-center justify-between pb-3 border-b">
-                                            <div>
-                                                @if($isOrigin)
-                                                    <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-purple-100 text-purple-800 border-2 border-purple-300">
-                                                        <i data-lucide="home" class="w-4 h-4 mr-2"></i>
-                                                        Origin Department
-                                                    </span>
-                                                @elseif($isCompleted)
-                                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
-                                                        <i data-lucide="check-circle" class="w-4 h-4 mr-1"></i>
-                                                        Approved
-                                                    </span>
-                                                @elseif($isCurrent)
-                                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
-                                                        <i data-lucide="clock" class="w-4 h-4 mr-1"></i>
-                                                        In Progress
-                                                    </span>
-                                                @elseif($isReturned)
-                                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800">
-                                                        <i data-lucide="alert-circle" class="w-4 h-4 mr-1"></i>
-                                                        Returned
-                                                    </span>
-                                                @else
-                                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
-                                                        <i data-lucide="circle" class="w-4 h-4 mr-1"></i>
-                                                        Pending
-                                                    </span>
-                                                @endif
-                                            </div>
-
-                                            {{-- Time Status Flag --}}
-                                            @if(!$isOrigin && ($isCurrent || $isCompleted))
-                                                <div class="flex items-center gap-2">
-                                                    <span class="text-sm font-medium text-gray-600">Time Status:</span>
-                                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold
-                                                        {{ $timeStatus === 'on-time' ? 'bg-green-100 text-green-800' : '' }}
-                                                        {{ $timeStatus === 'beyond-process' ? 'bg-orange-100 text-orange-800' : '' }}
-                                                        {{ $timeStatus === 'overdue' ? 'bg-red-100 text-red-800' : '' }}
-                                                    ">
-                                                        <span class="w-2 h-2 {{ $flagColor }} rounded-full mr-1.5"></span>
-                                                        {{ ucfirst(str_replace('-', ' ', $timeStatus)) }}
-                                                    </span>
-                                                </div>
-                                            @endif
-                                        </div>
-
-                                        {{-- Department Info --}}
-                                        <div class="bg-gradient-to-r {{ $isOrigin ? 'from-purple-50 to-purple-100' : 'from-gray-50 to-gray-100' }} p-4 rounded-lg border-2 {{ $isOrigin ? 'border-purple-200' : $borderColor }}">
-                                            <h4 class="text-sm font-semibold {{ $isOrigin ? 'text-purple-700' : 'text-gray-700' }} mb-3 flex items-center gap-2">
-                                                <i data-lucide="building-2" class="w-4 h-4"></i>
-                                                Department Information
-                                            </h4>
-                                            <div class="grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <dt class="text-xs text-gray-500 mb-1">Department</dt>
-                                                    <dd class="text-sm font-medium text-gray-900">{{ $step['department_name'] ?? 'Unknown' }}</dd>
-                                                </div>
-                                                <div>
-                                                    <dt class="text-xs text-gray-500 mb-1">Step Number</dt>
-                                                    <dd class="text-sm font-medium text-gray-900">
-                                                        {{ $stepNumber }} of {{ count($allSteps) }}
-                                                        @if($isOrigin)
-                                                            <span class="text-xs text-purple-600">(Origin)</span>
-                                                        @endif
-                                                    </dd>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        @if(!$isOrigin)
-                                            {{-- Processing Time --}}
-                                            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                                                <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                                                    <i data-lucide="timer" class="w-4 h-4 text-blue-600"></i>
-                                                    Processing Time
-                                                </h4>
-                                                <div class="grid grid-cols-2 gap-4">
-                                                    <div>
-                                                        <dt class="text-xs text-gray-500 mb-1">Expected Duration</dt>
-                                                        <dd class="text-sm font-medium text-gray-900">
-                                                            @php
-                                                                $hours = floor($processingMinutes / 60);
-                                                                $mins = $processingMinutes % 60;
-                                                            @endphp
-                                                            @if($hours > 0)
-                                                                {{ $hours }}h {{ $mins }}m
-                                                            @else
-                                                                {{ $mins }}m
-                                                            @endif
-                                                        </dd>
-                                                    </div>
-                                                    @if($isCurrent && isset($step['started_at']))
-                                                        <div>
-                                                            <dt class="text-xs text-gray-500 mb-1">Time Remaining</dt>
-                                                            <dd class="text-sm font-bold text-blue-900"
-                                                                id="step-timer-{{ $stepNumber }}"
-                                                                data-step-start="{{ \Carbon\Carbon::parse($step['started_at'])->toIso8601String() }}"
-                                                                data-processing-minutes="{{ $processingMinutes }}">
-                                                                Calculating...
-                                                            </dd>
-                                                        </div>
-                                                        <script>
-                                                            (function() {
-                                                                const timerElement = document.getElementById('step-timer-{{ $stepNumber }}');
-                                                                if (!timerElement) return;
-
-                                                                const stepStart = new Date(timerElement.dataset.stepStart);
-                                                                const processingMinutes = parseInt(timerElement.dataset.processingMinutes);
-                                                                const stepEnd = new Date(stepStart.getTime() + (processingMinutes * 60 * 1000));
-                                                                const twentyFourHours = 24 * 60 * 60 * 1000;
-
-                                                                function updateTimer() {
-                                                                    const now = new Date();
-                                                                    const remaining = stepEnd - now;
-
-                                                                    if (remaining > 0) {
-                                                                        // On Time - Green
-                                                                        const totalMinutes = Math.floor(remaining / (1000 * 60));
-                                                                        const hours = Math.floor(totalMinutes / 60);
-                                                                        const minutes = totalMinutes % 60;
-                                                                        const seconds = Math.floor((remaining % (1000 * 60)) / 1000);
-
-                                                                        let timeString = '';
-                                                                        if (hours > 0) {
-                                                                            timeString = hours + 'h ' + minutes + 'm ' + seconds + 's';
-                                                                        } else {
-                                                                            timeString = minutes + 'm ' + seconds + 's';
-                                                                        }
-                                                                        timerElement.className = 'text-sm font-bold text-green-600';
-                                                                        timerElement.textContent = timeString;
-
-                                                                    } else if (remaining <= 0 && remaining > -twentyFourHours) {
-                                                                        // Beyond Time Processing - Orange
-                                                                        const overdueTime = Math.abs(remaining);
-                                                                        const hours = Math.floor(overdueTime / (1000 * 60 * 60));
-                                                                        const minutes = Math.floor((overdueTime % (1000 * 60 * 60)) / (1000 * 60));
-
-                                                                        timerElement.innerHTML = '<span class="font-bold">Beyond: ' + hours + 'h ' + minutes + 'm</span>';
-                                                                        timerElement.className = 'text-sm font-bold text-orange-600';
-
-                                                                    } else {
-                                                                        // Overdue - Red
-                                                                        const overdueTime = Math.abs(remaining);
-                                                                        const days = Math.floor(overdueTime / (1000 * 60 * 60 * 24));
-                                                                        const hours = Math.floor((overdueTime % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-
-                                                                        timerElement.innerHTML = '<span class="font-bold">Overdue: ' + days + 'd ' + hours + 'h</span>';
-                                                                        timerElement.className = 'text-sm font-bold text-red-600';
-                                                                    }
-                                                                }
-
-                                                                updateTimer();
-                                                                setInterval(updateTimer, 1000);
-                                                            })();
-                                                        </script>
-                                                    @endif
-                                                    @if(isset($step['started_at']))
-                                                        <div>
-                                                            <dt class="text-xs text-gray-500 mb-1">Started At</dt>
-                                                            <dd class="text-sm font-medium text-gray-900">
-                                                                {{ \Carbon\Carbon::parse($step['started_at'])->format('M d, Y h:i A') }}
-                                                            </dd>
-                                                        </div>
-                                                    @endif
-                                                    @if(isset($step['completed_at']))
-                                                        <div>
-                                                            <dt class="text-xs text-gray-500 mb-1">Completed At</dt>
-                                                            <dd class="text-sm font-medium text-gray-900">
-                                                                {{ \Carbon\Carbon::parse($step['completed_at'])->format('M d, Y h:i A') }}
-                                                            </dd>
-                                                        </div>
-                                                        <div>
-                                                            <dt class="text-xs text-gray-500 mb-1">Actual Duration</dt>
-                                                            <dd class="text-sm font-medium text-gray-900">
-                                                                @php
-                                                                    $actualMinutes = \Carbon\Carbon::parse($step['started_at'])->diffInMinutes(\Carbon\Carbon::parse($step['completed_at']));
-                                                                    $actualHours = floor($actualMinutes / 60);
-                                                                    $actualMins = $actualMinutes % 60;
-                                                                @endphp
-                                                                @if($actualHours > 0)
-                                                                    {{ $actualHours }}h {{ $actualMins }}m
-                                                                @else
-                                                                    {{ $actualMins }}m
-                                                                @endif
-                                                            </dd>
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        @endif
-
-                                        {{-- Staff & Requester Info --}}
-                                        <div class="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-lg border border-purple-200">
-                                            <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                                                <i data-lucide="users" class="w-4 h-4 text-purple-600"></i>
-                                                Personnel Information
-                                            </h4>
-                                            <div class="space-y-3">
-                                                @if(!$isOrigin && isset($step['reviewer_name']))
-                                                    <div>
-                                                        <dt class="text-xs text-gray-500 mb-1">Reviewer (This Step)</dt>
-                                                        <dd class="text-sm font-medium text-gray-900">
-                                                            <i data-lucide="user-check" class="w-4 h-4 inline mr-1 text-blue-600"></i>
-                                                            {{ $step['reviewer_name'] }}
-                                                        </dd>
-                                                    </div>
-                                                @endif
-
-                                                @if(!$isOrigin && isset($step['received_by']) && $step['received_by'])
-                                                    <div>
-                                                        <dt class="text-xs text-gray-500 mb-1">Received By</dt>
-                                                        <dd class="text-sm font-medium text-gray-900">
-                                                            <i data-lucide="inbox" class="w-4 h-4 inline mr-1 text-green-600"></i>
-                                                            {{ is_array($step['received_by']) ? ($step['received_by']['name'] ?? 'Unknown') : $step['received_by'] }}
-                                                        </dd>
-                                                    </div>
-                                                @endif
-
-                                                @if(isset($step['assigned_staff']))
-                                                    <div>
-                                                        <dt class="text-xs text-gray-500 mb-1">{{ $isOrigin ? 'Filed By' : 'Assigned Staff (Origin)' }}</dt>
-                                                        <dd class="text-sm font-medium text-gray-900">
-                                                            <i data-lucide="user" class="w-4 h-4 inline mr-1 text-purple-600"></i>
-                                                            {{ is_array($step['assigned_staff']) ? ($step['assigned_staff']['name'] ?? 'Unknown') : $step['assigned_staff'] }}
-                                                        </dd>
-                                                    </div>
-                                                @endif
-
-                                                <div>
-                                                    <dt class="text-xs text-gray-500 mb-1">{{ $isOrigin ? 'Transaction Filed By' : 'Requester' }}</dt>
-                                                    <dd class="text-sm font-medium text-gray-900">
-                                                        <i data-lucide="user-plus" class="w-4 h-4 inline mr-1 text-purple-600"></i>
-                                                        @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
-                                                            {{ $transaction->requestedByStaff->full_name }}
-                                                            <span class="text-xs text-gray-500">({{ $transaction->requestedByStaff->position ?? $transaction->requestedByStaff->role }})</span>
-                                                        @elseif ($transaction->requester)
-                                                            {{ $transaction->requester->name }}
-                                                        @else
-                                                            {{ $transaction->creator->full_name ?? 'N/A' }}
-                                                        @endif
-                                                    </dd>
-                                                </div>
-
-                                                @if($isOrigin)
-                                                    <div>
-                                                        <dt class="text-xs text-gray-500 mb-1">Filed Date</dt>
-                                                        <dd class="text-sm font-medium text-gray-900">
-                                                            <i data-lucide="calendar" class="w-4 h-4 inline mr-1 text-purple-600"></i>
-                                                            {{ $transaction->created_at->format('M d, Y h:i A') }}
-                                                        </dd>
-                                                    </div>
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        {{-- Additional Details --}}
-                                        @if(!$isOrigin && (isset($step['remarks']) || $stepRejection))
-                                            <div class="bg-yellow-50 p-4 rounded-lg border-l-4 border-yellow-400">
-                                                <h4 class="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-                                                    <i data-lucide="message-square" class="w-4 h-4 text-yellow-600"></i>
-                                                    Notes
-                                                </h4>
-                                                @if($stepRejection)
-                                                    <p class="text-sm text-red-700 mb-2">
-                                                        <strong>Rejection Reason:</strong> {{ $stepRejection->rejection_reason }}
-                                                    </p>
-                                                @endif
-                                                @if(isset($step['remarks']))
-                                                    <p class="text-sm text-gray-700">{{ $step['remarks'] }}</p>
-                                                @endif
-                                            </div>
-                                        @endif
-                                    </div>
-
-                                    <x-slot name="actions">
-                                        <button type="button"
-                                                onclick="window['{{ $modalId }}'].close()"
-                                                class="px-5 py-2.5 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium">
-                                            Close
-                                        </button>
-                                    </x-slot>
-                                </x-modal>
-                            @endforeach
-                        </div>
-                    @else
-                        <p class="text-gray-500 text-center py-8">No workflow steps available.</p>
-                    @endif
-                </x-card>
+            @include('transactions._document_tracking', ['transaction' => $transaction, 'workflowProgress' => $workflowProgress, 'allSteps' => $allSteps])
+        </x-card>
 
         {{-- Overall Process Time Modal --}}
         <x-modal id="overallProcessTimeModal" title="Overall Process Time" size="lg">
@@ -592,9 +86,9 @@
                             $overallStartTime = $transaction->created_at;
                             $overallEndTime = $transaction->completed_at ?? now();
                             $totalActualMinutes = $overallStartTime->diffInMinutes($overallEndTime);
-                            $totalActualDays = floor($totalActualMinutes / (24 * 60));
-                            $totalActualHours = floor(($totalActualMinutes % (24 * 60)) / 60);
-                            $totalActualMins = $totalActualMinutes % 60;
+                            $totalActualDays = (int) floor($totalActualMinutes / (24 * 60));
+                            $totalActualHours = (int) floor(($totalActualMinutes % (24 * 60)) / 60);
+                            $totalActualMins = (int) ($totalActualMinutes % 60);
 
                             // Calculate expected total time
                             $totalExpectedMinutes = 0;
@@ -603,9 +97,9 @@
                                     $totalExpectedMinutes += $step['processing_time'] ?? 0;
                                 }
                             }
-                            $totalExpectedDays = floor($totalExpectedMinutes / (24 * 60));
-                            $totalExpectedHours = floor(($totalExpectedMinutes % (24 * 60)) / 60);
-                            $totalExpectedMins = $totalExpectedMinutes % 60;
+                            $totalExpectedDays = (int) floor($totalExpectedMinutes / (24 * 60));
+                            $totalExpectedHours = (int) floor(($totalExpectedMinutes % (24 * 60)) / 60);
+                            $totalExpectedMins = (int) ($totalExpectedMinutes % 60);
 
                             // Determine status
                             $isOnTime = $totalActualMinutes <= $totalExpectedMinutes;
@@ -649,9 +143,9 @@
                                 @else
                                     @php
                                         $delayMinutes = $totalActualMinutes - $totalExpectedMinutes;
-                                        $delayDays = floor($delayMinutes / (24 * 60));
-                                        $delayHours = floor(($delayMinutes % (24 * 60)) / 60);
-                                        $delayMins = $delayMinutes % 60;
+                                        $delayDays = (int) floor($delayMinutes / (24 * 60));
+                                        $delayHours = (int) floor(($delayMinutes % (24 * 60)) / 60);
+                                        $delayMins = (int) ($delayMinutes % 60);
                                     @endphp
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-red-100 text-red-800">
                                         <i data-lucide="alert-circle" class="w-4 h-4 mr-1"></i>
@@ -704,9 +198,9 @@
                                 }
 
                                 $expectedMinutes = $step['processing_time'] ?? 0;
-                                $expectedDays = floor($expectedMinutes / (24 * 60));
-                                $expectedHours = floor(($expectedMinutes % (24 * 60)) / 60);
-                                $expectedMins = $expectedMinutes % 60;
+                                $expectedDays = (int) floor($expectedMinutes / (24 * 60));
+                                $expectedHours = (int) floor(($expectedMinutes % (24 * 60)) / 60);
+                                $expectedMins = (int) ($expectedMinutes % 60);
 
                                 // Calculate actual time
                                 $actualMinutes = 0;
@@ -720,9 +214,9 @@
                                         : now();
 
                                     $actualMinutes = $stepStart->diffInMinutes($stepEnd);
-                                    $actualDays = floor($actualMinutes / (24 * 60));
-                                    $actualHours = floor(($actualMinutes % (24 * 60)) / 60);
-                                    $actualMins = $actualMinutes % 60;
+                                    $actualDays = (int) floor($actualMinutes / (24 * 60));
+                                    $actualHours = (int) floor(($actualMinutes % (24 * 60)) / 60);
+                                    $actualMins = (int) ($actualMinutes % 60);
 
                                     if ($actualDays > 0) {
                                         $actualDisplay = "{$actualDays}d {$actualHours}h {$actualMins}m";
@@ -764,9 +258,9 @@
                                     @if(isset($step['started_at']) && $actualMinutes > $expectedMinutes)
                                         @php
                                             $stepDelayMinutes = $actualMinutes - $expectedMinutes;
-                                            $stepDelayDays = floor($stepDelayMinutes / (24 * 60));
-                                            $stepDelayHours = floor(($stepDelayMinutes % (24 * 60)) / 60);
-                                            $stepDelayMins = $stepDelayMinutes % 60;
+                                            $stepDelayDays = (int) floor($stepDelayMinutes / (24 * 60));
+                                            $stepDelayHours = (int) floor(($stepDelayMinutes % (24 * 60)) / 60);
+                                            $stepDelayMins = (int) ($stepDelayMinutes % 60);
                                         @endphp
                                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">
                                             <i data-lucide="alert-triangle" class="w-3 h-3 mr-1"></i>
@@ -784,7 +278,7 @@
 
                                 <div class="grid grid-cols-2 gap-3 text-sm">
                                     <div class="bg-white p-2 rounded border border-gray-200">
-                                        <div class="text-xs text-gray-500 mb-1">Expected Duration</div>
+                                        <div class="text-xs text-gray-500 mb-1">Process Time</div>
                                         <div class="font-bold text-blue-600">
                                             @if($expectedDays > 0)
                                                 {{ $expectedDays }}d {{ $expectedHours }}h {{ $expectedMins }}m
@@ -1015,11 +509,11 @@
                                     if ($step['status'] === 'current') {
                                         $processingMinutes = $step['processing_time'] ?? 0;
 
-                                        // Use started_at if available, otherwise use now as fallback
-                                        $stepStart = isset($step['started_at'])
+                                        // Only set step_start if processing has actually started
+                                        $stepStart = isset($step['started_at']) && $step['started_at']
                                             ? \Carbon\Carbon::parse($step['started_at'])
-                                            : now();
-                                        $stepEnd = $stepStart->copy()->addMinutes($processingMinutes);
+                                            : null;
+                                        $stepEnd = $stepStart ? $stepStart->copy()->addMinutes($processingMinutes) : null;
 
                                         $currentStepInfo = [
                                             'department' => $step['department_name'] ?? 'Current Department',
@@ -1027,7 +521,8 @@
                                             'step_end' => $stepEnd,
                                             'processing_minutes' => $processingMinutes,
                                             'status' => 'on_time',
-                                            'has_started' => isset($step['started_at'])
+                                            'has_started' => isset($step['started_at']) && $step['started_at'],
+                                            'received_status' => $step['received_status'] ?? 'pending'
                                         ];
                                         break;
                                     }

@@ -20,7 +20,7 @@ class WorkflowTransactionNameValidationTest extends TestCase
     {
         $request = $this->makeRequest([
             'transaction_name' => 'purchase_request',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [['department_id' => 1]],
         ]);
 
@@ -41,7 +41,7 @@ class WorkflowTransactionNameValidationTest extends TestCase
         $request = $this->makeRequest([
             'transaction_name' => 'other',
             'transaction_name_other' => 'Custom Workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [['department_id' => 1]],
         ]);
 
@@ -62,7 +62,7 @@ class WorkflowTransactionNameValidationTest extends TestCase
         $request = $this->makeRequest([
             'transaction_name' => 'other',
             'transaction_name_other' => '',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [['department_id' => 1]],
         ]);
 
@@ -84,7 +84,7 @@ class WorkflowTransactionNameValidationTest extends TestCase
         $request = $this->makeRequest([
             'transaction_name' => 'other',
             'transaction_name_other' => '   ',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [['department_id' => 1]],
         ]);
 
@@ -116,7 +116,7 @@ class WorkflowTransactionNameValidationTest extends TestCase
         $request = $this->makeRequest([
             'transaction_name' => 'other',
             'transaction_name_other' => null,
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [['department_id' => 1]],
         ]);
 

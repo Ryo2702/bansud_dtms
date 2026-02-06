@@ -122,7 +122,7 @@
                         @endphp
                         <div class="grid grid-cols-2 gap-3 text-sm">
                             <div>
-                                <dt class="text-gray-600 text-xs">Expected Duration</dt>
+                                <dt class="text-gray-600 text-xs">Process Time</dt>
                                 <dd class="font-semibold text-gray-900">{{ $processingMinutes }} minutes</dd>
                             </div>
                             <div>

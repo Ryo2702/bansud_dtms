@@ -332,7 +332,7 @@
                                                 @endphp
                                                 <div class="grid grid-cols-2 gap-3 text-sm">
                                                     <div>
-                                                        <dt class="text-gray-600 text-xs">Expected Duration</dt>
+                                                        <dt class="text-gray-600 text-xs">Process Time</dt>
                                                         <dd class="font-bold text-gray-900">{{ $processingMinutes }}
                                                             minutes</dd>
                                                     </div>
@@ -580,7 +580,7 @@
                                 @else
                                     <span class="badge badge-warning">
                                         <i data-lucide="package" class="w-3 h-3 mr-1"></i>
-                                        Pending Receipt
+                                        Pending Receive
                                     </span>
                                 @endif
                             </dd>
@@ -705,7 +705,7 @@
                                             <div class="text-xs text-gray-500">Processing Time</div>
                                             <div class="flex items-center gap-2">
                                                 <span
-                                                    class="font-bold {{ $reviewer->processing_time_status === 'on_time' ? 'text-green-600' : ($reviewer->processing_time_status === 'beyond_processing' ? 'text-orange-600' : 'text-red-600') }}">
+                                                    class="font-bold {{ $reviewer->processing_time_status === 'on_time' ? 'text-green-600' : 'text-red-600' }}">
                                                     {{ $reviewer->getFormattedProcessingTime() }}
                                                 </span>
                                                 <span

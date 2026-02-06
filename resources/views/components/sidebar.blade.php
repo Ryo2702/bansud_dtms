@@ -150,16 +150,17 @@
                             <i data-lucide="clipboard-check" class="w-5 h-5"></i>
                             <span>Reviews</span>
                             @php
-                                $pendingReviewsCount = \App\Models\TransactionReviewer::where('reviewer_id', $user->id)
+                                $unreadReviewsCount = \App\Models\TransactionReviewer::where('reviewer_id', $user->id)
                                     ->where('status', 'pending')
+                                    ->where('received_status', 'pending')
                                     ->whereHas('transaction', function ($query) {
                                         $query->where('transaction_status', '!=', 'cancelled');
                                     })
                                     ->count();
                             @endphp
-                            @if ($pendingReviewsCount > 0)
+                            @if ($unreadReviewsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-yellow-500 text-white rounded-full">{{ $pendingReviewsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-medium bg-yellow-500 text-white rounded-full">{{ $unreadReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -253,4 +254,41 @@
 
 @endauth
 
-<script></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Get all notification badges
+        const badges = document.querySelectorAll('.inline-flex.items-center.justify-center');
+
+        // Apply pop animation and bold styling to each badge
+        badges.forEach(badge => {
+            // Make text bold
+            badge.style.fontWeight = 'bold';
+
+            // Add pop animation
+            badge.style.animation = 'popUp 0.3s ease-out';
+        });
+
+        // Add animation keyframes
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes popUp {
+                0% {
+                    transform: scale(0.5);
+                    opacity: 0;
+                }
+                50% {
+                    transform: scale(1.1);
+                }
+                100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+            }
+
+            .inline-flex.items-center.justify-center {
+                font-weight: bold !important;
+            }
+        `;
+        document.head.appendChild(style);
+    });
+</script>

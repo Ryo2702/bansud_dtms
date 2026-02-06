@@ -60,14 +60,26 @@
                                 <p class="mt-1 text-xs text-gray-500">Employee ID cannot be changed</p>
                             </div>
 
-                            <!-- Name -->
+                            <!-- First Name -->
                             <div class="mb-4">
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    Full Name
+                                    First Name
                                 </label>
-                                <input type="text" name="name" value="{{ old('name', $user->name) }}"
-                                    class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('name') border-red-500 @enderror" required />
-                                @error('name')
+                                <input type="text" name="first_name" value="{{ old('first_name', $user->first_name) }}"
+                                    class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('first_name') border-red-500 @enderror" required />
+                                @error('first_name')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <!-- Last Name -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    Last Name
+                                </label>
+                                <input type="text" name="last_name" value="{{ old('last_name', $user->last_name) }}"
+                                    class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('last_name') border-red-500 @enderror" required />
+                                @error('last_name')
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             </div>
@@ -96,7 +108,7 @@
                                 @if(!$user->email_verified_at)
                                     <div class="mt-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
                                         <p class="text-sm text-yellow-800">
-                                            Your email is not verified. 
+                                            Your email is not verified.
                                             <form method="POST" action="{{ route('profile.resend-verification') }}" class="inline">
                                                 @csrf
                                                 <button type="submit" class="font-medium text-yellow-900 hover:underline">

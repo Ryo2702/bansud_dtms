@@ -17,10 +17,17 @@ class UserRequest extends FormRequest
         $userId = $this->route('user'); // For update method
 
         $rules = [
-            'name' => [
+            'first_name' => [
                 'required',
                 'string',
-                'min:3',
+                'min:2',
+                'max:255',
+                'regex:/^[a-zA-Z\s\-\.]+$/' // Only letters, spaces, hyphens, periods
+            ],
+            'last_name' => [
+                'required',
+                'string',
+                'min:2',
                 'max:255',
                 'regex:/^[a-zA-Z\s\-\.]+$/' // Only letters, spaces, hyphens, periods
             ],
@@ -46,9 +53,12 @@ class UserRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.required' => 'The full name is required.',
-            'name.regex' => 'The name can only contain letters, spaces, hyphens, and periods.',
-            'name.min' => 'The name must be at least 3 characters.',
+            'first_name.required' => 'The first name is required.',
+            'first_name.regex' => 'The first name can only contain letters, spaces, hyphens, and periods.',
+            'first_name.min' => 'The first name must be at least 2 characters.',
+            'last_name.required' => 'The last name is required.',
+            'last_name.regex' => 'The last name can only contain letters, spaces, hyphens, and periods.',
+            'last_name.min' => 'The last name must be at least 2 characters.',
             'email.required' => 'The email address is required.',
             'email.email' => 'Please provide a valid email address.',
             'email.unique' => 'This email address is already registered.',
@@ -65,7 +75,8 @@ class UserRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'name' => 'full name',
+            'first_name' => 'first name',
+            'last_name' => 'last name',
             'email' => 'email address',
             'department_id' => 'department',
             'avatar' => 'profile picture',

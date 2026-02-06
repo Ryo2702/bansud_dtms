@@ -219,92 +219,6 @@
                         </div>
                     @endif
 
-                    {{-- Document Attachments Section --}}
-                    <div class="mt-4 pt-4 border-t space-y-4">
-                        {{-- Original Documents from Origin Department --}}
-                        <div>
-                            <dt class="text-sm text-gray-500 mb-2 font-semibold">Original Documents (from {{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }})</dt>
-                            <dd>
-                                @php
-                                    // Get the first reviewer's documents (origin department)
-                                    $originReviewer = $reviewer->transaction->reviewers
-                                        ->where('iteration_number', 1)
-                                        ->sortBy('id')
-                                        ->first();
-
-                                    $originDocuments = [];
-                                    if ($originReviewer && $originReviewer->custom_document_attach && is_array($originReviewer->custom_document_attach)) {
-                                        $originDocuments = $originReviewer->custom_document_attach;
-                                    }
-                                @endphp
-                                @if(count($originDocuments) > 0)
-                                    <div class="flex flex-wrap gap-2">
-                                        @foreach ($originDocuments as $doc)
-                                            <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-green-100 text-green-800 border border-green-300">
-                                                <i data-lucide="file-text" class="w-4 h-4 mr-1.5"></i>
-                                                {{ $doc }}
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
-                                        <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
-                                        <p class="text-gray-500 text-sm">No documents from origin department</p>
-                                    </div>
-                                @endif
-                            </dd>
-                        </div>
-
-                        {{-- Additional Attachments from Previous Reviewers --}}
-                        <div>
-                            <dt class="text-sm text-gray-500 mb-2 font-semibold">Additional Attachments (by Previous Reviewers)</dt>
-                            <dd>
-                                @php
-                                    // Get all approved reviewers' attachments (excluding the first one which is origin)
-                                    $allReviewerAttachments = collect();
-                                    $approvedReviewers = $reviewer->transaction->reviewers
-                                        ->where('status', 'approved')
-                                        ->where('id', '!=', $reviewer->id)
-                                        ->where('id', '!=', $originReviewer?->id ?? 0);
-
-                                    foreach ($approvedReviewers as $approvedReviewer) {
-                                        if ($approvedReviewer->custom_document_attach && is_array($approvedReviewer->custom_document_attach)) {
-                                            foreach ($approvedReviewer->custom_document_attach as $doc) {
-                                                $allReviewerAttachments->push([
-                                                    'name' => $doc,
-                                                    'reviewer' => $approvedReviewer->reviewer->name ?? 'Unknown',
-                                                    'department' => $approvedReviewer->department->name ?? 'N/A',
-                                                    'reviewed_at' => $approvedReviewer->reviewed_at ? $approvedReviewer->reviewed_at->format('M d, Y h:i A') : null
-                                                ]);
-                                            }
-                                        }
-                                    }
-                                @endphp
-                                @if($allReviewerAttachments->count() > 0)
-                                    <div class="flex flex-wrap gap-2">
-                                        @foreach ($allReviewerAttachments as $attachment)
-                                            <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-100 text-blue-800 border border-blue-300 group relative">
-                                                <i data-lucide="file-plus" class="w-4 h-4 mr-1.5"></i>
-                                                {{ $attachment['name'] }}
-                                                <span class="absolute hidden group-hover:block bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-800 text-white rounded whitespace-nowrap z-10">
-                                                    Added by: {{ $attachment['reviewer'] }} ({{ $attachment['department'] }})
-                                                    @if($attachment['reviewed_at'])
-                                                        <br>{{ $attachment['reviewed_at'] }}
-                                                    @endif
-                                                </span>
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-center">
-                                        <i data-lucide="inbox" class="w-6 h-6 text-gray-400 mx-auto mb-1"></i>
-                                        <p class="text-gray-500 text-sm">No additional attachments from reviewers</p>
-                                    </div>
-                                @endif
-                            </dd>
-                        </div>
-                    </div>
-
                     @if ($reviewer->iteration_number > 1)
                         <div class="mt-4 p-3 bg-info/10 border border-info/30 rounded-lg">
                             <div class="flex items-center gap-2 text-info">
@@ -317,6 +231,14 @@
                     @endif
                 </x-card>
 
+                {{-- Document Tracking --}}
+                <x-card title="Document Tracking">
+                    @include('transactions._document_tracking', [
+                        'transaction' => $reviewer->transaction,
+                        'allSteps' => $workflowProgress['steps'] ?? []
+                    ])
+                </x-card>
+
                 {{-- Review Due Date --}}
                 @if ($reviewer->due_date)
                     <div
@@ -325,7 +247,7 @@
                         <div>
                             <div class="font-medium">
                                 @if ($reviewer->isOverdue())
-                                    Review Beyond Time Processing!
+                                  Overdue
                                 @elseif($reviewer->due_date->isToday())
                                     Due Today!
                                 @else
@@ -338,173 +260,10 @@
                 @endif
 
                 {{-- Review Actions --}}
-                <x-card title="Your Decision">
-                    <div class="space-y-4">
-                        {{-- Approval Path Actions --}}
-                        <div class="p-4 border-2 border-success rounded-lg bg-success/10">
-                            <h3 class="text-lg font-semibold text-success flex items-center gap-2 mb-3">
-                                <i data-lucide="check-circle" class="w-5 h-5"></i>
-                                Approval Path (Forward-Moving Actions)
-                            </h3>
-                            <p class="text-sm text-gray-600 mb-4">
-                                Select the appropriate action to move this transaction forward in the workflow.
-                            </p>
-                            <form action="{{ route('transactions.reviews.approve', $reviewer) }}" method="POST"
-                                id="approve-form">
-                                @csrf
-
-                                {{-- Action Type Selection --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Action Type <span
-                                                class="text-error">*</span></span>
-                                    </label>
-                                    <select name="action_type" class="select select-bordered" required id="action_type">
-                                        <option value="">Select action type...</option>
-                                        <option value="review">Review - Checks correctness without assuming liability
-                                        </option>
-                                        <option value="validate">Validate - Confirms compliance with rules, plans, or law
-                                        </option>
-                                        <option value="approve">Approve - Exercises legal authority (binding signature)
-                                        </option>
-                                        <option value="certify">Certify - Attests to a specific fact (funds, delivery,
-                                            inspection)</option>
-                                    </select>
-                                    <label class="label">
-                                        <span class="label-text-alt text-gray-500" id="action_description">Choose the action
-                                            that best describes your decision</span>
-                                    </label>
-                                </div>
-
-                                {{-- Document Attachments --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Attached Documents</span>
-                                        <span class="label-text-alt text-gray-500">Select from your department's tags</span>
-                                    </label>
-                                    <div class="space-y-2 max-h-48 overflow-y-auto border border-gray-300 rounded-lg p-3">
-                                        @if($documentTags && $documentTags->count() > 0)
-                                            @foreach($documentTags as $tag)
-                                                <label class="flex items-center gap-2 hover:bg-gray-50 p-2 rounded cursor-pointer">
-                                                    <input type="checkbox" name="document_attachments[]" value="{{ $tag->name }}" class="checkbox checkbox-sm checkbox-primary">
-                                                    <span class="text-sm">{{ $tag->name }}</span>
-                                                    @if($tag->description)
-                                                        <span class="text-xs text-gray-500 ml-auto">{{ Str::limit($tag->description, 30) }}</span>
-                                                    @endif
-                                                </label>
-                                            @endforeach
-                                        @else
-                                            <p class="text-sm text-gray-500 text-center py-2">No document tags available for your department</p>
-                                        @endif
-                                    </div>
-                                    <label class="label">
-                                        <span class="label-text-alt text-gray-500">Select all documents attached to this transaction</span>
-                                    </label>
-                                </div>
-
-                                {{-- Other Documents Field --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Other Documents (if any)</span>
-                                    </label>
-                                    <input type="text" name="other_documents" class="input input-bordered"
-                                        placeholder="Enter other document names, separated by commas">
-                                    <label class="label">
-                                        <span class="label-text-alt text-gray-500">Add any additional documents not in the list above</span>
-                                    </label>
-                                </div>
-
-                                {{-- Remarks Field --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Remarks</span>
-                                    </label>
-                                    <textarea name="remarks" class="textarea textarea-bordered" rows="3"
-                                        placeholder="Add any comments, notes, or recommendations..."></textarea>
-                                </div>
-                                <button type="submit"
-                                    class="w-full px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
-                                    <i data-lucide="check" class="w-4 h-4"></i>
-                                    Submit Decision
-                                </button>
-                            </form>
-                        </div>
-
-                        <div class="divider">OR</div>
-
-                        {{-- Rejection / Return Actions --}}
-                        <div class="p-4 border-2 border-error rounded-lg bg-error/10">
-                            <h3 class="text-lg font-semibold text-error flex items-center gap-2 mb-3">
-                                <i data-lucide="x-circle" class="w-5 h-5"></i>
-                                Rejection / Resubmission Path (Corrective Actions)
-                            </h3>
-                            <form action="{{ route('transactions.reviews.reject', $reviewer) }}" method="POST"
-                                id="reject-form">
-                                @csrf
-
-                                {{-- Rejection Action Type --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Action Type <span
-                                                class="text-error">*</span></span>
-                                    </label>
-                                    <select name="action_type" class="select select-bordered select-error" required>
-                                        <option value="">Select action type...</option>
-                                        <option value="return_revision">Return for Revision - Send back with findings
-                                            (keeps alive)</option>
-                                        <option value="resubmit">Require Resubmit - Re-enter approval path after
-                                            corrections</option>
-                                    </select>
-                                </div>
-
-                                {{-- Rejection Reason Category --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Rejection Category <span
-                                                class="text-error">*</span></span>
-                                    </label>
-                                    <select name="rejection_reason_category" class="select select-bordered select-error" required>
-                                        <option value="">Select category...</option>
-                                        <option value="incomplete_documents">Incomplete Documents</option>
-                                        <option value="incorrect_information">Incorrect Information</option>
-                                        <option value="missing_signatures">Missing Signatures</option>
-                                        <option value="compliance_issues">Compliance Issues</option>
-                                        <option value="budget_concerns">Budget Concerns</option>
-                                        <option value="policy_violation">Policy Violation</option>
-                                        <option value="technical_errors">Technical Errors</option>
-                                        <option value="other">Other</option>
-                                    </select>
-                                    @error('rejection_reason_category')
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ $message }}</span>
-                                        </label>
-                                    @enderror
-                                </div>
-
-                                {{-- Rejection Reason --}}
-                                <div class="form-control mb-4">
-                                    <label class="label">
-                                        <span class="label-text font-medium">Detailed Reason for Return/Rejection <span
-                                                class="text-error">*</span></span>
-                                    </label>
-                                    <textarea name="rejection_reason" class="textarea textarea-bordered textarea-error" rows="3"
-                                        placeholder="Please explain what needs to be corrected or why this is being returned..." required></textarea>
-                                    @error('rejection_reason')
-                                        <label class="label">
-                                            <span class="label-text-alt text-error">{{ $message }}</span>
-                                        </label>
-                                    @enderror
-                                </div>
-
-                                <button type="submit"
-                                    class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
-                                    <i data-lucide="corner-up-left" class="w-4 h-4"></i>
-                                    Return Transaction
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </x-card>
+                @include('transactions.reviews.partials._review_actions', [
+                    'reviewer' => $reviewer,
+                    'documentTags' => $documentTags ?? collect()
+                ])
             </div>
 
             {{-- Sidebar --}}
@@ -549,7 +308,7 @@
                                         <div class="mt-1">
                                             <span class="badge badge-sm badge-error gap-1">
                                                 <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                                                Beyond Time Processing
+                                                Overdue
                                             </span>
                                         </div>
                                     @endif
@@ -567,99 +326,6 @@
                             </dd>
                         </div>
                     </dl>
-                </x-card>
-
-                {{-- Workflow Progress (Vertical) --}}
-                <x-card title="Workflow Progress">
-                    @if (isset($workflowProgress['steps']) && count($workflowProgress['steps']) > 0)
-                        <div class="relative">
-                            @foreach ($workflowProgress['steps'] as $index => $step)
-                                @php
-                                    $isCompleted = $step['status'] === 'completed';
-                                    $isCurrent = $step['status'] === 'current';
-                                    $isReturned = $step['status'] === 'returned';
-                                    $isPending = !$isCompleted && !$isCurrent && !$isReturned;
-                                @endphp
-
-                                <div
-                                    class="flex gap-3 {{ $index < count($workflowProgress['steps']) - 1 ? 'mb-4' : '' }}">
-                                    {{-- Vertical Line & Circle --}}
-                                    <div class="flex flex-col items-center">
-                                        {{-- Circle --}}
-                                        <div
-                                            class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 shadow-sm flex-shrink-0
-                                            {{ $isCompleted ? 'bg-blue-500 border-blue-500 text-white' : '' }}
-                                            {{ $isCurrent ? 'bg-blue-600 border-blue-600 text-white ring-4 ring-blue-200' : '' }}
-                                            {{ $isReturned ? 'bg-yellow-500 border-yellow-500 text-white' : '' }}
-                                            {{ $isPending ? 'bg-gray-100 border-gray-300 text-gray-400' : '' }}">
-                                            @if ($isCompleted)
-                                                <i data-lucide="check" class="w-4 h-4"></i>
-                                            @elseif($isReturned)
-                                                <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
-                                            @else
-                                                {{ $index + 1 }}
-                                            @endif
-                                        </div>
-
-                                        {{-- Vertical Line --}}
-                                        @if ($index < count($workflowProgress['steps']) - 1)
-                                            <div
-                                                class="w-0.5 flex-1 h-8 {{ $isCompleted ? 'bg-blue-400' : 'bg-gray-200' }}">
-                                            </div>
-                                        @endif
-                                    </div>
-
-                                    {{-- Step Content --}}
-                                    <div class="flex-1 pb-2">
-                                        <div
-                                            class="font-medium text-sm
-                                            {{ $isCompleted ? 'text-blue-700' : '' }}
-                                            {{ $isCurrent ? 'text-blue-800' : '' }}
-                                            {{ $isReturned ? 'text-yellow-700' : '' }}
-                                            {{ $isPending ? 'text-gray-400' : '' }}">
-                                            {{ $step['department_name'] ?? 'Unknown' }}
-                                        </div>
-
-                                        @if ($isCurrent)
-                                            <span
-                                                class="inline-block px-2 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full mt-1">Current
-                                                Step</span>
-                                            @if (isset($step['action']) && $step['action'])
-                                                <div class="text-xs text-gray-600 mt-1">
-                                                    {{ $step['action'] }}
-                                                </div>
-                                            @endif
-                                            @if (isset($step['received_by']) && $step['received_by'])
-                                                <div class="text-xs text-blue-600 mt-1">
-                                                    <i data-lucide="user-check" class="w-3 h-3 inline"></i>
-                                                    {{ is_array($step['received_by']) ? $step['received_by']['name'] ?? 'Unknown' : $step['received_by'] }}
-                                                </div>
-                                            @endif
-                                        @elseif($isReturned)
-                                            <span
-                                                class="inline-block px-2 py-0.5 bg-yellow-500 text-white text-xs font-medium rounded-full mt-1">Returned</span>
-                                        @elseif($isCompleted)
-                                            <div class="text-xs text-blue-500 mt-1">
-                                                <i data-lucide="check" class="w-3 h-3 inline"></i>
-                                                Completed
-                                            </div>
-                                        @else
-                                            <div class="text-xs text-gray-400 mt-1">Pending</div>
-                                        @endif
-
-                                        @if (isset($step['process_time_value']) && isset($step['process_time_unit']) && ($isCurrent || $isPending))
-                                            <div class="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                                                <i data-lucide="clock" class="w-3 h-3"></i>
-                                                {{ $step['process_time_value'] }} {{ $step['process_time_unit'] }}
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <p class="text-gray-500 text-sm text-center py-4">No workflow steps available.</p>
-                    @endif
                 </x-card>
 
                 {{-- Approval History --}}
@@ -714,13 +380,13 @@
                                     @endif
 
                                     {{-- Action Type --}}
-                                    @if ($approval->action_type)
+                                    @if ($approval->approve_type)
                                         <div class="space-y-2">
                                             <div class="text-xs text-gray-500 font-semibold">ACTION TYPE</div>
                                             <div class="p-3 bg-white rounded-lg border border-green-100">
                                                 <span class="badge badge-success gap-2">
                                                     <i data-lucide="check" class="w-3 h-3"></i>
-                                                    {{ ucwords(str_replace('_', ' ', $approval->action_type)) }}
+                                                    {{ ucwords(str_replace('_', ' ', $approval->approve_type)) }}
                                                 </span>
                                             </div>
                                         </div>
@@ -734,23 +400,6 @@
                                                 <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">
                                                     {{ $approval->remarks }}
                                                 </p>
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    {{-- Custom Documents Attached --}}
-                                    @if ($approval->custom_document_attach && is_array($approval->custom_document_attach) && count($approval->custom_document_attach) > 0)
-                                        <div class="space-y-2">
-                                            <div class="text-xs text-gray-500 font-semibold">DOCUMENTS ATTACHED</div>
-                                            <div class="p-3 bg-white rounded-lg border border-green-100">
-                                                <div class="flex flex-wrap gap-2">
-                                                    @foreach ($approval->custom_document_attach as $doc)
-                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-800 border border-green-300">
-                                                            <i data-lucide="file-text" class="w-3 h-3 mr-1"></i>
-                                                            {{ $doc }}
-                                                        </span>
-                                                    @endforeach
-                                                </div>
                                             </div>
                                         </div>
                                     @endif
@@ -804,13 +453,13 @@
                             @endif
 
                             {{-- Action Type --}}
-                            @if ($reviewer->previousReviewer->action_type)
+                            @if ($reviewer->previousReviewer->approve_type)
                                 <div class="space-y-2">
                                     <div class="text-xs text-gray-500 font-semibold">ACTION TYPE</div>
                                     <div class="p-3 bg-white rounded-lg border border-red-100">
                                         <span class="badge badge-error badge-lg gap-2">
                                             <i data-lucide="x" class="w-4 h-4"></i>
-                                            {{ ucwords(str_replace('_', ' ', $reviewer->previousReviewer->action_type)) }}
+                                            {{ ucwords(str_replace('_', ' ', $reviewer->previousReviewer->approve_type)) }}
                                         </span>
                                     </div>
                                 </div>
@@ -945,95 +594,214 @@
     </x-modal>
 
     @php
-        // Prepare reviewer attachments data for JavaScript
-        $originReviewerData = $reviewer->transaction->reviewers
-            ->where('iteration_number', 1)
-            ->sortBy('id')
-            ->first();
-
-        $reviewerAttachmentsData = $reviewer->transaction->reviewers
-            ->where('status', 'approved')
-            ->where('id', '!=', $reviewer->id)
-            ->where('id', '!=', $originReviewerData?->id ?? 0)
-            ->map(function($rev) {
-                return [
-                    'id' => $rev->id,
-                    'reviewer_name' => $rev->reviewer->name ?? 'Unknown',
-                    'department_name' => $rev->department->name ?? 'N/A',
-                    'attachments' => $rev->custom_document_attach ?? [],
-                    'reviewed_at' => $rev->reviewed_at ? $rev->reviewed_at->format('M d, Y h:i A') : null
-                ];
-            })
-            ->values();
+        // No custom document attachments needed
     @endphp
+
+    {{-- Include modals for receive/not received actions --}}
+    @include('transactions.reviews.partials._modals')
 
     {{-- Confirmation Modals --}}
     <script>
-        // Origin department documents
-        const originDocuments = @json($originReviewerData?->custom_document_attach ?? []);
+        // Inline modal functions for receive/not received on review page
+        function showReceiveModalInline(reviewId, transactionCode) {
+            const modal = document.getElementById('receiveModal');
+            if (modal) {
+                document.getElementById('receiveTransactionCode').textContent = transactionCode;
+                document.getElementById('receiveForm').action = `/transactions/reviews/${reviewId}/receive`;
+                modal.showModal();
+            }
+        }
 
-        // Reviewer attachments data - available for JavaScript
-        const reviewerAttachments = @json($reviewerAttachmentsData);
+        function showNotReceivedModalInline(reviewId, transactionCode) {
+            const modal = document.getElementById('notReceivedModal');
+            if (modal) {
+                document.getElementById('notReceivedTransactionCode').textContent = transactionCode;
+                document.getElementById('notReceivedForm').action = `/transactions/reviews/${reviewId}/receive`;
+                modal.showModal();
+            }
+        }
 
-        // Log attachments data to console for debugging
-        console.log('Origin Department Documents:', originDocuments);
-        console.log('Reviewer Attachments:', reviewerAttachments);
+        function showResubmitModal(reviewId, transactionCode, iterationNumber, receiverName, receiverEmail, receiverType, receivedBy) {
+            const modal = document.getElementById('resubmitModal');
+            if (modal) {
+                document.getElementById('resubmitTransactionCode').textContent = transactionCode;
+                document.getElementById('resubmitIterationNumber').textContent = iterationNumber;
+                document.getElementById('resubmitReceiverName').textContent = receiverName;
+                document.getElementById('resubmitReceiverEmail').textContent = receiverEmail || 'N/A';
+                document.getElementById('resubmitReceiverType').textContent = receiverType;
 
-        // Function to get all attachments (including origin)
-        function getAllAttachments() {
-            const allAttachments = [];
+                const form = document.getElementById('resubmitForm');
+                form.action = `/transactions/reviews/${reviewId}/resubmit`;
 
-            // Add origin documents
-            if (Array.isArray(originDocuments) && originDocuments.length > 0) {
-                originDocuments.forEach(doc => {
-                    allAttachments.push({
-                        document: doc,
-                        addedBy: 'Origin Department',
-                        department: '{{ $reviewer->transaction->originDepartment->name ?? "Origin Department" }}',
-                        type: 'origin'
+                const receivedByInput = document.getElementById('resubmitReceivedBy');
+                if (receivedByInput) {
+                    receivedByInput.value = receivedBy || '';
+                }
+
+                modal.showModal();
+            }
+        }
+    </script>
+
+    {{-- Confirmation Modals --}}
+    <script>
+        // Decision type dropdown handler
+        document.addEventListener('DOMContentLoaded', function() {
+            const decisionDropdown = document.getElementById('decisionType');
+            const decisionForms = document.querySelectorAll('.decision-form');
+
+            if (decisionDropdown) {
+                decisionDropdown.addEventListener('change', function() {
+                    // Hide all forms
+                    decisionForms.forEach(form => {
+                        form.classList.add('hidden');
                     });
+
+                    // Show selected form
+                    const selectedValue = this.value;
+                    if (selectedValue) {
+                        const formMap = {
+                            'approve': 'approveForm',
+                            'skip': 'skipForm',
+                            'return': 'returnForm'
+                        };
+
+                        const formId = formMap[selectedValue];
+                        if (formId) {
+                            const selectedForm = document.getElementById(formId);
+                            if (selectedForm) {
+                                selectedForm.classList.remove('hidden');
+                                // Scroll to form
+                                selectedForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            } else {
+                                console.warn('Form not found:', formId);
+                            }
+                        } else {
+                            console.warn('No form mapped for:', selectedValue);
+                        }
+                    }
+
+                    // Re-initialize lucide icons
+                    if (typeof lucide !== 'undefined') {
+                        lucide.createIcons();
+                    }
                 });
             }
+        });
 
-            // Add reviewer documents
-            reviewerAttachments.forEach(reviewer => {
-                if (Array.isArray(reviewer.attachments) && reviewer.attachments.length > 0) {
-                    reviewer.attachments.forEach(doc => {
-                        allAttachments.push({
-                            document: doc,
-                            addedBy: reviewer.reviewer_name,
-                            department: reviewer.department_name,
-                            reviewedAt: reviewer.reviewed_at,
-                            type: 'reviewer'
-                        });
-                    });
-                }
+        // Handle return form submission
+        const returnForm = document.getElementById('return-form');
+        if (returnForm) {
+            // Toggle action type field based on return type selection
+            const returnTypeRadios = document.querySelectorAll('input[name="return_type"]');
+            const actionTypeField = document.getElementById('actionTypeField');
+
+            returnTypeRadios.forEach(radio => {
+                radio.addEventListener('change', function() {
+                    if (this.value === 'origin') {
+                        actionTypeField.style.display = 'block';
+                        actionTypeField.querySelector('select').setAttribute('required', 'required');
+                    } else {
+                        actionTypeField.style.display = 'none';
+                        actionTypeField.querySelector('select').removeAttribute('required');
+                    }
+                });
             });
 
-            return allAttachments;
+            // Handle form submission
+            returnForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const returnType = document.querySelector('input[name="return_type"]:checked');
+                if (!returnType) {
+                    alert('Please select where to return the transaction.');
+                    return;
+                }
+
+                const formData = new FormData(returnForm);
+                let actionUrl = '';
+                let confirmMessage = '';
+
+                if (returnType.value === 'previous') {
+                    // Return to previous step
+                    actionUrl = '{{ route('transactions.reviews.return-previous', $reviewer) }}';
+                    confirmMessage = 'Are you sure you want to RETURN this transaction to the previous step? The previous reviewer will need to receive and process it again.';
+
+                    // Create a new form with the correct field names
+                    const previousForm = document.createElement('form');
+                    previousForm.method = 'POST';
+                    previousForm.action = actionUrl;
+
+                    // Add CSRF token
+                    const csrfInput = document.createElement('input');
+                    csrfInput.type = 'hidden';
+                    csrfInput.name = '_token';
+                    csrfInput.value = '{{ csrf_token() }}';
+                    previousForm.appendChild(csrfInput);
+
+                    // Add return_reason_category
+                    const categoryInput = document.createElement('input');
+                    categoryInput.type = 'hidden';
+                    categoryInput.name = 'return_reason_category';
+                    categoryInput.value = formData.get('reason_category');
+                    previousForm.appendChild(categoryInput);
+
+                    // Add return_reason
+                    const reasonInput = document.createElement('input');
+                    reasonInput.type = 'hidden';
+                    reasonInput.name = 'return_reason';
+                    reasonInput.value = formData.get('reason');
+                    previousForm.appendChild(reasonInput);
+
+                    if (confirm(confirmMessage)) {
+                        document.body.appendChild(previousForm);
+                        previousForm.submit();
+                    }
+                } else {
+                    // Return to origin
+                    actionUrl = '{{ route('transactions.reviews.reject', $reviewer) }}';
+                    confirmMessage = 'Are you sure you want to RETURN this transaction to origin? The submitter will be notified.';
+
+                    // Create a new form with the correct field names
+                    const originForm = document.createElement('form');
+                    originForm.method = 'POST';
+                    originForm.action = actionUrl;
+
+                    // Add CSRF token
+                    const csrfInput = document.createElement('input');
+                    csrfInput.type = 'hidden';
+                    csrfInput.name = '_token';
+                    csrfInput.value = '{{ csrf_token() }}';
+                    originForm.appendChild(csrfInput);
+
+                    // Add approve_type
+                    const approveTypeInput = document.createElement('input');
+                    approveTypeInput.type = 'hidden';
+                    approveTypeInput.name = 'approve_type';
+                    approveTypeInput.value = formData.get('approve_type');
+                    originForm.appendChild(approveTypeInput);
+
+                    // Add rejection_reason_category
+                    const categoryInput = document.createElement('input');
+                    categoryInput.type = 'hidden';
+                    categoryInput.name = 'rejection_reason_category';
+                    categoryInput.value = formData.get('reason_category');
+                    originForm.appendChild(categoryInput);
+
+                    // Add rejection_reason
+                    const reasonInput = document.createElement('input');
+                    reasonInput.type = 'hidden';
+                    reasonInput.name = 'rejection_reason';
+                    reasonInput.value = formData.get('reason');
+                    originForm.appendChild(reasonInput);
+
+                    if (confirm(confirmMessage)) {
+                        document.body.appendChild(originForm);
+                        originForm.submit();
+                    }
+                }
+            });
         }
-
-        // Function to display attachments count
-        function updateAttachmentCount() {
-            const attachments = getAllAttachments();
-            const originCount = attachments.filter(a => a.type === 'origin').length;
-            const reviewerCount = attachments.filter(a => a.type === 'reviewer').length;
-            console.log(`Total attachments: ${attachments.length} (Origin: ${originCount}, Reviewers: ${reviewerCount})`);
-            return {
-                total: attachments.length,
-                origin: originCount,
-                reviewer: reviewerCount
-            };
-        }
-
-        // Initialize on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            const counts = updateAttachmentCount();
-            console.log('Attachment documents loaded successfully');
-
-            // If you need to display the count somewhere, you can do it here
-            // For example: document.getElementById('attachment-count').textContent = counts.total;
-        });
 
         // Action type descriptions
         const actionDescriptions = {
@@ -1114,7 +882,7 @@
         });
 
         // Update action description on select change
-        document.getElementById('action_type')?.addEventListener('change', function(e) {
+        document.getElementById('approve_type')?.addEventListener('change', function(e) {
             const description = actionDescriptions[e.target.value] ||
                 'Choose the action that best describes your decision';
             document.getElementById('action_description').textContent = description;
@@ -1190,15 +958,9 @@
         @endif
 
         document.getElementById('approve-form').addEventListener('submit', function(e) {
-            const actionType = document.querySelector('#approve-form select[name="action_type"]').selectedOptions[0]
+            const actionType = document.querySelector('#approve-form select[name="approve_type"]').selectedOptions[0]
                 .text;
             if (!confirm(`Are you sure you want to ${actionType.split(' - ')[0]}? This action cannot be undone.`)) {
-                e.preventDefault();
-            }
-        });
-
-        document.getElementById('reject-form').addEventListener('submit', function(e) {
-            if (!confirm('Are you sure you want to RETURN this transaction? The submitter will be notified.')) {
                 e.preventDefault();
             }
         });

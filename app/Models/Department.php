@@ -58,6 +58,11 @@ class Department extends Model
         return $this->belongsToMany(DocumentTag::class, 'department_document_tag')->withTimestamps();
     }
 
+    public function workflowSteps(): HasMany
+    {
+        return $this->hasMany(WorkflowStep::class);
+    }
+
     public function activeUsers(): HasMany
     {
         return $this->users()->where('status', 1);

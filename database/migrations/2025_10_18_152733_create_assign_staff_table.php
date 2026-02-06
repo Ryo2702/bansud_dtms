@@ -12,9 +12,9 @@ return new class extends Migration {
     {
         Schema::create('assign_staff', function (Blueprint $table) {
             $table->id();
-            $table->string('full_name');
-            $table->string('position')->nullable();
-            $table->text('role');
+            $table->string('first_name');
+            $table->string('last_name');
+            $table->string('position')->default('staff');
             $table->foreignId('department_id')->constrained();
             $table->boolean('is_active')->default(true);
             $table->boolean('is_archived')->default(false);

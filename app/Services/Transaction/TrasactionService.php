@@ -141,7 +141,10 @@ class TrasactionService
                 'current_workflow_step' => 1,
                 'submitted_at' => Carbon::now(),
                 'due_date' => Carbon::now()->addDays($workflow->getTotalEstimatedDays()),
-                'custom_document_tags' => $customDocumentTags
+                'custom_document_tags' => $customDocumentTags,
+                'overall_processing_status' => 'on_time',
+                'total_processing_minutes' => 0,
+                'steps_overdue' => 0,
             ]);
 
             $this->workflowEngine->initializeTransaction($transaction);
@@ -283,6 +286,7 @@ class TrasactionService
 
         $firstStep = $workflowSteps[0];
         $dueDate = $this->calculateDueDate($firstStep);
+        $expectedMinutes = $this->calculateExpectedProcessingMinutes($firstStep);
 
         $reviewerId = $this->getReviewerForDepartment($firstStep['department_id']);
 
@@ -298,11 +302,11 @@ class TrasactionService
             'department_id' => $firstStep['department_id'],
             'requested_by' => $transaction->requested_by,
             'status' => 'pending',
-            'action_type' => $firstStep['action_type'] ?? 'review',
+            'approve_type' => $firstStep['action_type'] ?? 'review',
             'received_status' => 'pending',
             'due_date' => $dueDate,
+            'expected_processing_minutes' => $expectedMinutes,
             'iteration_number' => 1,
-            'custom_document_attach' => $customDocumentAttach,
         ]);
 
         // Send notification to the initial reviewer
@@ -324,6 +328,7 @@ class TrasactionService
 
         $nextStep = $workflowSteps[$nextStepIndex];
         $dueDate = $this->calculateDueDate($nextStep);
+        $expectedMinutes = $this->calculateExpectedProcessingMinutes($nextStep);
 
         $reviewerId = $this->getReviewerForDepartment($nextStep['department_id']);
 
@@ -333,9 +338,10 @@ class TrasactionService
             'department_id' => $nextStep['department_id'],
             'requested_by' => $transaction->requested_by,
             'status' => 'pending',
-            'action_type' => $nextStep['action_type'] ?? 'review',
+            'approve_type' => $nextStep['action_type'] ?? 'review',
             'received_status' => 'pending',
             'due_date' => $dueDate,
+            'expected_processing_minutes' => $expectedMinutes,
             'iteration_number' => $transaction->revision_number,
         ]);
 
@@ -390,6 +396,19 @@ class TrasactionService
         };
     }
 
+    protected function calculateExpectedProcessingMinutes(array $step): int
+    {
+        $value = $step['process_time_value'] ?? 3;
+        $unit = $step['process_time_unit'] ?? 'minutes';
+
+        return match ($unit) {
+            'days' => $value * 24 * 60,
+            'hours' => $value * 60,
+            'weeks' => $value * 7 * 24 * 60,
+            default => $value
+        };
+    }
+
     protected function getReviewerForDepartment(int $departmentId)
     {
         // Find department head or first active user in department
@@ -427,6 +446,8 @@ class TrasactionService
             'completed' => (clone $query)->completed()->count(),
             'overdue' => (clone $query)->overdue()->count(),
             'urgent' => (clone $query)->where('level_of_urgency', '!=', 'normal')->count(),
+            'on_time' => (clone $query)->where('overall_processing_status', 'on_time')->count(),
+            'overdue_processing' => (clone $query)->where('overall_processing_status', 'overdue')->count(),
         ];
     }
 }

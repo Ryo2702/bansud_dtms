@@ -25,6 +25,13 @@ return new class extends Migration
             $table->enum('transaction_status', ['draft', 'in_progress', 'completed', 'cancelled', 'overdue'])->default('in_progress');
             $table->enum('receiving_status', ['pending', 'received', 'not_received'])->nullable();
 
+            // Add overall processing status
+            $table->enum('overall_processing_status', ['on_time', 'overdue'])->default('on_time');
+            $table->integer('total_processing_minutes')->default(0); // Sum of all actual processing times
+            $table->integer('steps_beyond_processing')->default(0); // Count of beyond_processing steps
+            $table->integer('steps_overdue')->default(0); // Count of overdue steps
+
+
             $table->string('current_state')->default('pending');
             $table->integer('revision_number')->default(1);
             $table->foreignId('created_by')->nullable()->constrained('users');
@@ -41,12 +48,15 @@ return new class extends Migration
             $table->json('workflow_history')->nullable();
             $table->json('workflow_snapshot')->nullable();
 
-            $table->json('custom_document_attach')->nullable();
             $table->timestamps();
 
             $table->foreign('workflow_id')->references('id')->on('workflows')->cascadeOnDelete();
             $table->index(['department_id', 'transaction_status']);
             $table->index('submitted_at');
+            $table->index(['workflow_id', 'transaction_status']); // For workflow reports
+            $table->index(['overall_processing_status']); // For performance dashboards
+            $table->index(['level_of_urgency', 'submitted_at']); // For priority sorting
+            $table->index(['origin_department_id', 'department_id']); // For routing reports
         });
 
         Schema::create('transaction_reviewers', function (Blueprint $table) {
@@ -55,20 +65,18 @@ return new class extends Migration
             $table->foreignId('reviewer_id')->constrained('users');
             $table->foreignId('department_id')->constrained('departments');
             $table->foreignId('requested_by')->required()->constrained('users');
-            $table->enum('status', ['pending', 're_submit', 'return_to_orginating', 'approved', 'cancelled', 'skipped'])->default('pending');
-            $table->enum('action_type', [
+            $table->enum('status', ['pending', 're_submit', 'return_to_orginator', 'approved', 'cancelled', 'skipped', 'returned', 'return_to_skipped_step'])->default('pending');
+            $table->enum('approve_type', [
                 'review',
                 'validate',
                 'approve',
                 'certify',
                 'return_revision',
                 'resubmit',
-                'skip',
             ])->nullable();
 
             $table->text('remarks')->nullable();
             $table->timestamp('due_date');
-            $table->boolean('is_overdue')->default(0);
             $table->timestamp('reviewed_at')->nullable();
 
             // Receiving tracking
@@ -79,7 +87,7 @@ return new class extends Migration
 
             // Processing time tracking
             $table->timestamp('started_processing_at')->nullable(); // When reviewer actually started working
-            $table->timestamp('action_taken_at')->nullable(); // When approve/reject action was taken
+            $table->timestamp('action_taken_at')->nullable(); // When approve/return action was taken
             $table->integer('expected_processing_minutes')->default(30); // Expected time to process (from workflow config)
             $table->integer('actual_processing_minutes')->nullable(); // Calculated: action_taken_at - started_processing_at
             $table->enum('processing_time_status', ['on_time', 'beyond_processing', 'overdue'])->nullable();
@@ -101,14 +109,54 @@ return new class extends Migration
                 'temporary_skip',            // Will return to this step later
                 'other'
             ])->nullable();
+
+            // Return after skip tracking
             $table->boolean('returned_after_skip')->default(false);
             $table->timestamp('returned_at')->nullable();
+            $table->foreignId('returned_to_reviewer_id')->nullable()->constrained('transaction_reviewers');
+            $table->integer('returned_to_step')->nullable();
+            $table->enum('return_source', [
+                        'from_next_step',         // Returned from the next step after skip
+                        'from_later_step',        // Returned from a later step (not immediate next)
+                        'from_originator',        // Returned from originating department
+                        'from_completed_workflow' // NEW: Returned after workflow completion
+            ])->nullable();
+
+
+            // Return tracking
             $table->foreignId('return_approved_by')->nullable()->constrained('users');
+            $table->text('return_reason')->nullable();
+            $table->enum('return_type', [
+                'return_to_previous',      // Return to immediate previous step
+                'return_to_specific_step', // Return to any previous step
+                'return_to_originator',     // Return to originating department
+                'return_to_skipped_step'     // Return to a step that was previously skipped
+            ])->nullable();
+
+
+            // Track if origin/originator requested return to skipped step
+            $table->boolean('is_post_completion_return')->default(false);
+            $table->foreignId('post_completion_requested_by')->nullable()->constrained('users'); // Origin user who requested
+            $table->timestamp('post_completion_requested_at')->nullable();
+            $table->text('post_completion_reason')->nullable();
+
+            // Processing time pause tracking for returns
+            $table->boolean('is_processing_paused')->default(false);
+            $table->timestamp('processing_paused_at')->nullable();
+            $table->timestamp('processing_resumed_at')->nullable();
+            $table->integer('total_paused_minutes')->default(0); // Total time paused across all returns
+            $table->integer('pause_count')->default(0); // Number of times processing was paused
+            $table->json('pause_history')->nullable();
+
+            // Overdue tracking
+            $table->boolean('is_overdue')->default(false);
+            $table->timestamp('overdue_at')->nullable();
 
             $table->timestamps();
 
             $table->integer('iteration_number')->default(1);
             $table->text('rejection_reason')->nullable();
+
             $table->enum('rejection_reason_category', [
                 'incomplete_documents',
                 'incorrect_information',
@@ -121,7 +169,6 @@ return new class extends Migration
             ])->nullable();
             $table->timestamp('resubmission_deadline')->nullable();
             $table->foreignId('previous_reviewer_id')->nullable()->references('id')->on('users');
-            $table->json('custom_document_attach')->nullable();
 
             $table->index(['transaction_id', 'status']);
             $table->index(['is_overdue', 'status']);
@@ -130,6 +177,14 @@ return new class extends Migration
             $table->index('processing_time_status');
             $table->index('was_skipped');
             $table->index('skip_category');
+            $table->index('returned_after_skip');
+            $table->index('returned_to_step');
+            $table->index('return_type');
+            $table->index('is_processing_paused');
+
+            $table->index(['reviewer_id', 'status', 'due_date']); // For "My Tasks"
+            $table->index(['department_id', 'processing_time_status']); // For department reports
+            $table->index(['received_status', 'received_at']); // For receiving tracking
         });
 
         Schema::create('transaction_logs', function (Blueprint $table) {

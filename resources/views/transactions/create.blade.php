@@ -70,7 +70,8 @@
                                     <span class="text-xs text-gray-500">(Who needs this)</span>
                                 </label>
                                 <select name="requested_by" id="requestedBySelect" required
-                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    onchange="updateRequestedBySelect()">
                                     <option value="user_{{ auth()->id() }}" selected>
                                         Head ({{ auth()->user()->name }})
                                     </option>
@@ -79,7 +80,7 @@
                                             data-staff-id="{{ $staff->id }}"
                                             data-department-id="{{ $staff->department_id }}"
                                             {{ old('requested_by') == 'staff_' . $staff->id ? 'selected' : '' }}>
-                                            {{ $staff->full_name }} - {{ $staff->position ?? $staff->role }}
+                                            {{ $staff->full_name }} - {{ $staff->position ?? 'Staff' }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -139,37 +140,16 @@
                             </div>
                         </div>
 
-                        <div class="mt-4">
+                        <div class="mt-4" id="requiredDocumentsDisplay" style="display: none;">
                             <label class="block text-sm font-medium text-gray-700 mb-2">
                                 <i data-lucide="file-text" class="w-4 h-4 inline"></i>
-                                Attach Document:
+                                Required Document Attachment:
                             </label>
-                            <div class="border border-gray-300 rounded-lg overflow-hidden">
-                                <div class="p-3 max-h-64 overflow-y-auto" id="documentTagsContainer">
-                                    <div class="space-y-2">
-                                        @forelse($documentTags as $tag)
-                                            <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                                <input type="checkbox" name="attached_documents[]" value="{{ $tag->name }}" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="updateSelectedDocuments()">
-                                                <span class="text-sm">{{ $tag->name }}</span>
-                                            </label>
-                                        @empty
-                                            <p class="text-sm text-gray-500 text-center py-4">No document tags available</p>
-                                        @endforelse
-                                    </div>
-                                </div>
-                                <div class="border-t border-gray-200 p-3">
-                                    <label class="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-2 rounded">
-                                        <input type="checkbox" id="otherDocumentCheckbox" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" onchange="toggleOtherDocumentInput()">
-                                        <span class="text-sm font-medium">Other (please specify)</span>
-                                    </label>
-                                    <div id="otherDocumentInputContainer" class="hidden mt-2">
-                                        <input type="text" name="other_document" id="otherDocumentInput" placeholder="Enter document name" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" onchange="updateSelectedDocuments()">
-                                    </div>
+                            <div class="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                                <div id="requiredDocumentsList" class="space-y-2">
+                                    <p class="text-sm text-gray-500 text-center py-2">Select a transaction type to view required documents</p>
                                 </div>
                             </div>
-                            @error('attached_documents')
-                                <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                            @enderror
                         </div>
                     </x-card>
 
@@ -244,20 +224,6 @@
                                 <dt class="text-sm text-gray-500">Estimated Time</dt>
                                 <dd class="font-medium" id="estimatedTime">-</dd>
                             </div>
-                            <div id="defaultDocumentTagsContainer" style="display: none;">
-                                <dt class="text-sm text-gray-500 mb-2">Default Document Attachment</dt>
-                                <dd class="flex flex-wrap gap-1" id="defaultDocumentTagsList">
-                                </dd>
-                            </div>
-                            <div id="selectedDocumentTagsContainer">
-                                <dt class="text-sm text-gray-500 mb-2">
-                                    <i data-lucide="file-text" class="w-4 h-4 inline"></i>
-                                    Selected Documents
-                                </dt>
-                                <dd id="selectedDocumentTagsList" class="flex flex-wrap gap-1">
-                                    <span class="text-gray-400 text-xs">None selected</span>
-                                </dd>
-                            </div>
                             <div id="departmentHeadsContainer">
                                 <dt class="text-sm text-gray-500 mb-2">Department Heads</dt>
                                 <dd id="departmentHeadsList" class="text-sm space-y-1">
@@ -327,33 +293,21 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Full Name <span class="text-red-500">*</span>
+                        First Name <span class="text-red-500">*</span>
                     </label>
-                    <input type="text" id="staffFullName" name="full_name"
+                    <input type="text" id="staffFirstName" name="first_name"
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="e.g., Juan Dela Cruz" required>
-                    <p id="staffNameError" class="text-red-500 text-sm mt-1 hidden"></p>
+                        placeholder="e.g., Juan" required>
+                    <p id="staffFirstNameError" class="text-red-500 text-sm mt-1 hidden"></p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Position
+                        Last Name <span class="text-red-500">*</span>
                     </label>
-                    <input type="text" id="staffPosition" name="position"
+                    <input type="text" id="staffLastName" name="last_name"
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="Enter position">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Role <span class="text-red-500">*</span>
-                    </label>
-                    <select id="staffRole" name="role"
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        required>
-                        <option value="">Select a Role</option>
-                        <option value="Personnel">Personnel</option>
-                        <option value="Staff">Staff</option>
-                    </select>
-                    <p id="staffRoleError" class="text-red-500 text-sm mt-1 hidden"></p>
+                        placeholder="e.g., Dela Cruz" required>
+                    <p id="staffLastNameError" class="text-red-500 text-sm mt-1 hidden"></p>
                 </div>
             </div>
         </form>
@@ -418,6 +372,9 @@
 
                 // Update workflow route preview
                 updatePreview();
+
+                // Update required documents display
+                updateRequiredDocumentsDisplay(currentWorkflowData);
             };
 
             function hideAllForms() {
@@ -562,17 +519,6 @@
                     });
                 }
                 document.getElementById('estimatedTime').textContent = formatTime(totalHours);
-
-                // Document tags
-                if (workflow.document_tags && workflow.document_tags.length > 0) {
-                    document.getElementById('defaultDocumentTagsContainer').style.display = 'block';
-                    const tagsList = document.getElementById('defaultDocumentTagsList');
-                    tagsList.innerHTML = workflow.document_tags.map(tag =>
-                        `<span class="inline-block px-2 py-1 text-xs font-medium rounded-full bg-green-500 text-white">${tag.name}</span>`
-                    ).join('');
-                } else {
-                    document.getElementById('defaultDocumentTagsContainer').style.display = 'none';
-                }
             }
 
             function formatTime(hours) {
@@ -590,47 +536,29 @@
                 return parts.join(', ') || '0 hours';
             }
 
-            // Update selected documents display
-            window.updateSelectedDocuments = function() {
-                const selectedTagsList = document.getElementById('selectedDocumentTagsList');
-                const checkboxes = document.querySelectorAll('input[name="attached_documents[]"]:checked');
-                const otherInput = document.getElementById('otherDocumentInput');
+            // Update required documents display based on workflow
+            function updateRequiredDocumentsDisplay(workflow) {
+                const displayContainer = document.getElementById('requiredDocumentsDisplay');
+                const docsList = document.getElementById('requiredDocumentsList');
 
-                const selectedDocs = Array.from(checkboxes).map(cb => cb.value).filter(val => val);
-
-                // Add other document if specified
-                if (otherInput && otherInput.value.trim()) {
-                    selectedDocs.push(otherInput.value.trim());
+                if (!workflow || !workflow.document_tags || workflow.document_tags.length === 0) {
+                    displayContainer.style.display = 'none';
+                    return;
                 }
 
-                if (selectedDocs.length === 0) {
-                    selectedTagsList.innerHTML = '<span class="text-gray-400 text-xs">None selected</span>';
-                } else {
-                    selectedTagsList.innerHTML = selectedDocs.map(name =>
-                        `<span class="inline-block px-2 py-1 text-xs font-medium rounded-full bg-blue-500 text-white">${name}</span>`
-                    ).join('');
+                displayContainer.style.display = 'block';
+                docsList.innerHTML = workflow.document_tags.map(tag =>
+                    `<div class="flex items-center gap-2">
+                        <i data-lucide="check-circle" class="w-4 h-4 text-green-600"></i>
+                        <span class="text-sm text-gray-700">${tag.name}</span>
+                    </div>`
+                ).join('');
+
+                // Reinitialize lucide icons
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
                 }
-            };
-
-            // Toggle other document input field
-            window.toggleOtherDocumentInput = function() {
-                const checkbox = document.getElementById('otherDocumentCheckbox');
-                const container = document.getElementById('otherDocumentInputContainer');
-                const input = document.getElementById('otherDocumentInput');
-
-                if (checkbox.checked) {
-                    container.classList.remove('hidden');
-                    input.focus();
-                } else {
-                    container.classList.add('hidden');
-                    input.value = '';
-                }
-
-                updateSelectedDocuments();
-            };
-
-            // Initialize document display
-            updateSelectedDocuments();
+            }
 
             // Modal functions for custom tag creation
             function openCreateTagModal() {
@@ -642,37 +570,35 @@
 
             // Modal functions for creating staff
             function openCreateStaffModal() {
-                document.getElementById('staffFullName').value = '';
-                document.getElementById('staffPosition').value = '';
-                document.getElementById('staffRole').value = '';
-                document.getElementById('staffNameError').classList.add('hidden');
-                document.getElementById('staffRoleError').classList.add('hidden');
+                document.getElementById('staffFirstName').value = '';
+                document.getElementById('staffLastName').value = '';
+                document.getElementById('staffFirstNameError').classList.add('hidden');
+                document.getElementById('staffLastNameError').classList.add('hidden');
                 createStaffModal.showModal();
             }
 
             async function saveNewStaff() {
-                const fullName = document.getElementById('staffFullName').value.trim();
-                const position = document.getElementById('staffPosition').value.trim();
-                const role = document.getElementById('staffRole').value;
-                const nameErrorEl = document.getElementById('staffNameError');
-                const roleErrorEl = document.getElementById('staffRoleError');
+                const firstName = document.getElementById('staffFirstName').value.trim();
+                const lastName = document.getElementById('staffLastName').value.trim();
+                const firstNameErrorEl = document.getElementById('staffFirstNameError');
+                const lastNameErrorEl = document.getElementById('staffLastNameError');
                 const saveBtn = document.getElementById('saveStaffBtn');
                 const saveBtnText = document.getElementById('saveStaffBtnText');
 
                 // Clear errors
-                nameErrorEl.classList.add('hidden');
-                roleErrorEl.classList.add('hidden');
+                firstNameErrorEl.classList.add('hidden');
+                lastNameErrorEl.classList.add('hidden');
 
                 // Validate
-                if (!fullName) {
-                    nameErrorEl.textContent = 'Full name is required';
-                    nameErrorEl.classList.remove('hidden');
+                if (!firstName) {
+                    firstNameErrorEl.textContent = 'First name is required';
+                    firstNameErrorEl.classList.remove('hidden');
                     return;
                 }
 
-                if (!role) {
-                    roleErrorEl.textContent = 'Role is required';
-                    roleErrorEl.classList.remove('hidden');
+                if (!lastName) {
+                    lastNameErrorEl.textContent = 'Last name is required';
+                    lastNameErrorEl.classList.remove('hidden');
                     return;
                 }
 
@@ -690,9 +616,8 @@
                             'X-Requested-With': 'XMLHttpRequest'
                         },
                         body: JSON.stringify({
-                            full_name: fullName,
-                            position: position,
-                            role: role
+                            first_name: firstName,
+                            last_name: lastName
                         })
                     });
 
@@ -714,13 +639,13 @@
                         alert('Staff created successfully!');
                     } else {
                         if (data.errors) {
-                            if (data.errors.full_name) {
-                                nameErrorEl.textContent = data.errors.full_name[0];
-                                nameErrorEl.classList.remove('hidden');
+                            if (data.errors.first_name) {
+                                firstNameErrorEl.textContent = data.errors.first_name[0];
+                                firstNameErrorEl.classList.remove('hidden');
                             }
-                            if (data.errors.role) {
-                                roleErrorEl.textContent = data.errors.role[0];
-                                roleErrorEl.classList.remove('hidden');
+                            if (data.errors.last_name) {
+                                lastNameErrorEl.textContent = data.errors.last_name[0];
+                                lastNameErrorEl.classList.remove('hidden');
                             }
                         } else {
                             alert(data.message || 'Failed to create staff');
@@ -934,6 +859,13 @@
                     return false;
                 }
             });
+
+            // Handle requested by select change
+            window.updateRequestedBySelect = function() {
+                const select = document.getElementById('requestedBySelect');
+                const selectedOption = select.options[select.selectedIndex];
+                console.log('Requested By changed:', selectedOption.value, selectedOption.text);
+            };
 
             // Initialize on page load - check if transaction type is already selected
             document.addEventListener('DOMContentLoaded', function() {

@@ -94,7 +94,6 @@ class DocumentTagSeeder extends Seeder
                     'slug' => Str::slug($tag['name']),
                     'status' => true,
                     'created_by_admin' => true,
-                    'created_by_head' => false,
                 ]
             );
         }

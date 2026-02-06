@@ -13,7 +13,7 @@ class TransactionReviewer extends Model
         'department_id',
         'requested_by',
         'status',
-        'action_type',
+        'approve_type',
         'due_date',
         'is_overdue',
         'reviewed_at',
@@ -39,8 +39,23 @@ class TransactionReviewer extends Model
         'skip_category',
         'returned_after_skip',
         'returned_at',
+        'returned_to_reviewer_id',
+        'returned_to_step',
+        'return_source',
         'return_approved_by',
-        'custom_document_attach',
+        'return_reason',
+        'return_type',
+        'is_post_completion_return',
+        'post_completion_requested_by',
+        'post_completion_requested_at',
+        'post_completion_reason',
+        'is_processing_paused',
+        'processing_paused_at',
+        'processing_resumed_at',
+        'total_paused_minutes',
+        'pause_count',
+        'pause_history',
+        'overdue_at',
     ];
 
     protected $casts = [
@@ -52,12 +67,21 @@ class TransactionReviewer extends Model
         'action_taken_at' => 'datetime',
         'skipped_at' => 'datetime',
         'returned_at' => 'datetime',
+        'post_completion_requested_at' => 'datetime',
+        'processing_paused_at' => 'datetime',
+        'processing_resumed_at' => 'datetime',
+        'overdue_at' => 'datetime',
         'expected_processing_minutes' => 'integer',
         'actual_processing_minutes' => 'integer',
+        'total_paused_minutes' => 'integer',
+        'pause_count' => 'integer',
+        'returned_to_step' => 'integer',
         'is_overdue' => 'boolean',
         'was_skipped' => 'boolean',
         'returned_after_skip' => 'boolean',
-        'custom_document_attach' => 'array',
+        'is_post_completion_return' => 'boolean',
+        'is_processing_paused' => 'boolean',
+        'pause_history' => 'array',
     ];
 
     public function transaction(): BelongsTo
@@ -88,6 +112,31 @@ class TransactionReviewer extends Model
     public function receivedByStaff(): BelongsTo
     {
         return $this->belongsTo(AssignStaff::class, 'received_by_staff_id');
+    }
+
+    public function returnedToReviewer(): BelongsTo
+    {
+        return $this->belongsTo(TransactionReviewer::class, 'returned_to_reviewer_id');
+    }
+
+    public function skippedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'skipped_by');
+    }
+
+    public function returnApprovedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'return_approved_by');
+    }
+
+    public function postCompletionRequestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'post_completion_requested_by');
+    }
+
+    public function requestedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
     }
 
     // Scopes
@@ -168,7 +217,6 @@ class TransactionReviewer extends Model
     {
         return match($this->processing_time_status) {
             'on_time' => 'badge-success',
-            'beyond_processing' => 'badge-warning',
             'overdue' => 'badge-error',
             default => 'badge-ghost'
         };
@@ -181,7 +229,6 @@ class TransactionReviewer extends Model
     {
         return match($this->processing_time_status) {
             'on_time' => 'On Time',
-            'beyond_processing' => 'Beyond Processing',
             'overdue' => 'Overdue',
             default => 'Not Started'
         };
@@ -237,16 +284,9 @@ class TransactionReviewer extends Model
         }
 
         $expectedMinutes = $this->expected_processing_minutes ?? 30;
-        $workflow = $this->transaction->workflow ?? null;
-        $beyondThreshold = $workflow ? ($workflow->beyond_processing_threshold ?? 60) : 60;
 
-        if ($currentMinutes <= $expectedMinutes) {
-            return 'on_time';
-        } elseif ($currentMinutes <= $beyondThreshold) {
-            return 'beyond_processing';
-        } else {
-            return 'overdue';
-        }
+        // Simplified: on_time if within expected, overdue if exceeded
+        return $currentMinutes <= $expectedMinutes ? 'on_time' : 'overdue';
     }
 
     /**
@@ -293,27 +333,102 @@ class TransactionReviewer extends Model
     }
 
     /**
-     * Get who skipped this review
-     */
-    public function skippedBy()
-    {
-        return $this->belongsTo(User::class, 'skipped_by');
-    }
-
-    /**
-     * Get who approved the return after skip
-     */
-    public function returnApprovedBy()
-    {
-        return $this->belongsTo(User::class, 'return_approved_by');
-    }
-
-    /**
      * Check if this step was returned to after being skipped
      */
     public function wasReturnedAfterSkip(): bool
     {
         return $this->returned_after_skip === true;
+    }
+
+    /**
+     * Pause processing timer
+     */
+    public function pauseProcessing(): void
+    {
+        if ($this->is_processing_paused) {
+            return; // Already paused
+        }
+
+        $pauseHistory = $this->pause_history ?? [];
+        $pauseHistory[] = [
+            'paused_at' => now()->toDateTimeString(),
+            'reason' => 'returned'
+        ];
+
+        $this->update([
+            'is_processing_paused' => true,
+            'processing_paused_at' => now(),
+            'pause_count' => $this->pause_count + 1,
+            'pause_history' => $pauseHistory,
+        ]);
+    }
+
+    /**
+     * Resume processing timer
+     */
+    public function resumeProcessing(): void
+    {
+        if (!$this->is_processing_paused) {
+            return; // Not paused
+        }
+
+        $pausedMinutes = 0;
+        if ($this->processing_paused_at) {
+            $pausedMinutes = $this->processing_paused_at->diffInMinutes(now());
+        }
+
+        $pauseHistory = $this->pause_history ?? [];
+        $lastPauseIndex = count($pauseHistory) - 1;
+        if ($lastPauseIndex >= 0) {
+            $pauseHistory[$lastPauseIndex]['resumed_at'] = now()->toDateTimeString();
+            $pauseHistory[$lastPauseIndex]['duration_minutes'] = $pausedMinutes;
+        }
+
+        $this->update([
+            'is_processing_paused' => false,
+            'processing_resumed_at' => now(),
+            'total_paused_minutes' => $this->total_paused_minutes + $pausedMinutes,
+            'pause_history' => $pauseHistory,
+        ]);
+    }
+
+    /**
+     * Get effective processing time (excluding pauses)
+     */
+    public function getEffectiveProcessingMinutes(): ?int
+    {
+        if (!$this->actual_processing_minutes) {
+            return null;
+        }
+
+        return max(0, $this->actual_processing_minutes - $this->total_paused_minutes);
+    }
+
+    /**
+     * Get return type label
+     */
+    public function getReturnTypeLabel(): string
+    {
+        return match($this->return_type) {
+            'return_to_previous' => 'Return to Previous Step',
+            'return_to_specific_step' => 'Return to Specific Step',
+            'return_to_originator' => 'Return to Originator',
+            'return_to_skipped_step' => 'Return to Skipped Step',
+            default => 'N/A'
+        };
+    }
+
+    /**
+     * Get return source label
+     */
+    public function getReturnSourceLabel(): string
+    {
+        return match($this->return_source) {
+            'from_next_step' => 'From Next Step',
+            'from_later_step' => 'From Later Step',
+            'from_originator' => 'From Originator',
+            default => 'N/A'
+        };
     }
 
     public function getRouteKey()

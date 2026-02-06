@@ -58,7 +58,7 @@ class TransactionNotificationMail extends Mailable
 
         // For reviewer-specific notifications, use the review page URL
         if (in_array($this->notificationType, ['pending_review', 'overdue']) && $this->reviewerRecord) {
-            $transactionUrl = route('transactions.reviews.show', encodeId($this->reviewerRecord->id));
+            $transactionUrl = route('transactions.reviews.review', encodeId($this->reviewerRecord->id));
         }
 
         return new Content(

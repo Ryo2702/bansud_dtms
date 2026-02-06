@@ -36,7 +36,7 @@
         @else
             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
                 <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
-                Awaiting Receipt by Head/Staff
+                Awaiting Receive by Head/Staff
             </span>
         @endif
     @elseif($review->status === 'pending' && $review->received_status === 'not_received')
@@ -49,35 +49,29 @@
             </button>
         @endif
     @elseif($review->status === 'pending' && $review->received_status === 'received')
-        <a href="{{ route('transactions.reviews.review', $review) }}"
-            class="btn btn-sm btn-primary" title="Review">
-            <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
-            Review
-        </a>
-        
         {{-- Skip button (only for heads/admins if workflow allows) --}}
-        @if((auth()->user()->isHead() || auth()->user()->isAdmin()) && 
-            $review->transaction->workflow->allowsSkipping() && 
+        @if((auth()->user()->isHead() || auth()->user()->isAdmin()) &&
+            $review->transaction->workflow->allowsSkipping() &&
             $review->transaction->workflow->canSkipStep($review->transaction->current_workflow_step))
             <button type="button"
                 onclick="document.getElementById('skipModal{{ $review->id }}').showModal()"
-                class="btn btn-sm btn-warning" 
+                class="btn btn-sm btn-warning"
                 title="Skip this step">
                 <i data-lucide="fast-forward" class="w-4 h-4 mr-1"></i>
                 Skip
             </button>
         @endif
     @endif
-    <a href="{{ route('transactions.reviews.show', $review) }}"
+    <a href="{{ route('transactions.reviews.review', $review) }}"
         class="btn btn-sm btn-ghost" title="View Review Details">
         <i data-lucide="eye" class="w-4 h-4"></i>
     </a>
 </div>
 
 {{-- Include skip modal if applicable --}}
-@if($review->status === 'pending' && 
-    (auth()->user()->isHead() || auth()->user()->isAdmin()) && 
-    $review->transaction->workflow->allowsSkipping() && 
+@if($review->status === 'pending' &&
+    (auth()->user()->isHead() || auth()->user()->isAdmin()) &&
+    $review->transaction->workflow->allowsSkipping() &&
     $review->transaction->workflow->canSkipStep($review->transaction->current_workflow_step))
     @include('transactions.reviews.partials._skip_modal', ['review' => $review])
 @endif

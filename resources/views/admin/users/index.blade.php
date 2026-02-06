@@ -34,7 +34,8 @@
                         <span class="label-text">Sort By</span>
                     </label>
                     <select name="sort" class="select select-bordered">
-                        <option value="name" {{ request('sort') == 'name' ? 'selected' : '' }}>Name</option>
+                        <option value="first_name" {{ request('sort') == 'first_name' ? 'selected' : '' }}>First Name</option>
+                        <option value="last_name" {{ request('sort') == 'last_name' ? 'selected' : '' }}>Last Name</option>
                         <option value="email" {{ request('sort') == 'email' ? 'selected' : '' }}>Email</option>
                         <option value="type" {{ request('sort') == 'type' ? 'selected' : '' }}>Type</option>
                         <option value="status" {{ request('sort') == 'status' ? 'selected' : '' }}>Status</option>
@@ -191,10 +192,22 @@
 
         <div class="form-control mb-4">
             <label class="label">
-                <span class="label-text">Full Name *</span>
+                <span class="label-text">First Name *</span>
             </label>
-            <input type="text" name="name" class="input input-bordered" required value="{{ old('name') }}">
-            @error('name')
+            <input type="text" name="first_name" class="input input-bordered" required value="{{ old('first_name') }}">
+            @error('first_name')
+                <label class="label">
+                    <span class="label-text-alt text-error">{{ $message }}</span>
+                </label>
+            @enderror
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Last Name *</span>
+            </label>
+            <input type="text" name="last_name" class="input input-bordered" required value="{{ old('last_name') }}">
+            @error('last_name')
                 <label class="label">
                     <span class="label-text-alt text-error">{{ $message }}</span>
                 </label>
@@ -392,9 +405,16 @@
 
         <div class="form-control mb-4">
             <label class="label">
-                <span class="label-text">Full Name *</span>
+                <span class="label-text">First Name *</span>
             </label>
-            <input type="text" name="name" id="edit-name" class="input input-bordered" required>
+            <input type="text" name="first_name" id="edit-first-name" class="input input-bordered" required>
+        </div>
+
+        <div class="form-control mb-4">
+            <label class="label">
+                <span class="label-text">Last Name *</span>
+            </label>
+            <input type="text" name="last_name" id="edit-last-name" class="input input-bordered" required>
         </div>
 
         <div class="form-control mb-4">
@@ -509,7 +529,8 @@ function editUser(userId) {
         .then(data => {
             // Populate form fields
             document.getElementById('edit-user-id').value = data.id;
-            document.getElementById('edit-name').value = data.name;
+            document.getElementById('edit-first-name').value = data.first_name;
+            document.getElementById('edit-last-name').value = data.last_name;
             document.getElementById('edit-email').value = data.email;
             document.getElementById('edit-employee-id').value = data.employee_id;
             document.getElementById('edit-avatar-preview').src = data.avatar_url;

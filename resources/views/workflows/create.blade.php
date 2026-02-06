@@ -122,6 +122,98 @@
                         <textarea name="description" class="textarea textarea-bordered" rows="2" placeholder="Describe this workflow...">{{ old('description') }}</textarea>
                     </div>
 
+                    {{-- Time Calculation Settings --}}
+                    <div class="mb-6 p-4 bg-purple-50 rounded-lg border border-purple-200">
+                        <div class="flex items-center gap-2 mb-3">
+                            <i data-lucide="clock" class="w-4 h-4 text-purple-600"></i>
+                            <h4 class="text-sm font-semibold text-gray-900">Time Calculation Method</h4>
+                        </div>
+
+                        <div class="form-control">
+                            <label class="label cursor-pointer justify-start gap-3">
+                                <input type="radio" name="time_calculation_method" value="calendar_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', 'calendar_days') == 'calendar_days' ? 'checked' : '' }}>
+                                <div>
+                                    <span class="label-text font-medium">Calendar Days</span>
+                                    <p class="text-xs text-gray-500">Count all days including weekends and holidays</p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="form-control mt-2">
+                            <label class="label cursor-pointer justify-start gap-3">
+                                <input type="radio" name="time_calculation_method" value="business_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method') == 'business_days' ? 'checked' : '' }} id="businessDaysRadio">
+                                <div>
+                                    <span class="label-text font-medium">Business Days</span>
+                                    <p class="text-xs text-gray-500">Exclude weekends and holidays</p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method') == 'business_days' ? '' : 'hidden' }}">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text-alt">Business Hours Start</span>
+                                    </label>
+                                    <input type="time" name="business_hours_start" value="{{ old('business_hours_start', '08:00') }}" class="input input-sm input-bordered">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text-alt">Business Hours End</span>
+                                    </label>
+                                    <input type="time" name="business_hours_end" value="{{ old('business_hours_end', '17:00') }}" class="input input-sm input-bordered">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Step Skipping Configuration --}}
+                    <div class="mb-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="zap" class="w-4 h-4 text-yellow-600"></i>
+                                <h4 class="text-sm font-semibold text-gray-900">Step Skipping</h4>
+                            </div>
+                            <label class="label cursor-pointer gap-2">
+                                <input type="checkbox" name="allow_step_skipping" value="1" class="toggle toggle-sm toggle-warning" {{ old('allow_step_skipping') ? 'checked' : '' }} id="allowStepSkipping">
+                            </label>
+                        </div>
+                        <p class="text-xs text-gray-500 mb-3">Allow certain steps to be skipped under specific conditions</p>
+
+                        <div id="skippingOptions" class="{{ old('allow_step_skipping') ? '' : 'hidden' }}">
+                            <div class="alert alert-warning alert-sm">
+                                <i data-lucide="info" class="w-4 h-4"></i>
+                                <span class="text-xs">Configure skippable steps after adding workflow steps below</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Return to Previous Step Configuration --}}
+                    <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
+                        <div class="flex items-center gap-2 mb-3">
+                            <i data-lucide="corner-up-left" class="w-4 h-4 text-indigo-600"></i>
+                            <h4 class="text-sm font-semibold text-gray-900">Return Options</h4>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="label cursor-pointer justify-start gap-3">
+                                <input type="checkbox" name="allow_return_to_originator" value="1" class="checkbox checkbox-sm checkbox-primary" {{ old('allow_return_to_originator', true) ? 'checked' : '' }}>
+                                <div>
+                                    <span class="label-text font-medium text-sm">Allow Return to Originator</span>
+                                    <p class="text-xs text-gray-500">Documents can be returned to the department that initiated them</p>
+                                </div>
+                            </label>
+
+                            <label class="label cursor-pointer justify-start gap-3">
+                                <input type="checkbox" name="allow_return_to_specific_step" value="1" class="checkbox checkbox-sm checkbox-primary" {{ old('allow_return_to_specific_step', true) ? 'checked' : '' }}>
+                                <div>
+                                    <span class="label-text font-medium text-sm">Allow Return to Specific Step</span>
+                                    <p class="text-xs text-gray-500">Reviewers can return documents to any previous step in the workflow</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
                     {{-- Origin Departments Section --}}
                     <div class="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
                         <div class="flex items-center justify-between mb-3">
@@ -170,7 +262,7 @@
                     <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                         <div class="flex items-center justify-between">
                             <div>
-                                <h4 class="text-sm font-semibold text-gray-900">Workflow Complexity</h4>
+                                <h4 class="text-sm font-semibold text-gray-900">Workflow Classification</h4>
                                 <p class="text-xs text-gray-500 mt-1">Auto-calculated based on total processing time</p>
                             </div>
                             <div class="flex items-center gap-3">
@@ -180,9 +272,9 @@
                                 <span id="difficultyBadge" class="badge badge-ghost">-</span>
                             </div>
                         </div>
-                        {{-- Hidden input for difficulty (auto-set by JS) --}}
-                        <input type="hidden" name="difficulty" id="difficultyInput"
-                            value="{{ $currentConfig['difficulty'] ?? 'simple' }}">
+                        {{-- Hidden input for classification (auto-set by JS) --}}
+                        <input type="hidden" name="classification" id="difficultyInput"
+                            value="{{ $currentConfig['classification'] ?? 'simple' }}">
                     </div>
 
                     {{-- Workflow Steps Section --}}
@@ -237,19 +329,19 @@
 
                 {{-- Difficulty Legend --}}
                 <div class="mt-6 p-4 bg-gray-50 rounded-lg">
-                    <h4 class="text-sm font-medium text-gray-700 mb-3">Complexity Level Guide</h4>
+                    <h4 class="text-sm font-medium text-gray-700 mb-3">Classification Guide</h4>
                     <div class="space-y-2">
                         <div class="flex items-center gap-3">
                             <span class="badge badge-success">Simple</span>
-                            <span class="text-xs text-gray-600">1-7 days</span>
+                            <span class="text-xs text-gray-600">≤ 3 working days</span>
                         </div>
                         <div class="flex items-center gap-3">
                             <span class="badge badge-warning">Complex</span>
-                            <span class="text-xs text-gray-600">2-4 weeks</span>
+                            <span class="text-xs text-gray-600">4-7 working days</span>
                         </div>
                         <div class="flex items-center gap-3">
                             <span class="badge badge-error">Highly Technical</span>
-                            <span class="text-xs text-gray-600">5-6+ weeks</span>
+                            <span class="text-xs text-gray-600">&gt; 7 working days (up to 20 days)</span>
                         </div>
                     </div>
                 </div>
@@ -350,7 +442,7 @@
                 container.innerHTML = html || '<span class="text-gray-400 text-sm">No departments connected</span>';
             }
 
-            function createStepHtml(index, departmentId = '', processTimeValue = 3, processTimeUnit = 'minutes',
+            function createStepHtml(index, departmentId = '', processTime = '00:00:30:00',
                 notes = '', selectedTags = []) {
                 const deptOptions = departments.map(d =>
                     `<option value="${d.id}" ${departmentId == d.id ? 'selected' : ''}>${d.name}</option>`
@@ -471,30 +563,39 @@
                             </select>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3 mb-3">
-                            <div class="form-control">
-                                <label class="label">
-                                    <span class="label-text font-medium">Process Time</span>
-                                </label>
-                                <input type="number"
-                                       name="steps[${index}][process_time_value]"
-                                       class="input input-bordered input-sm process-time-value"
-                                       value="${processTimeValue}"
-                                       min="1"
-                                       required
-                                       placeholder="e.g., 3">
+                        <div class="form-control mb-3">
+                            <label class="label">
+                                <span class="label-text font-medium">Process Time</span>
+                                <span class="label-text-alt text-gray-500">DD:HH:MM:SS</span>
+                            </label>
+                            <div class="flex gap-2 items-center">
+                                <div class="flex items-center gap-1 flex-1">
+                                    <input type="number" min="0" max="365"
+                                        class="input input-bordered input-sm w-16 text-center process-time-days"
+                                        value="${processTime.split(':')[0]}"
+                                        placeholder="00" title="Days">
+                                    <span class="text-gray-500">:</span>
+                                    <input type="number" min="0" max="23"
+                                        class="input input-bordered input-sm w-16 text-center process-time-hours"
+                                        value="${processTime.split(':')[1]}"
+                                        placeholder="00" title="Hours">
+                                    <span class="text-gray-500">:</span>
+                                    <input type="number" min="0" max="59"
+                                        class="input input-bordered input-sm w-16 text-center process-time-minutes"
+                                        value="${processTime.split(':')[2]}"
+                                        placeholder="00" title="Minutes">
+                                    <span class="text-gray-500">:</span>
+                                    <input type="number" min="0" max="59"
+                                        class="input input-bordered input-sm w-16 text-center process-time-seconds"
+                                        value="${processTime.split(':')[3]}"
+                                        placeholder="00" title="Seconds">
+                                </div>
+                                <div class="text-xs text-gray-500">
+                                    <div>Days:Hours</div>
+                                    <div>Min:Sec</div>
+                                </div>
                             </div>
-                            <div class="form-control">
-                                <label class="label">
-                                    <span class="label-text font-medium">Time Unit</span>
-                                </label>
-                                <select name="steps[${index}][process_time_unit]" class="select select-bordered select-sm process-time-unit" required>
-                                    <option value="minutes" ${processTimeUnit === 'minutes' ? 'selected' : ''}>Minutes</option>
-                                    <option value="hours" ${processTimeUnit === 'hours' ? 'selected' : ''}>Hours</option>
-                                    <option value="days" ${processTimeUnit === 'days' ? 'selected' : ''}>Days</option>
-                                    <option value="weeks" ${processTimeUnit === 'weeks' ? 'selected' : ''}>Weeks</option>
-                                </select>
-                            </div>
+                            <input type="hidden" name="steps[${index}][process_time]" class="process-time-hidden" value="${processTime}">
                         </div>
 
                         <div class="form-control mb-3">
@@ -515,27 +616,24 @@
 
             // Calculate total time in days from all steps
             function calculateTotalDays() {
-                let totalDays = 0;
+                let totalMinutes = 0;
                 document.querySelectorAll('.step-item').forEach(item => {
-                    const value = parseFloat(item.querySelector('.process-time-value')?.value) || 0;
-                    const unit = item.querySelector('.process-time-unit')?.value || 'minutes';
+                    const days = parseInt(item.querySelector('.process-time-days')?.value) || 0;
+                    const hours = parseInt(item.querySelector('.process-time-hours')?.value) || 0;
+                    const minutes = parseInt(item.querySelector('.process-time-minutes')?.value) || 0;
+                    const seconds = parseInt(item.querySelector('.process-time-seconds')?.value) || 0;
 
-                    if (unit === 'minutes') {
-                        totalDays += value / 1440; // 1440 minutes in a day
-                    } else if (unit === 'hours') {
-                        totalDays += value / 24;
-                    } else if (unit === 'weeks') {
-                        totalDays += value * 7;
-                    } else {
-                        totalDays += value;
-                    }
+                    // Convert everything to minutes
+                    totalMinutes += (days * 24 * 60) + (hours * 60) + minutes + (seconds / 60);
                 });
+
+                const totalDays = totalMinutes / (24 * 60);
                 return Math.round(totalDays * 10) / 10;
             }
 
             function calculateDifficulty(totalDays) {
-                if (totalDays >= 35) return 'highly_technical';
-                if (totalDays >= 14) return 'complex';
+                if (totalDays > 7) return 'highly_technical';
+                if (totalDays > 3) return 'complex';
                 return 'simple';
             }
 
@@ -591,11 +689,46 @@
             document.addEventListener('DOMContentLoaded', function() {
                 initOriginDepartments();
                 initTransactionTypeToggle();
+                initTimeCalculationToggle();
+                initStepSkippingToggle();
                 attachEventListeners();
                 updateStepCountAndDifficulty();
                 updateConnectedDepartments();
                 updateStepDetails();
             });
+
+            // Time calculation method toggle
+            function initTimeCalculationToggle() {
+                const businessDaysRadio = document.getElementById('businessDaysRadio');
+                const businessHoursSection = document.getElementById('businessHoursSection');
+                const allRadios = document.querySelectorAll('input[name="time_calculation_method"]');
+
+                allRadios.forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        if (this.value === 'business_days') {
+                            businessHoursSection.classList.remove('hidden');
+                        } else {
+                            businessHoursSection.classList.add('hidden');
+                        }
+                    });
+                });
+            }
+
+            // Step skipping toggle
+            function initStepSkippingToggle() {
+                const allowSkippingCheckbox = document.getElementById('allowStepSkipping');
+                const skippingOptions = document.getElementById('skippingOptions');
+
+                if (allowSkippingCheckbox) {
+                    allowSkippingCheckbox.addEventListener('change', function() {
+                        if (this.checked) {
+                            skippingOptions.classList.remove('hidden');
+                        } else {
+                            skippingOptions.classList.add('hidden');
+                        }
+                    });
+                }
+            }
 
             // Transaction Type toggle functionality
             function initTransactionTypeToggle() {
@@ -776,12 +909,17 @@
                 });
 
                 // Process time and notes change
-                document.querySelectorAll('.process-time-value, .process-time-unit, .step-notes').forEach(input => {
+                document.querySelectorAll('.process-time-days, .process-time-hours, .process-time-minutes, .process-time-seconds, .step-notes').forEach(input => {
                     input.onchange = function() {
+                        // Update hidden input with combined value
+                        const stepItem = this.closest('.step-item');
+                        updateHiddenTimeInput(stepItem);
                         updatePreview();
                         updateStepCountAndDifficulty();
                     };
                     input.oninput = debounce(function() {
+                        const stepItem = this.closest('.step-item');
+                        updateHiddenTimeInput(stepItem);
                         updatePreview();
                         updateStepCountAndDifficulty();
                     }, 500);
@@ -830,6 +968,32 @@
                 }
             }
 
+            function updateHiddenTimeInput(stepItem) {
+                const days = (parseInt(stepItem.querySelector('.process-time-days')?.value) || 0).toString().padStart(2, '0');
+                const hours = (parseInt(stepItem.querySelector('.process-time-hours')?.value) || 0).toString().padStart(2, '0');
+                const minutes = (parseInt(stepItem.querySelector('.process-time-minutes')?.value) || 0).toString().padStart(2, '0');
+                const seconds = (parseInt(stepItem.querySelector('.process-time-seconds')?.value) || 0).toString().padStart(2, '0');
+
+                const timeString = `${days}:${hours}:${minutes}:${seconds}`;
+                stepItem.querySelector('.process-time-hidden').value = timeString;
+            }
+
+            function formatProcessTime(timeString) {
+                const parts = timeString.split(':');
+                const days = parseInt(parts[0]) || 0;
+                const hours = parseInt(parts[1]) || 0;
+                const minutes = parseInt(parts[2]) || 0;
+                const seconds = parseInt(parts[3]) || 0;
+
+                const timeParts = [];
+                if (days > 0) timeParts.push(`${days}d`);
+                if (hours > 0) timeParts.push(`${hours}h`);
+                if (minutes > 0) timeParts.push(`${minutes}m`);
+                if (seconds > 0) timeParts.push(`${seconds}s`);
+
+                return timeParts.length > 0 ? timeParts.join(' ') : '0m';
+            }
+
             function debounce(func, wait) {
                 let timeout;
                 return function executedFunction(...args) {
@@ -850,11 +1014,8 @@
                     const select = item.querySelector('.department-select');
                     if (select) select.name = `steps[${index}][department_id]`;
 
-                    const timeValue = item.querySelector('.process-time-value');
-                    if (timeValue) timeValue.name = `steps[${index}][process_time_value]`;
-
-                    const timeUnit = item.querySelector('.process-time-unit');
-                    if (timeUnit) timeUnit.name = `steps[${index}][process_time_unit]`;
+                    const timeHidden = item.querySelector('.process-time-hidden');
+                    if (timeHidden) timeHidden.name = `steps[${index}][process_time]`;
 
                     const notes = item.querySelector('.step-notes');
                     if (notes) notes.name = `steps[${index}][notes]`;
@@ -894,15 +1055,13 @@
                 const steps = [];
                 document.querySelectorAll('.step-item').forEach((item) => {
                     const deptId = item.querySelector('.department-select')?.value;
-                    const processTimeValue = item.querySelector('.process-time-value')?.value || 3;
-                    const processTimeUnit = item.querySelector('.process-time-unit')?.value || 'days';
+                    const processTime = item.querySelector('.process-time-hidden')?.value || '00:00:30:00';
                     const notes = item.querySelector('.step-notes')?.value || '';
 
                     if (deptId) {
                         steps.push({
                             department_id: parseInt(deptId),
-                            process_time_value: parseInt(processTimeValue),
-                            process_time_unit: processTimeUnit,
+                            process_time: processTime,
                             notes: notes
                         });
                     }
@@ -969,8 +1128,8 @@
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
-                    const timeValue = step.querySelector('.process-time-value')?.value || '';
-                    const timeUnit = step.querySelector('.process-time-unit')?.value || '';
+                    const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
+                    const formattedTime = formatProcessTime(processTime);
 
                     if (deptName !== 'Select Department') {
                         if (index > 0) {
@@ -983,7 +1142,7 @@
                         html += `
                             <div class="flex flex-col items-center">
                                 <span class="badge ${badgeClass}">${deptName}</span>
-                                <span class="text-xs text-gray-500 mt-1">${timeValue} ${timeUnit}</span>
+                                <span class="text-xs text-gray-500 mt-1">${formattedTime}</span>
                             </div>
                         `;
                     }
@@ -1013,8 +1172,8 @@
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
-                    const timeValue = step.querySelector('.process-time-value')?.value || '';
-                    const timeUnit = step.querySelector('.process-time-unit')?.value || '';
+                    const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
+                    const formattedTime = formatProcessTime(processTime);
                     const notes = step.querySelector('.step-notes')?.value || '';
 
                     // Get selected tags for this step
@@ -1028,30 +1187,32 @@
                     });
 
                     html += `
-                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                            <div class="flex items-center gap-2 mb-2">
-                                <span class="badge badge-sm badge-primary">Step ${index + 1}</span>
-                                <span class="font-medium text-gray-700">${deptName}</span>
-                                ${timeValue ? `<span class="text-xs text-gray-500">(${timeValue} ${timeUnit})</span>` : ''}
-                            </div>
-
-                            ${selectedTags.length > 0 ? `
-                                <div class="mb-2">
-                                    <p class="text-xs font-medium text-gray-600 mb-1">Document Tags:</p>
-                                    <div class="flex flex-wrap gap-1">
-                                        ${selectedTags.map(tag => `
-                                            <span class="badge badge-xs badge-outline badge-info">${tag}</span>
-                                        `).join('')}
+                        <div class="p-3 bg-white rounded-lg border border-gray-200">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="badge badge-sm badge-primary">${index + 1}</span>
+                                        <span class="font-medium text-gray-900">${deptName}</span>
                                     </div>
+                                    <div class="text-sm text-gray-500 mb-1">
+                                        <span class="inline-flex items-center gap-1">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                            </svg>
+                                            ${formattedTime}
+                                        </span>
+                                    </div>
+                                    ${notes ? `<p class="text-xs text-gray-600 italic mt-1">${notes}</p>` : ''}
+                                    ${selectedTags.length > 0 ? `
+                                        <div class="mt-2">
+                                            <div class="text-xs text-gray-500 mb-1">Required documents:</div>
+                                            <div class="flex flex-wrap gap-1">
+                                                ${selectedTags.map(tag => `<span class="badge badge-xs badge-outline">${tag}</span>`).join('')}
+                                            </div>
+                                        </div>
+                                    ` : ''}
                                 </div>
-                            ` : '<p class="text-xs text-gray-400 mb-2">No tags selected</p>'}
-
-                            ${notes ? `
-                                <div class="mt-2">
-                                    <p class="text-xs font-medium text-gray-600 mb-1">Notes:</p>
-                                    <p class="text-xs text-gray-500 italic">${notes}</p>
-                                </div>
-                            ` : ''}
+                            </div>
                         </div>
                     `;
                 });
@@ -1071,14 +1232,22 @@
                 let valid = true;
                 steps.forEach((step, index) => {
                     const dept = step.querySelector('.department-select')?.value;
-                    const timeValue = step.querySelector('.process-time-value')?.value;
+                    const days = parseInt(step.querySelector('.process-time-days')?.value) || 0;
+                    const hours = parseInt(step.querySelector('.process-time-hours')?.value) || 0;
+                    const minutes = parseInt(step.querySelector('.process-time-minutes')?.value) || 0;
+                    const seconds = parseInt(step.querySelector('.process-time-seconds')?.value) || 0;
+
                     if (!dept) {
                         alert(`Please select a department for Step ${index + 1}`);
                         valid = false;
+                        return;
                     }
-                    if (!timeValue || timeValue < 1) {
-                        alert(`Please enter a valid process time for Step ${index + 1}`);
+
+                    const totalSeconds = (days * 86400) + (hours * 3600) + (minutes * 60) + seconds;
+                    if (totalSeconds < 1) {
+                        alert(`Step ${index + 1}: Process time must be at least 1 second`);
                         valid = false;
+                        return;
                     }
                 });
 

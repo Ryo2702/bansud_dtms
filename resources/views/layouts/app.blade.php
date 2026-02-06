@@ -68,41 +68,41 @@
 
 
                 <div class="navbar-end flex items-center gap-2">
-                    @if ($user->type !== 'Admin')
-                        <!-- Notification bell -->
-                        <div class="relative">
-                            <button id="notification-bell"
-                                class="relative inline-flex items-center justify-center p-2 text-white hover:bg-blue-700 rounded-full transition-colors">
-                                <div class="relative">
-                                    <i data-lucide="bell" class="w-6 h-6 text-white"></i>
-                                    <span id="notification-badge"
-                                        class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full"></span>
-                                </div>
-                            </button>
 
-                            <!-- Notification Dropdown -->
-                            <div id="notification-dropdown"
-                                class="hidden absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto bg-white text-gray-900 rounded-lg shadow-xl border border-gray-200 z-100">
-                                <div class="p-4 border-b border-gray-200 bg-gray-50">
-                                    <h3 class="font-bold text-lg text-gray-900">Notifications</h3>
-                                    <p class="text-sm text-gray-600">Recent updates</p>
-                                </div>
+                    <!-- Notification bell -->
+                    <div class="relative">
+                        <button id="notification-bell"
+                            class="relative inline-flex items-center justify-center p-2 text-white hover:bg-blue-700 rounded-full transition-colors">
+                            <div class="relative">
+                                <i data-lucide="bell" class="w-6 h-6 text-white"></i>
+                                <span id="notification-badge"
+                                    class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full"></span>
+                            </div>
+                        </button>
 
-                                <div id="notification-list" class="divide-y divide-gray-200">
-                                    <div class="p-4 text-center text-sm text-gray-500">
-                                        Loading notifications...
-                                    </div>
-                                </div>
+                        <!-- Notification Dropdown -->
+                        <div id="notification-dropdown"
+                            class="hidden absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto bg-white text-gray-900 rounded-lg shadow-xl border border-gray-200 z-100">
+                            <div class="p-4 border-b border-gray-200 bg-gray-50">
+                                <h3 class="font-bold text-lg text-gray-900">Notifications</h3>
+                                <p class="text-sm text-gray-600">Recent updates</p>
+                            </div>
 
-                                <div class="p-3 border-t border-gray-200 bg-gray-50 text-center">
-                                    <button id="mark-all-read"
-                                        class="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors">
-                                        Mark all as read
-                                    </button>
+                            <div id="notification-list" class="divide-y divide-gray-200">
+                                <div class="p-4 text-center text-sm text-gray-500">
+                                    Loading notifications...
                                 </div>
                             </div>
+
+                            <div class="p-3 border-t border-gray-200 bg-gray-50 text-center">
+                                <button id="mark-all-read"
+                                    class="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors">
+                                    Mark all as read
+                                </button>
+                            </div>
                         </div>
-                    @endif
+                    </div>
+
                 </div>
 
             </div>
@@ -234,44 +234,43 @@
             const notificationBell = document.getElementById('notification-bell');
             const notificationBadge = document.getElementById('notification-badge');
 
-            @if (in_array($user->type, ['Head']))
-                // Update notification count for heads
-                function updateNotificationBadge() {
-                    fetch('{{ route('notifications.counts') }}', {
-                            method: 'GET',
-                            headers: {
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
-                                    'content')
+            // Update notification count for all users (filtered by department)
+            function updateNotificationBadge() {
+                fetch('{{ route('notifications.counts') }}', {
+                        method: 'GET',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                                'content')
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Use the unread_count directly from API
+                            const totalCount = data.unread_count || 0;
+                            if (totalCount > 0) {
+                                notificationBadge.textContent = totalCount > 99 ? '99+' : totalCount;
+                                notificationBadge.classList.remove('hidden');
+                            } else {
+                                notificationBadge.classList.add('hidden');
                             }
-                        })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.success) {
-                                // Use the unread_count directly from API
-                                const totalCount = data.unread_count || 0;
-                                if (totalCount > 0) {
-                                    notificationBadge.textContent = totalCount > 99 ? '99+' : totalCount;
-                                    notificationBadge.classList.remove('hidden');
-                                } else {
-                                    notificationBadge.classList.add('hidden');
-                                }
-                            }
-                        })
-                        .catch(error => {
-                            console.error('Error fetching notification counts:', error);
-                        });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching notification counts:', error);
+                    });
+            }
+
+            updateNotificationBadge();
+            // Poll every 5 seconds for immediate response
+            setInterval(updateNotificationBadge, 5000);
+
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) {
+                    updateNotificationBadge();
                 }
-
-                updateNotificationBadge();
-                setInterval(updateNotificationBadge, 30000);
-
-                document.addEventListener('visibilitychange', function() {
-                    if (!document.hidden) {
-                        updateNotificationBadge();
-                    }
-                });
-            @endif
+            });
         });
 
         const notificationBell = document.getElementById('notification-bell');
@@ -437,7 +436,9 @@
                     const transactionHashid = this.dataset.transactionHashid;
                     const type = this.dataset.type;
 
-                    debugLog(`Notification clicked: ID ${notificationId}, Type ${type}, Custom Route ${customRoute}`);
+                    debugLog(
+                        `Notification clicked: ID ${notificationId}, Type ${type}, Custom Route ${customRoute}`
+                        );
 
                     markAsRead(notificationId);
 
@@ -534,7 +535,8 @@
                 'pending': 'clock',
                 'received': 'inbox',
                 'completed': 'check-square',
-                'overdue': 'alert-triangle'
+                'overdue': 'alert-triangle',
+                'reminder': 'bell'
             };
             return icons[type] || 'bell';
         }
@@ -547,21 +549,42 @@
                 'pending': 'bg-blue-100 text-blue-600',
                 'received': 'bg-indigo-100 text-indigo-600',
                 'completed': 'bg-green-100 text-green-600',
-                'overdue': 'bg-orange-100 text-orange-600'
+                'overdue': 'bg-orange-100 text-orange-600',
+                'reminder': 'bg-yellow-100 text-yellow-600'
             };
             return colors[type] || 'bg-gray-100 text-gray-600';
         }
 
         function formatTimeAgo(dateString) {
-            const date = new Date(dateString);
+            // Parse the date string and ensure it's treated as UTC if it doesn't have timezone info
+            let date;
+            if (dateString.includes('Z') || dateString.includes('+')) {
+                // Already has timezone info
+                date = new Date(dateString);
+            } else {
+                // Assume UTC and convert to local
+                date = new Date(dateString + 'Z');
+            }
+
             const now = new Date();
             const seconds = Math.floor((now - date) / 1000);
+
+            // Handle negative values (future dates due to timezone issues)
+            if (seconds < -60) {
+                return 'Just now'; // Prevent showing future times
+            }
 
             if (seconds < 60) return 'Just now';
             if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
             if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
             if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-            return date.toLocaleDateString();
+
+            // Use locale-aware date formatting
+            return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+            });
         }
 
         // Fetch only unread count on load (without showing dropdown)
@@ -604,12 +627,15 @@
 
         // Initial load
         debugLog('Initializing notification system...');
-        debugLog('User type: {{ $user->type ?? "unknown" }}');
+        debugLog('User type: {{ $user->type ?? 'unknown' }}');
+        debugLog('User ID: {{ $user->id ?? 'unknown' }}');
+        debugLog('User Name: {{ $user->name ?? 'unknown' }}');
         debugLog('Notification bell element:', notificationBell ? 'Found' : 'NOT FOUND');
         debugLog('Notification dropdown element:', notificationDropdown ? 'Found' : 'NOT FOUND');
 
         fetchUnreadCount();
-        setInterval(fetchUnreadCount, 30000);
+        // Poll every 5 seconds for immediate notification updates
+        setInterval(fetchUnreadCount, 5000);
 
         document.addEventListener('visibilitychange', function() {
             if (!document.hidden) {
@@ -631,7 +657,8 @@
         // Function to create and show toast message
         function showMessageToast(message) {
             const toast = document.createElement('div');
-            toast.className = 'fixed top-20 right-4 z-50 max-w-md w-full bg-white rounded-lg shadow-xl border-l-4 border-green-500 transform transition-all duration-300 translate-x-full';
+            toast.className =
+                'fixed top-20 right-4 z-50 max-w-md w-full bg-white rounded-lg shadow-xl border-l-4 border-green-500 transform transition-all duration-300 translate-x-full';
 
             toast.innerHTML = `
                 <div class="p-4">
@@ -690,8 +717,7 @@
         // Function to fetch and display messages
         function fetchAndShowMessages() {
             // Sample messages - Replace with actual API call when backend is ready
-            const sampleMessages = [
-                {
+            const sampleMessages = [{
                     title: 'New Comment',
                     content: 'John Doe commented on your transaction',
                     sender: 'John Doe',
@@ -745,10 +771,24 @@
         // Simulate receiving new messages (for demo purposes)
         // Remove this in production and replace with actual backend integration
         function simulateNewMessage() {
-            const randomMessages = [
-                { title: 'New Message', content: 'You have a new document to review', sender: 'Admin', time: 'Just now' },
-                { title: 'Reminder', content: 'Transaction deadline approaching', sender: 'System', time: 'Just now' },
-                { title: 'Update', content: 'Your request has been approved', sender: 'Manager', time: 'Just now' }
+            const randomMessages = [{
+                    title: 'New Message',
+                    content: 'You have a new document to review',
+                    sender: 'Admin',
+                    time: 'Just now'
+                },
+                {
+                    title: 'Reminder',
+                    content: 'Transaction deadline approaching',
+                    sender: 'System',
+                    time: 'Just now'
+                },
+                {
+                    title: 'Update',
+                    content: 'Your request has been approved',
+                    sender: 'Manager',
+                    time: 'Just now'
+                }
             ];
 
             const randomMsg = randomMessages[Math.floor(Math.random() * randomMessages.length)];
@@ -759,11 +799,11 @@
             updateMessageBadge(currentCount + 1);
         }
 
-        // Example: Simulate a message every 60 seconds (remove in production)
-        // setInterval(simulateNewMessage, 60000);
+        // Auto-show messages every 5 minutes (300000ms)
+        setInterval(simulateNewMessage, 100000);
 
-        // Initialize with sample badge count (replace with actual API call)
-        // updateMessageBadge(2);
+        // Initialize with sample badge count (no auto-popup on load)
+        updateMessageBadge(2);
     </script>
 </body>
 

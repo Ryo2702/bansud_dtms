@@ -12,6 +12,18 @@
         <i data-lucide="x" class="w-3 h-3 mr-1"></i>
         Rejected
     </span>
+@elseif($review->status === 'returned')
+    @php
+        $returnedToDept = null;
+        if ($review->returnedToReviewer && $review->returnedToReviewer->department) {
+            $returnedToDept = $review->returnedToReviewer->department->name;
+        }
+    @endphp
+    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-purple-800 bg-purple-100 rounded-full"
+        @if($returnedToDept) title="Returned to {{ $returnedToDept }}" @endif>
+        <i data-lucide="arrow-left-circle" class="w-3 h-3 mr-1"></i>
+        Returned to Previous
+    </span>
 @elseif($review->status === 're_submit' || $review->status === 'return_to_orginating')
     <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded-full">
         <i data-lucide="corner-down-left" class="w-3 h-3 mr-1"></i>

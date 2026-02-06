@@ -27,7 +27,8 @@ class TransactionLogController extends Controller
                 ->orWhere('action', 'like', "%{$search}%")
                 ->orWhere('remarks', 'like', "%{$search}%")
                 ->orWhereHas('actor', function ($uq) use ($search) {
-                    $uq->where('name', 'like', "%{$search}%");
+                    $uq->where('first_name', 'like', "%{$search}%")
+                       ->orWhere('last_name', 'like', "%{$search}%");
                 });
             });
         }
@@ -83,7 +84,7 @@ class TransactionLogController extends Controller
 
         // Get departments and users for filters
         $departments = Department::orderBy('name')->get();
-        $users = User::orderBy('name')->get();
+        $users = User::orderBy('first_name')->orderBy('last_name')->get();
         $actions = TransactionLog::select('action')->distinct()->pluck('action');
 
         return view('admin.transaction-logs.index', compact('logs', 'stats', 'departments', 'users', 'actions'));

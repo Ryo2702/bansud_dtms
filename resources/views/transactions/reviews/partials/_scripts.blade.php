@@ -156,6 +156,52 @@
             lucide.createIcons();
         }
 
+        // Add submit handlers to forms to trigger notification refresh
+        const receiveForm = document.getElementById('receiveForm');
+        if (receiveForm) {
+            receiveForm.addEventListener('submit', function() {
+                // Trigger notification refresh after form submission
+                setTimeout(() => {
+                    if (typeof fetchUnreadCount === 'function') {
+                        fetchUnreadCount();
+                        // Multiple refreshes to ensure delivery
+                        setTimeout(() => fetchUnreadCount(), 2000);
+                        setTimeout(() => fetchUnreadCount(), 5000);
+                    }
+                }, 500);
+            });
+        }
+
+        const notReceivedForm = document.getElementById('notReceivedForm');
+        if (notReceivedForm) {
+            notReceivedForm.addEventListener('submit', function() {
+                // Trigger notification refresh after form submission
+                setTimeout(() => {
+                    if (typeof fetchUnreadCount === 'function') {
+                        fetchUnreadCount();
+                        // Multiple refreshes to ensure delivery
+                        setTimeout(() => fetchUnreadCount(), 2000);
+                        setTimeout(() => fetchUnreadCount(), 5000);
+                    }
+                }, 500);
+            });
+        }
+
+        const resubmitForm = document.getElementById('resubmitForm');
+        if (resubmitForm) {
+            resubmitForm.addEventListener('submit', function() {
+                // Trigger notification refresh after form submission
+                setTimeout(() => {
+                    if (typeof fetchUnreadCount === 'function') {
+                        fetchUnreadCount();
+                        // Multiple refreshes to ensure delivery
+                        setTimeout(() => fetchUnreadCount(), 2000);
+                        setTimeout(() => fetchUnreadCount(), 5000);
+                    }
+                }, 500);
+            });
+        }
+
         const closeReceiveBtn = document.querySelector('.close-receive-modal');
         if (closeReceiveBtn) {
             closeReceiveBtn.addEventListener('click', function() {

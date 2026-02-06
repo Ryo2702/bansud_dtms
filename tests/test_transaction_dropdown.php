@@ -156,7 +156,7 @@ if ($testUser) {
             'id' => $workflow->id,
             'transaction_name' => $workflow->transaction_name,  // THIS IS NULL!
             'description' => $workflow->description,
-            'difficulty' => $workflow->difficulty,
+            'classification' => $workflow->classification,
             'config' => $workflowConfig,
             'steps' => $workflowSteps,
             'document_tags' => $workflow->documentTags,

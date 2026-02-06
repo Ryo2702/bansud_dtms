@@ -29,7 +29,7 @@ class WorkflowTransactionNameTest extends TestCase
         $response = $this->actingAs($this->user)->post(route('admin.workflows.store'), [
             'transaction_name' => 'purchase_request',
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
@@ -49,7 +49,7 @@ class WorkflowTransactionNameTest extends TestCase
             'transaction_name' => 'other',
             'transaction_name_other' => 'Custom Workflow Name',
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
@@ -70,7 +70,7 @@ class WorkflowTransactionNameTest extends TestCase
             'transaction_name' => 'other',
             'transaction_name_other' => '',
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
@@ -87,7 +87,7 @@ class WorkflowTransactionNameTest extends TestCase
             'transaction_name' => 'other',
             'transaction_name_other' => '   ',
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
@@ -104,7 +104,7 @@ class WorkflowTransactionNameTest extends TestCase
             'transaction_name' => 'other',
             'transaction_name_other' => 'purchase_request',
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
@@ -121,7 +121,7 @@ class WorkflowTransactionNameTest extends TestCase
             'transaction_name' => 'purchase_request',
             'transaction_name_other' => null,
             'description' => 'Test workflow',
-            'difficulty' => 'simple',
+            'classification' => 'simple',
             'steps' => [
                 ['department_id' => $this->department->id]
             ],
