@@ -14,10 +14,27 @@
             <p class="text-gray-600 mt-1" id="workflowDescription">Select a transaction type to begin</p>
         </div>
 
+        {{-- Validation Errors --}}
+        @if ($errors->any())
+            <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-lg">
+                <div class="flex items-start">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-red-500 mr-3 mt-0.5"></i>
+                    <div class="flex-1">
+                        <h3 class="text-red-800 font-semibold mb-2">Please correct the following errors:</h3>
+                        <ul class="list-disc list-inside text-red-700 space-y-1">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <form action="{{ route('transactions.store') }}" method="POST" enctype="multipart/form-data"
             id="createTransactionForm">
             @csrf
-            <input type="hidden" name="workflow_id" id="selectedWorkflowId" value="">
+            <input type="hidden" name="workflow_id" id="selectedWorkflowId" value="{{ old('workflow_id') }}">
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {{-- Main Form --}}
@@ -189,10 +206,10 @@
 
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    Assign Staff <span class="text-xs text-gray-500">(Who will handle this)</span>
+                                    Assign Staff <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(Who will handle this)</span>
                                 </label>
                                 <div class="flex gap-2">
-                                    <select name="assign_staff_id" id="assignStaffSelect"
+                                    <select name="assign_staff_id" id="assignStaffSelect" required
                                         class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                                         <option value="">-- Select Staff --</option>
                                         @foreach ($assignStaff as $staff)
@@ -536,12 +553,12 @@
                 if (workflow.time_calculation_method) {
                     const timeLabels = @json($timeCalculationLabels);
                     const timeColors = {
-                        'business_days': 'bg-blue-100 text-blue-800 border-blue-300',
+                        'office_days': 'bg-blue-100 text-blue-800 border-blue-300',
                         'calendar_days': 'bg-purple-100 text-purple-800 border-purple-300',
                         'working_hours': 'bg-indigo-100 text-indigo-800 border-indigo-300'
                     };
                     const timeIcons = {
-                        'business_days': 'briefcase',
+                        'office_days': 'briefcase',
                         'calendar_days': 'calendar',
                         'working_hours': 'clock'
                     };
@@ -849,10 +866,28 @@
 
             // Before form submission
             document.getElementById('createTransactionForm').addEventListener('submit', function(e) {
-                // Simple validation - just ensure we have a workflow selected
-                if (!workflowId) {
+                // Validate required fields
+                const workflowSelect = document.getElementById('transactionTypeSelect');
+                const assignStaffSelect = document.getElementById('assignStaffSelect');
+                const requestedBySelect = document.getElementById('requestedBySelect');
+
+                let errorMessages = [];
+
+                if (!workflowSelect || !workflowSelect.value) {
+                    errorMessages.push('Please select a transaction type.');
+                }
+
+                if (!assignStaffSelect || !assignStaffSelect.value) {
+                    errorMessages.push('Please assign a staff member.');
+                }
+
+                if (!requestedBySelect || !requestedBySelect.value) {
+                    errorMessages.push('Please select who requested this transaction.');
+                }
+
+                if (errorMessages.length > 0) {
                     e.preventDefault();
-                    alert('Please select a transaction type.');
+                    alert('Please fix the following errors:\n\n' + errorMessages.join('\n'));
                     return false;
                 }
             });
@@ -864,10 +899,16 @@
                 console.log('Requested By changed:', selectedOption.value, selectedOption.text);
             };
 
-            // Initialize on page load - check if transaction type is already selected
+            // Initialize on page load - check if transaction type is already selected (from old input on validation error)
             document.addEventListener('DOMContentLoaded', function() {
                 const select = document.getElementById('transactionTypeSelect');
-                if (select && select.value) {
+                const hiddenWorkflowInput = document.getElementById('selectedWorkflowId');
+
+                // If there's an old workflow_id value (from validation error), restore the selection
+                if (hiddenWorkflowInput && hiddenWorkflowInput.value) {
+                    select.value = hiddenWorkflowInput.value;
+                    handleTransactionTypeChange();
+                } else if (select && select.value) {
                     // Trigger the change handler to load all the details
                     handleTransactionTypeChange();
                 }

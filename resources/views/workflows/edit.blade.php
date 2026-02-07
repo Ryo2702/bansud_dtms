@@ -113,25 +113,15 @@
 
                         <div class="form-control">
                             <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="calendar_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', $workflow->time_calculation_method ?? 'calendar_days') == 'calendar_days' ? 'checked' : '' }}>
+                                <input type="radio" name="time_calculation_method" value="office_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', $workflow->time_calculation_method ?? 'office_days') == 'office_days' ? 'checked' : '' }} id="officeDaysRadio">
                                 <div>
-                                    <span class="label-text font-medium">Calendar Days</span>
-                                    <p class="text-xs text-gray-500">Count all days including weekends and holidays</p>
-                                </div>
-                            </label>
-                        </div>
-
-                        <div class="form-control mt-2">
-                            <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="business_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', $workflow->time_calculation_method) == 'business_days' ? 'checked' : '' }} id="businessDaysRadio">
-                                <div>
-                                    <span class="label-text font-medium">Business Days</span>
+                                    <span class="label-text font-medium">Office Days</span>
                                     <p class="text-xs text-gray-500">Exclude weekends and holidays</p>
                                 </div>
                             </label>
                         </div>
 
-                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method', $workflow->time_calculation_method) == 'business_days' ? '' : 'hidden' }}">
+                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method', $workflow->time_calculation_method) == 'office_days' ? '' : 'hidden' }}">
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="form-control">
                                     <label class="label">
@@ -910,7 +900,7 @@
 
                 allRadios.forEach(radio => {
                     radio.addEventListener('change', function() {
-                        if (this.value === 'business_days') {
+                        if (this.value === 'office_days') {
                             businessHoursSection.classList.remove('hidden');
                         } else {
                             businessHoursSection.classList.add('hidden');

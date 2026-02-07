@@ -1,0 +1,239 @@
+<?php
+
+namespace App\Http\Controllers\Transaction;
+
+use App\Helpers\NotificationHelper;
+use App\Http\Controllers\Controller;
+use App\Models\Transaction;
+use App\Models\TransactionLog;
+use App\Models\TransactionReviewer;
+use App\Models\User;
+use App\Services\Transaction\TrasactionService;
+use App\Traits\Transaction\AuthorizesTransactionActions;
+use App\Traits\TransactionReview\CalculatesProcessingTime;
+use Illuminate\Http\Request;
+
+class TransactionStatusController extends Controller
+{
+    use AuthorizesTransactionActions;
+    use CalculatesProcessingTime;
+
+    public function __construct(
+        protected TrasactionService $transactionService
+    ) {}
+
+    /**
+     * Cancel a transaction
+     */
+    public function cancel(Request $request, Transaction $transaction)
+    {
+        $user = $request->user();
+
+        // Admin can cancel any transaction, otherwise check if user is the creator
+        $this->authorizeTransactionAccess($user, $transaction, 'cancel');
+
+        // Check if transaction is in_progress
+        if ($transaction->transaction_status !== 'in_progress') {
+            return redirect()->back()
+                ->with('error', 'Only in-progress transactions can be cancelled.');
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $transaction->update([
+            'transaction_status' => 'cancelled',
+        ]);
+
+        // Log the cancellation
+        TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => 'in_progress',
+            'to_state' => 'cancelled',
+            'action' => 'cancel',
+            'action_by' => $user->id,
+            'remarks' => $validated['reason'],
+        ]);
+
+        // Send notification when transaction is cancelled
+        NotificationHelper::notifyTransactionCancelled(
+            $transaction,
+            $user,
+            $validated['reason']
+        );
+
+        return redirect()->route('transactions.list')
+            ->with('success', 'Transaction has been cancelled successfully.');
+    }
+
+    /**
+     * Confirm that a completed transaction has been received
+     */
+    public function confirmReceived(Request $request, Transaction $transaction)
+    {
+        $user = $request->user();
+
+        // Admin can confirm any transaction, otherwise check if user belongs to the origin department
+        $this->authorizeDepartmentAccess($user, $transaction->origin_department_id, 'confirm receipt of');
+
+        // Check if transaction is completed and pending receiving
+        if ($transaction->transaction_status !== 'completed' || $transaction->receiving_status !== 'pending') {
+            return redirect()->back()
+                ->with('error', 'This transaction cannot be confirmed at this time.');
+        }
+
+        // Update receiving status to received
+        $transaction->update([
+            'receiving_status' => 'received',
+            'received_at' => now(),
+        ]);
+
+        // Log the final confirmation
+        TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $transaction->current_state,
+            'to_state' => 'completed',
+            'action' => 'confirm_received',
+            'action_by' => $user->id,
+            'remarks' => 'Transaction received and confirmed by origin department.',
+        ]);
+
+        return redirect()->back()
+            ->with('success', 'Transaction has been marked as received and is now fully completed.');
+    }
+
+    /**
+     * Mark a completed transaction as not received
+     */
+    public function markNotReceived(Request $request, Transaction $transaction)
+    {
+        $user = $request->user();
+
+        // Admin can update any transaction, otherwise check if user belongs to the origin department
+        $this->authorizeDepartmentAccess($user, $transaction->origin_department_id, 'update');
+
+        // Check if transaction is completed and pending receiving
+        if ($transaction->transaction_status !== 'completed' || $transaction->receiving_status !== 'pending') {
+            return redirect()->back()
+                ->with('error', 'This transaction cannot be updated at this time.');
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $transaction->update([
+            'receiving_status' => 'not_received',
+        ]);
+
+        // Optionally log the reason
+        TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => 'completed',
+            'to_state' => 'not_received',
+            'action' => 'mark_not_received',
+            'action_by' => $user->id,
+            'remarks' => $validated['reason'],
+        ]);
+
+        return redirect()->back()
+            ->with('success', 'Transaction has been marked as not received.');
+    }
+
+    /**
+     * Creator resubmits a rejected transaction to continue the workflow
+     */
+    public function creatorResubmit(Request $request, Transaction $transaction)
+    {
+        $user = $request->user();
+
+        // Admin can resubmit any transaction, otherwise verify the user is the creator
+        $this->authorizeTransactionAccess($user, $transaction, 'resubmit');
+
+        // Verify the transaction is in a returned state
+        if (!str_starts_with($transaction->current_state, 'returned_to_')) {
+            return redirect()->back()
+                ->with('error', 'This transaction is not in a state that can be resubmitted.');
+        }
+
+        // Get the last returned reviewer to find the department to resubmit to
+        $lastReturnedReviewer = $transaction->reviewers()
+            ->where('status', 're_submit')
+            ->latest('reviewed_at')
+            ->first();
+
+        if (!$lastReturnedReviewer) {
+            return redirect()->back()
+                ->with('error', 'Unable to find resubmission information.');
+        }
+
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $returningDepartmentStep = null;
+
+        foreach ($steps as $index => $step) {
+            if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
+                $returningDepartmentStep = $index + 1; // 1-indexed
+                break;
+            }
+        }
+
+        if (!$returningDepartmentStep) {
+            return redirect()->back()
+                ->with('error', 'Unable to determine the correct workflow step.');
+        }
+
+        // Execute the resubmit action through workflow engine
+        try {
+            $this->transactionService->executeAction(
+                $transaction,
+                'resubmit',
+                $user,
+                'Transaction resubmitted after corrections by creator.'
+            );
+
+            // Create a new reviewer entry for the department that returned it
+            $nextReviewerUser = null;
+
+            if ($lastReturnedReviewer->reviewer_id) {
+                $nextReviewerUser = User::find($lastReturnedReviewer->reviewer_id);
+            }
+
+            if (!$nextReviewerUser) {
+                $nextReviewerUser = User::where('department_id', $lastReturnedReviewer->department_id)
+                    ->where('type', 'Head')
+                    ->first();
+            }
+
+            if ($nextReviewerUser) {
+                $reviewer = TransactionReviewer::create([
+                    'transaction_id' => $transaction->id,
+                    'reviewer_id' => $nextReviewerUser->id,
+                    'department_id' => $nextReviewerUser->department_id,
+                    'requested_by' => $transaction->requested_by ?? $transaction->created_by,
+                    'status' => 'pending',
+                    'received_status' => 'pending',
+                    'due_date' => $this->calculateReviewerDueDate($transaction, 3),
+                    'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
+                    'previous_reviewer_id' => $lastReturnedReviewer->reviewer_id,
+                ]);
+
+                // Update transaction to the correct step and department
+                $transaction->update([
+                    'department_id' => $nextReviewerUser->department_id,
+                    'current_workflow_step' => $returningDepartmentStep,
+                ]);
+
+                // Send notification to the reviewer
+                NotificationHelper::notifyNewReview($transaction, $nextReviewerUser, $reviewer);
+            }
+
+            return redirect()->route('transactions.list', ['tab' => 'in_progress'])
+                ->with('success', 'Transaction resubmitted successfully and sent back for review.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Failed to resubmit transaction: ' . $e->getMessage());
+        }
+    }
+}

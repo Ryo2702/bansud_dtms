@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Helpers\NotificationHelper;
 use App\Services\ProcessingTimeService;
+use App\Services\TimeCalculationService;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -142,7 +143,7 @@ class TrasactionService
                 'requested_by_staff_id' => $requestedByStaffId,
                 'current_workflow_step' => 1,
                 'submitted_at' => Carbon::now(),
-                'due_date' => Carbon::now()->addDays($workflow->getTotalEstimatedDays()),
+                'due_date' => $this->calculateTransactionDueDate($workflow, $workflowSteps),
                 'custom_document_tags' => $customDocumentTags,
                 'overall_processing_status' => 'on_time',
                 'total_processing_minutes' => 0,
@@ -287,7 +288,7 @@ class TrasactionService
         }
 
         $firstStep = $workflowSteps[0];
-        $dueDate = $this->calculateDueDate($firstStep);
+        $dueDate = $this->calculateDueDate($firstStep, $transaction->workflow);
         $expectedMinutes = $this->calculateExpectedProcessingMinutes($firstStep);
 
         $reviewerId = $this->getReviewerForDepartment($firstStep['department_id']);
@@ -329,7 +330,7 @@ class TrasactionService
         }
 
         $nextStep = $workflowSteps[$nextStepIndex];
-        $dueDate = $this->calculateDueDate($nextStep);
+        $dueDate = $this->calculateDueDate($nextStep, $transaction->workflow);
         $expectedMinutes = $this->calculateExpectedProcessingMinutes($nextStep);
 
         $reviewerId = $this->getReviewerForDepartment($nextStep['department_id']);
@@ -397,19 +398,70 @@ class TrasactionService
         $this->processingTimeService->updateTransactionProcessingTime($transaction->fresh());
     }
 
-    protected function calculateDueDate(array $step)
+    /**
+     * Calculate overall transaction due date based on workflow configuration
+     */
+    protected function calculateTransactionDueDate(Workflow $workflow, array $workflowSteps)
+    {
+        $timeMethod = $workflow->time_calculation_method ?? 'office_days';
+        $totalDays = $workflow->getTotalEstimatedDays();
+
+        if ($timeMethod === 'office_days') {
+            // Calculate total expected minutes for all steps
+            $totalMinutes = 0;
+            foreach ($workflowSteps as $step) {
+                $totalMinutes += $this->calculateExpectedProcessingMinutes($step);
+            }
+
+            $holidays = TimeCalculationService::getDefaultHolidays();
+
+            return TimeCalculationService::calculateExpectedCompletionTime(
+                $totalMinutes,
+                'office_days',
+                $holidays,
+                '08:00',
+                '17:00'
+            );
+        } else {
+            // Calendar days calculation (default)
+            return Carbon::now()->addDays($totalDays);
+        }
+    }
+
+    protected function calculateDueDate(array $step, ?Workflow $workflow = null)
     {
         $value = $step['process_time_value'] ?? 3;
         $unit = $step['process_time_unit'] ?? 'minutes';
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
 
-        $dueDate = Carbon::now();
-
-        return match ($unit) {
-            'days' => $dueDate->modify("+{$value} days"),
-            'hours' => $dueDate->modify("+{$value} hours"),
-            'weeks' => $dueDate->modify("+{$value} weeks"),
-            default => $dueDate->modify("+{$value} minutes")
+        // Calculate expected minutes based on unit
+        $expectedMinutes = match ($unit) {
+            'days' => $value * 24 * 60,
+            'hours' => $value * 60,
+            'weeks' => $value * 7 * 24 * 60,
+            default => $value
         };
+
+        // Use office days or calendar days based on workflow configuration
+        if ($timeMethod === 'office_days') {
+            $holidays = TimeCalculationService::getDefaultHolidays();
+
+            return TimeCalculationService::calculateExpectedCompletionTime(
+                $expectedMinutes,
+                'office_days',
+                $holidays,
+                '08:00',
+                '17:00'
+            );
+        } else {
+            // Calendar days calculation (default)
+            return match ($unit) {
+                'days' => Carbon::now()->addDays($value),
+                'hours' => Carbon::now()->addHours($value),
+                'weeks' => Carbon::now()->addWeeks($value),
+                default => Carbon::now()->addMinutes($value)
+            };
+        }
     }
 
     protected function calculateExpectedProcessingMinutes(array $step): int

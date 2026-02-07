@@ -131,25 +131,15 @@
 
                         <div class="form-control">
                             <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="calendar_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', 'calendar_days') == 'calendar_days' ? 'checked' : '' }}>
+                                <input type="radio" name="time_calculation_method" value="office_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', 'office_days') == 'office_days' ? 'checked' : '' }} id="officeDaysRadio">
                                 <div>
-                                    <span class="label-text font-medium">Calendar Days</span>
-                                    <p class="text-xs text-gray-500">Count all days including weekends and holidays</p>
-                                </div>
-                            </label>
-                        </div>
-
-                        <div class="form-control mt-2">
-                            <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="business_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method') == 'business_days' ? 'checked' : '' }} id="businessDaysRadio">
-                                <div>
-                                    <span class="label-text font-medium">Business Days</span>
+                                    <span class="label-text font-medium">Office Days</span>
                                     <p class="text-xs text-gray-500">Exclude weekends and holidays</p>
                                 </div>
                             </label>
                         </div>
 
-                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method') == 'business_days' ? '' : 'hidden' }}">
+                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method') == 'office_days' ? '' : 'hidden' }}">
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="form-control">
                                     <label class="label">
@@ -705,7 +695,7 @@
 
                 allRadios.forEach(radio => {
                     radio.addEventListener('change', function() {
-                        if (this.value === 'business_days') {
+                        if (this.value === 'office_days') {
                             businessHoursSection.classList.remove('hidden');
                         } else {
                             businessHoursSection.classList.add('hidden');
@@ -1125,14 +1115,17 @@
                 }
 
                 let html = '';
+                let validStepCount = 0;
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
+                    const deptValue = select?.value;
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
                     const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
                     const formattedTime = formatProcessTime(processTime);
 
-                    if (deptName !== 'Select Department') {
-                        if (index > 0) {
+                    // Only show steps with a selected department (non-empty value)
+                    if (deptValue && deptValue !== '' && deptName !== 'Select Department' && deptName !== 'Not selected') {
+                        if (validStepCount > 0) {
                             html += `
                                 <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
@@ -1145,17 +1138,20 @@
                                 <span class="text-xs text-gray-500 mt-1">${formattedTime}</span>
                             </div>
                         `;
+                        validStepCount++;
                     }
                 });
 
-                html += `
-                    <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
-                    </svg>
-                    <span class="badge badge-neutral">Completed</span>
-                `;
+                if (validStepCount > 0) {
+                    html += `
+                        <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                        </svg>
+                        <span class="badge badge-neutral">Completed</span>
+                    `;
+                }
 
-                container.innerHTML = html || '<span class="text-gray-400 text-sm">Add steps to see the flow</span>';
+                container.innerHTML = html || '<span class="text-gray-400 text-sm">Select departments to see the flow</span>';
                 updateStepDetails();
             }
 
@@ -1169,12 +1165,21 @@
                 }
 
                 let html = '';
+                let hasValidSteps = false;
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
+                    const deptValue = select?.value;
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
                     const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
                     const formattedTime = formatProcessTime(processTime);
                     const notes = step.querySelector('.step-notes')?.value || '';
+
+                    // Only show steps with a selected department (non-empty value)
+                    if (!deptValue || deptValue === '' || deptName === 'Select Department' || deptName === 'Not selected') {
+                        return; // Skip this step
+                    }
+
+                    hasValidSteps = true;
 
                     // Get selected tags for this step
                     const selectedTags = [];
@@ -1217,7 +1222,7 @@
                     `;
                 });
 
-                container.innerHTML = html;
+                container.innerHTML = hasValidSteps ? html : '<span class="text-gray-400 text-sm">Select departments to see step details</span>';
             }
 
             // Form submission

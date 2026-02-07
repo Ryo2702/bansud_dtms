@@ -242,13 +242,13 @@
                                     @php
                                         $timeMethod = $transaction->workflow->time_calculation_method;
                                         $timeColor = match($timeMethod) {
-                                            'business_days' => 'bg-blue-100 text-blue-800',
+                                            'office_days' => 'bg-blue-100 text-blue-800',
                                             'calendar_days' => 'bg-purple-100 text-purple-800',
                                             'working_hours' => 'bg-indigo-100 text-indigo-800',
                                             default => 'bg-gray-100 text-gray-800',
                                         };
                                         $timeIcon = match($timeMethod) {
-                                            'business_days' => 'briefcase',
+                                            'office_days' => 'briefcase',
                                             'calendar_days' => 'calendar',
                                             'working_hours' => 'clock',
                                             default => 'clock',
@@ -402,7 +402,7 @@
                                         <div class="inline-flex flex-col items-start">
                                             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
                                                 <i data-lucide="package" class="w-3 h-3 mr-1"></i>
-                                                Awaiting Receive
+                                                Not Received
                                             </span>
                                             <span class="text-xs text-orange-700 mt-1 ml-1">
                                                 By origin dept
@@ -421,7 +421,7 @@
                                         $isReceivedByReviewer = $currentReviewer && $currentReviewer->received_status === 'received';
 
                                         if (!$isReceivedByReviewer) {
-                                            // Not yet received by current reviewer
+                                            // Not yet received by current reviewer - show this regardless of due date
                                             $statusConfig = [
                                                 'bg' => 'bg-purple-100',
                                                 'text' => 'text-purple-800',
@@ -430,11 +430,35 @@
                                                 'detail' => 'By current reviewer'
                                             ];
                                         } else {
-                                            // Calculate time status based on due date
+                                            // Calculate time status based on due date and time calculation method
                                             $now = now();
                                             $dueDate = $transaction->due_date;
+                                            $timeMethod = $transaction->workflow ? $transaction->workflow->time_calculation_method : 'calendar_days';
+
+                                            // Calculate if overdue based on time calculation method
+                                            $isOverdue = false;
+                                            if ($timeMethod === 'office_days') {
+                                                // For office days, check if current time is past due date AND it's an office day
+                                                // If due date falls on weekend, it's not overdue until next office day
+                                                $isOverdue = $now->greaterThan($dueDate);
+                                                if ($isOverdue && $dueDate->isWeekend()) {
+                                                    // If due date is weekend, extend to next Monday
+                                                    $adjustedDueDate = $dueDate->copy()->nextWeekday();
+                                                    $isOverdue = $now->greaterThan($adjustedDueDate);
+                                                }
+                                            } elseif ($timeMethod === 'working_hours') {
+                                                // For working hours (8 AM - 5 PM), only count during business hours
+                                                $isOverdue = $now->greaterThan($dueDate);
+                                                if ($isOverdue && ($now->hour < 8 || $now->hour >= 17)) {
+                                                    // If current time is outside working hours, not yet overdue
+                                                    $isOverdue = $now->copy()->setTime(8, 0)->greaterThan($dueDate);
+                                                }
+                                            } else {
+                                                // Calendar days - simple comparison
+                                                $isOverdue = $now->greaterThan($dueDate);
+                                            }
+
                                             $hoursRemaining = $now->diffInHours($dueDate, false);
-                                            $isOverdue = $hoursRemaining < 0;
                                             $isApproaching = !$isOverdue && $hoursRemaining <= 24;
 
                                             if ($isOverdue) {
@@ -514,7 +538,30 @@
                                         @endif
 
                                         @php
-                                            $isBeyondProcessing = $transaction->due_date && $transaction->due_date->isPast();
+                                            // Calculate if truly overdue based on time calculation method
+                                            $isBeyondProcessing = false;
+                                            if ($transaction->due_date && $transaction->transaction_status === 'in_progress') {
+                                                $now = now();
+                                                $dueDate = $transaction->due_date;
+                                                $timeMethod = $transaction->workflow ? $transaction->workflow->time_calculation_method : 'calendar_days';
+
+                                                if ($timeMethod === 'office_days') {
+                                                    // For office days, check if current time is past due date AND it's an office day
+                                                    // If due date was on a weekend, it extends to next Monday
+                                                    $effectiveDueDate = $dueDate->copy();
+                                                    if ($effectiveDueDate->isWeekend()) {
+                                                        $effectiveDueDate = $effectiveDueDate->nextWeekday();
+                                                    }
+                                                    $isBeyondProcessing = $now->greaterThan($effectiveDueDate);
+                                                } elseif ($timeMethod === 'working_hours') {
+                                                    // For working hours, check if past due date during business hours
+                                                    $isBeyondProcessing = $now->greaterThan($dueDate);
+                                                } else {
+                                                    // Calendar days - simple comparison
+                                                    $isBeyondProcessing = $dueDate->isPast();
+                                                }
+                                            }
+
                                             $isNotReceivedByOrigin = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';
 
                                             // Check if current reviewer hasn't received
@@ -524,9 +571,10 @@
                                                                        $transaction->transaction_status === 'in_progress';
 
                                             // Check if overdue AND already received by reviewer
-                                            $isOverdueAndReceived = $isBeyondProcessing && $currentReviewer && $currentReviewer->received_status === 'received';
+                                            $isOverdueAndReceived = $isBeyondProcessing && (!$currentReviewer || $currentReviewer->received_status === 'received');
 
-                                            $showReminder = $isNotReceivedByOrigin || $isNotReceivedByReviewer || $isOverdueAndReceived;
+                                            // Show reminder if: not received by origin, not received by reviewer, or overdue
+                                            $showReminder = $isNotReceivedByOrigin || $isNotReceivedByReviewer || $isBeyondProcessing;
 
                                             // Determine reminder type for frontend - prioritize not-received over overdue
                                             $reminderType = 'false';

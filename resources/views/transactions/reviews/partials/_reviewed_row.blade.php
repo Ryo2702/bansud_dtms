@@ -41,6 +41,9 @@
         @endif
     </td>
     <td class="px-4 py-3">
+        @include('transactions.reviews.partials._time_method', ['transaction' => $review->transaction])
+    </td>
+    <td class="px-4 py-3">
         @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])
     </td>
     <td class="px-4 py-3">

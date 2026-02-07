@@ -64,7 +64,9 @@ import {
     CornerUpLeft,
     Flag,
     Zap,
-    Info
+    Info,
+    CalendarOff,
+    Briefcase
 } from "lucide";
 
 createIcons({
@@ -131,6 +133,8 @@ createIcons({
         Flag,
         Zap,
         Info,
+        CalendarOff,
+        Briefcase
     },
 });
 

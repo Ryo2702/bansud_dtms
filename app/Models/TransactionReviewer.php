@@ -249,8 +249,8 @@ class TransactionReviewer extends Model
             return 'N/A';
         }
 
-        $hours = floor($this->actual_processing_minutes / 60);
-        $minutes = $this->actual_processing_minutes % 60;
+        $hours = (int)floor($this->actual_processing_minutes / 60);
+        $minutes = (int)($this->actual_processing_minutes % 60);
 
         if ($hours > 0) {
             return sprintf('%dh %dm', $hours, $minutes);

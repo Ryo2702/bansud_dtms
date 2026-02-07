@@ -34,6 +34,36 @@ if (!function_exists('formatRemainingTime')) {
     }
 }
 
+if (!function_exists('isNonWorkingDay')) {
+    /**
+     * Check if a given date is a non-working day (weekend or holiday)
+     * For office_days calculation method
+     *
+     * @param \Carbon\Carbon|null $date The date to check (defaults to today)
+     * @return bool True if it's a weekend or holiday
+     */
+    function isNonWorkingDay($date = null)
+    {
+        $date = $date ?? now();
+
+        // Check if weekend (Saturday or Sunday)
+        if ($date->isWeekend()) {
+            return true;
+        }
+
+        // Get holidays from TimeCalculationService
+        $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($date->year);
+        $dateString = $date->format('Y-m-d');
+
+        // Check if today is a holiday
+        if (in_array($dateString, $holidays)) {
+            return true;
+        }
+
+        return false;
+    }
+}
+
 if (!function_exists('formatAccomplishedTime')) {
     function formatAccomplishedTime($startTime, $endTime)
     {

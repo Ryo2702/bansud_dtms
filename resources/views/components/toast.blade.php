@@ -4,7 +4,7 @@
     'message' => null,
     'messages' => [],
     'timeout' => 5000, // ms
-    'position' => 'top-right', 
+    'position' => 'top-right',
 ])
 
 @php
@@ -21,11 +21,12 @@
         default => 'bg-blue-500 text-white',
     };
     $hasMessages = $message || (is_array($messages) && count($messages));
+    $toastId = 'blade-toast-' . \Illuminate\Support\Str::random(6);
 @endphp
 
 @if ($hasMessages)
     <div class="{{ $positions[$position] ?? $positions['top-right'] }} z-50"
-        id="blade-toast-{{ \Illuminate\Support\Str::random(6) }}" data-timeout="{{ $timeout }}">
+        id="{{ $toastId }}" data-timeout="{{ $timeout }}">
         <div class="space-y-2">
             <div class="max-w-sm w-full {{ $bg }} rounded-lg shadow-lg p-4 flex items-start gap-3"
                 role="alert">
@@ -57,8 +58,7 @@
 
     <script>
         (function() {
-            const container = document.getElementById('blade-toast-{{ \Illuminate\Support\Str::random(6) }}') ||
-                document.querySelector('[id^="blade-toast-"]');
+            const container = document.getElementById('{{ $toastId }}');
             if (!container) return;
             const timeout = parseInt(container.getAttribute('data-timeout') || {{ $timeout }});
             setTimeout(() => container.remove(), timeout);

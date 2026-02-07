@@ -12,7 +12,7 @@ class TimeCalculationService
      *
      * @param Carbon $startTime
      * @param Carbon $endTime
-     * @param string $method 'calendar_days' or 'business_days'
+     * @param string $method 'office_days' (business days)
      * @param array $excludedDates Array of holiday dates (Y-m-d format)
      * @param string|null $businessHoursStart e.g., '08:00'
      * @param string|null $businessHoursEnd e.g., '17:00'
@@ -21,7 +21,7 @@ class TimeCalculationService
     public static function calculateMinutes(
         Carbon $startTime,
         Carbon $endTime,
-        string $method = 'calendar_days',
+        string $method = 'office_days',
         array $excludedDates = [],
         ?string $businessHoursStart = null,
         ?string $businessHoursEnd = null
@@ -222,7 +222,7 @@ class TimeCalculationService
      */
     public static function calculateExpectedCompletionTime(
         int $expectedMinutes,
-        string $method = 'calendar_days',
+        string $method = 'office_days',
         array $excludedDates = [],
         ?string $businessHoursStart = null,
         ?string $businessHoursEnd = null

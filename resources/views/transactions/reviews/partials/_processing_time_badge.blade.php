@@ -11,8 +11,8 @@
                 <span class="badge badge-ghost badge-sm gap-1" title="Paused Time">
                     <i data-lucide="pause" class="w-3 h-3"></i>
                     @php
-                        $pausedHours = floor($review->total_paused_minutes / 60);
-                        $pausedMinutes = $review->total_paused_minutes % 60;
+                        $pausedHours = (int)floor($review->total_paused_minutes / 60);
+                        $pausedMinutes = (int)($review->total_paused_minutes % 60);
                     @endphp
                     @if($pausedHours > 0){{ $pausedHours }}h @endif{{ $pausedMinutes }}m
                 </span>
@@ -22,11 +22,11 @@
     @elseif($review->started_processing_at && !$review->is_processing_paused && $review->status === 'pending')
         @php
             $currentMinutes = $review->started_processing_at->diffInMinutes(now());
-            $totalMinutes = ($review->accumulated_processing_minutes ?? 0) + $currentMinutes;
-            $effectiveMinutes = $totalMinutes - ($review->total_paused_minutes ?? 0);
-            $hours = floor($effectiveMinutes / 60);
-            $minutes = $effectiveMinutes % 60;
-            $expectedMinutes = $review->expected_processing_minutes ?? 30;
+            $totalMinutes = (int)(($review->accumulated_processing_minutes ?? 0) + $currentMinutes);
+            $effectiveMinutes = (int)($totalMinutes - ($review->total_paused_minutes ?? 0));
+            $hours = (int)floor($effectiveMinutes / 60);
+            $minutes = (int)($effectiveMinutes % 60);
+            $expectedMinutes = (int)($review->expected_processing_minutes ?? 30);
             $isOverdue = $effectiveMinutes > $expectedMinutes;
         @endphp
         <div class="flex items-center gap-2">
@@ -41,8 +41,8 @@
     {{-- Show accumulated time if paused --}}
     @elseif($review->accumulated_processing_minutes > 0 && $review->is_processing_paused)
         @php
-            $hours = floor($review->accumulated_processing_minutes / 60);
-            $minutes = $review->accumulated_processing_minutes % 60;
+            $hours = (int)floor($review->accumulated_processing_minutes / 60);
+            $minutes = (int)($review->accumulated_processing_minutes % 60);
         @endphp
         <div class="flex items-center gap-2">
             <span class="badge badge-warning badge-sm gap-1">

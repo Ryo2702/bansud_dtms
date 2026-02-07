@@ -18,32 +18,24 @@ use Carbon\Carbon;
 echo "=== Processing Time Status System Examples ===\n\n";
 
 // Example 1: Calculate time difference between two dates
-echo "Example 1: Time Calculation Comparison\n";
+echo "Example 1: Time Calculation with Office Days\n";
 echo str_repeat("-", 50) . "\n";
 
 $startTime = Carbon::parse('2026-02-03 14:00:00'); // Monday 2:00 PM
 $endTime = Carbon::parse('2026-02-06 10:00:00');   // Thursday 10:00 AM
 
-// Calendar days calculation
-$calendarMinutes = TimeCalculationService::calculateMinutes(
+// Office days calculation (default)
+$officeMinutes = TimeCalculationService::calculateMinutes(
     $startTime,
     $endTime,
-    'calendar_days'
-);
-
-// Business days calculation
-$businessMinutes = TimeCalculationService::calculateMinutes(
-    $startTime,
-    $endTime,
-    'business_days',
+    'office_days',
     [], // no holidays
     '08:00',
     '17:00'
 );
 
 echo "Period: Monday 2:00 PM to Thursday 10:00 AM\n";
-echo "Calendar Days: " . TimeCalculationService::formatMinutes($calendarMinutes) . " ($calendarMinutes minutes)\n";
-echo "Business Days: " . TimeCalculationService::formatMinutes($businessMinutes) . " ($businessMinutes minutes)\n";
+echo "Office Days: " . TimeCalculationService::formatMinutes($officeMinutes) . " ($officeMinutes minutes)\n";
 echo "\n";
 
 // Example 2: Status determination
@@ -65,8 +57,8 @@ foreach ($scenarios as $scenario) {
 }
 echo "\n";
 
-// Example 3: Business days with holidays
-echo "Example 3: Business Days with Holidays\n";
+// Example 3: Office days with holidays
+echo "Example 3: Office Days with Holidays\n";
 echo str_repeat("-", 50) . "\n";
 
 $start = Carbon::parse('2026-12-23 14:00:00'); // Wednesday before Christmas
@@ -80,7 +72,7 @@ $holidays = [
 $withHolidays = TimeCalculationService::calculateMinutes(
     $start,
     $end,
-    'business_days',
+    'office_days',
     $holidays,
     '08:00',
     '17:00'
@@ -89,7 +81,7 @@ $withHolidays = TimeCalculationService::calculateMinutes(
 $withoutHolidays = TimeCalculationService::calculateMinutes(
     $start,
     $end,
-    'business_days',
+    'office_days',
     [],
     '08:00',
     '17:00'
@@ -106,18 +98,12 @@ echo "Example 4: Expected Completion Time\n";
 echo str_repeat("-", 50) . "\n";
 
 $now = Carbon::now();
-$expectedMinutes = 960; // 2 business days (16 hours)
+$expectedMinutes = 960; // 2 office days (16 hours)
 
-// Calendar days
-$calendarCompletion = TimeCalculationService::calculateExpectedCompletionTime(
+// Office days calculation
+$officeCompletion = TimeCalculationService::calculateExpectedCompletionTime(
     $expectedMinutes,
-    'calendar_days'
-);
-
-// Business days
-$businessCompletion = TimeCalculationService::calculateExpectedCompletionTime(
-    $expectedMinutes,
-    'business_days',
+    'office_days',
     TimeCalculationService::getDefaultHolidays(),
     '08:00',
     '17:00'
@@ -126,32 +112,22 @@ $businessCompletion = TimeCalculationService::calculateExpectedCompletionTime(
 echo "Starting now: " . $now->format('Y-m-d H:i:s') . "\n";
 echo "Expected duration: " . TimeCalculationService::formatMinutes($expectedMinutes) . "\n";
 echo "\n";
-echo "Calendar completion: " . $calendarCompletion->format('Y-m-d H:i:s') . "\n";
-echo "  (in " . $now->diffForHumans($calendarCompletion, ['parts' => 2]) . ")\n";
-echo "\n";
-echo "Business completion: " . $businessCompletion->format('Y-m-d H:i:s') . "\n";
-echo "  (in " . $now->diffForHumans($businessCompletion, ['parts' => 2]) . ")\n";
+echo "Office days completion: " . $officeCompletion->format('Y-m-d H:i:s') . "\n";
+echo "  (in " . $now->diffForHumans($officeCompletion, ['parts' => 2]) . ")\n";
 echo "\n";
 
 // Example 5: Workflow configuration examples
 echo "Example 5: Workflow Configuration Examples\n";
 echo str_repeat("-", 50) . "\n";
 
-echo "// Urgent workflow (24/7 processing)\n";
+echo "// Standard workflow (office hours only)\n";
 echo "\$workflow = Workflow::create([\n";
 echo "    'transaction_type_id' => 1,\n";
-echo "    'time_calculation_method' => 'calendar_days',\n";
-echo "    'expected_processing_time' => 2880, // 2 days\n";
-echo "]);\n\n";
-
-echo "// Standard workflow (business hours only)\n";
-echo "\$workflow = Workflow::create([\n";
-echo "    'transaction_type_id' => 2,\n";
-echo "    'time_calculation_method' => 'business_days',\n";
+echo "    'time_calculation_method' => 'office_days',\n";
 echo "    'business_hours_start' => '08:00',\n";
 echo "    'business_hours_end' => '17:00',\n";
 echo "    'excluded_dates' => ['2026-01-01', '2026-12-25'],\n";
-echo "    'expected_processing_time' => 960, // 2 business days (16 hours)\n";
+echo "    'expected_processing_time' => 960, // 2 office days (16 hours)\n";
 echo "]);\n\n";
 
 // Example 6: Format examples

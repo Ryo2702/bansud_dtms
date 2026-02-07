@@ -33,7 +33,7 @@ return new class extends Migration
             $table->integer('overdue_threshold')->default(120); // 2 hours - turns red
 
             // Time calculation method configuration
-            $table->enum('time_calculation_method', ['calendar_days', 'business_days'])->default('calendar_days');
+            $table->enum('time_calculation_method', ['office_days'])->default('office_days');
             $table->time('business_hours_start')->nullable();
             $table->time('business_hours_end')->nullable();
             $table->json('excluded_dates')->nullable(); // JSON array of dates in Y-m-d format

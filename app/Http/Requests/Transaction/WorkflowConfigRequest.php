@@ -48,7 +48,7 @@ class WorkflowConfigRequest extends FormRequest
             'origin_departments.*' => 'exists:departments,id',
 
             // Time calculation settings
-            'time_calculation_method' => 'nullable|in:calendar_days,business_days',
+            'time_calculation_method' => 'nullable|in:calendar_days,office_days',
             'business_hours_start' => 'nullable|date_format:H:i',
             'business_hours_end' => 'nullable|date_format:H:i|after:business_hours_start',
             'excluded_dates' => 'nullable|array',
@@ -90,7 +90,7 @@ class WorkflowConfigRequest extends FormRequest
             'origin_departments.*.exists' => 'One or more selected origin departments are invalid.',
 
             // Time calculation messages
-            'time_calculation_method.in' => 'Time calculation method must be either calendar_days or business_days.',
+            'time_calculation_method.in' => 'Time calculation method must be either calendar_days or office_days.',
             'business_hours_start.date_format' => 'Business hours start must be in HH:MM format (e.g., 08:00).',
             'business_hours_end.date_format' => 'Business hours end must be in HH:MM format (e.g., 17:00).',
             'business_hours_end.after' => 'Business hours end must be after the start time.',
@@ -116,7 +116,7 @@ class WorkflowConfigRequest extends FormRequest
             // Keep existing duplicate-department check
             $this->validateNoDuplicateDepartments($validator);
 
-            // Validate business hours when business_days is selected
+            // Validate business hours when office_days is selected
             $this->validateBusinessHours($validator);
 
             // Validate skippable steps are within workflow range
@@ -151,11 +151,11 @@ class WorkflowConfigRequest extends FormRequest
 
     protected function validateBusinessHours($validator)
     {
-        if ($this->input('time_calculation_method') === 'business_days') {
+        if ($this->input('time_calculation_method') === 'office_days') {
             if (!$this->has('business_hours_start') || !$this->has('business_hours_end')) {
                 $validator->errors()->add(
                     'business_hours_start',
-                    'Business hours start and end times are required when using business days calculation.'
+                    'Business hours start and end times are required when using office days calculation.'
                 );
             }
         }

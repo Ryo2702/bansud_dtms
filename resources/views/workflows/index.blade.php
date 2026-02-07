@@ -60,7 +60,7 @@
                     'placeholder' => 'All Methods',
                     'options' => [
                         'calendar_days' => 'Calendar Days',
-                        'business_days' => 'Business Days',
+                        'office_days' => 'Office Days',
                     ],
                 ],
                 [
@@ -733,7 +733,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
             }
 
             if (filters.timeMethod) {
-                const label = filters.timeMethod === 'business_days' ? 'Business Days' : 'Calendar Days';
+                const label = filters.timeMethod === 'office_days' ? 'Office Days' : 'Calendar Days';
                 badges.push(`<span class="badge badge-sm badge-primary gap-1">
                     ${label}
                     <button onclick="clearFilter('timeMethodFilter')" class="hover:text-error">×</button>

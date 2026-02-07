@@ -408,7 +408,7 @@
                                     @php
                                         $timeMethod = $transaction->workflow->time_calculation_method;
                                         $timeColor = match($timeMethod) {
-                                            'business_days' => 'bg-blue-100 text-blue-800 border-blue-300',
+                                            'office_days' => 'bg-blue-100 text-blue-800 border-blue-300',
                                             'calendar_days' => 'bg-purple-100 text-purple-800 border-purple-300',
                                             'working_hours' => 'bg-indigo-100 text-indigo-800 border-indigo-300',
                                             default => 'bg-gray-100 text-gray-800 border-gray-300',

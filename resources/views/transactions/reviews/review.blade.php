@@ -262,11 +262,38 @@
                     </div>
                 @endif
 
+                {{-- Non-Working Day Alert (Office Days Only) --}}
+                @if(isset($isNonWorkingDay) && $isNonWorkingDay)
+                    <div class="alert alert-warning shadow-lg">
+                        <div class="flex items-start gap-3">
+                            <i data-lucide="calendar-off" class="w-6 h-6 flex-shrink-0"></i>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-lg">Non-Working Day - Review Actions Paused</h3>
+                                <div class="text-sm mt-2 space-y-1">
+                                    <p>Review actions are currently paused because today is {{ now()->isWeekend() ? 'a weekend' : 'a holiday' }}.</p>
+                                    <p class="font-medium">Office Days Policy:</p>
+                                    <ul class="list-disc list-inside ml-2 space-y-1">
+                                        <li>Saturdays and Sundays are non-working days</li>
+                                        <li>Official holidays are excluded from processing time</li>
+                                        <li>Review actions can only be performed on regular office days</li>
+                                    </ul>
+                                    <p class="mt-2 text-yellow-800 font-semibold">
+                                        <i data-lucide="clock" class="w-4 h-4 inline mr-1"></i>
+                                        Please come back on the next working day to perform your review.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Review Actions --}}
-                @include('transactions.reviews.partials._review_actions', [
-                    'reviewer' => $reviewer,
-                    'documentTags' => $documentTags ?? collect()
-                ])
+                @if(!isset($isNonWorkingDay) || !$isNonWorkingDay)
+                    @include('transactions.reviews.partials._review_actions', [
+                        'reviewer' => $reviewer,
+                        'documentTags' => $documentTags ?? collect()
+                    ])
+                @endif
             </div>
 
             {{-- Sidebar --}}

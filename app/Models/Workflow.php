@@ -429,15 +429,23 @@ class Workflow extends Model
      */
     public function getTimeCalculationMethod(): string
     {
-        return $this->time_calculation_method ?? 'calendar_days';
+        return $this->time_calculation_method ?? 'office_days';
     }
 
     /**
-     * Check if using business days calculation
+     * Check if using office days calculation
+     */
+    public function isBusinessDays(): bool
+    {
+        return $this->getTimeCalculationMethod() === 'office_days';
+    }
+
+    /**
+     * Alias for isBusinessDays() for backward compatibility
      */
     public function useBusinessDays(): bool
     {
-        return $this->getTimeCalculationMethod() === 'business_days';
+        return $this->isBusinessDays();
     }
 
     /**
