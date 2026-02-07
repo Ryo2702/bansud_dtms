@@ -561,48 +561,46 @@
         }, 300);
     }
 
-    // Function to fetch and display messages (API ready)
+    // Function to fetch and display messages from backend
     function fetchAndShowMessages() {
         debugLog('Fetching messages...');
 
-        // TODO: Replace with actual API endpoint when ready
-        // fetch('/api/messages/recent', {
-        //     method: 'GET',
-        //     headers: {
-        //         'X-Requested-With': 'XMLHttpRequest',
-        //         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-        //     }
-        // })
-        // .then(response => response.json())
-        // .then(data => {
-        //     if (data.success && data.messages) {
-        //         messagesData = data.messages;
-        //         showMessagesToasts(messagesData);
-        //         updateMessageBadge(0);
-        //     }
-        // })
-        // .catch(error => {
-        //     console.error('Error fetching messages:', error);
-        // });
-
-        // Sample messages for now (remove when API is ready)
-        const sampleMessages = [
-            {
-                type: 'comment',
-                title: 'New Comment',
-                content: 'John Doe commented on your transaction',
-                sender: 'John Doe',
-                time: '2 minutes ago'
+        // Fetch real messages from backend
+        fetch('{{ route("messages.recent") }}', {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
             }
-        ];
-
-        messagesData = sampleMessages;
-        showMessagesToasts(messagesData);
-
-        // Clear badge after showing messages
-        setTimeout(() => {
-            updateMessageBadge(0);
-        }, 1000);
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.messages && data.messages.length > 0) {
+                messagesData = data.messages;
+                showMessagesToasts(messagesData);
+                // Clear badge after showing messages
+                setTimeout(() => {
+                    updateMessageBadge(0);
+                }, 1000);
+            } else {
+                // Show "no messages" toast
+                showMessageToast({
+                    type: 'info',
+                    title: 'Messages',
+                    content: 'No new messages',
+                    time: 'Just now'
+                });
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching messages:', error);
+            showMessageToast({
+                type: 'error',
+                title: 'Error',
+                content: 'Failed to load messages',
+                time: 'Just now'
+            });
+        });
     }
 
     // Function to show multiple messages with stagger
@@ -641,26 +639,24 @@
 
     // Function to fetch message count (for polling)
     function fetchMessageCount() {
-        // TODO: Replace with actual API endpoint when ready
-        // fetch('/api/messages/count', {
-        //     method: 'GET',
-        //     headers: {
-        //         'X-Requested-With': 'XMLHttpRequest',
-        //         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-        //     }
-        // })
-        // .then(response => response.json())
-        // .then(data => {
-        //     if (data.success) {
-        //         updateMessageBadge(data.unread_count || 0);
-        //     }
-        // })
-        // .catch(error => {
-        //     console.error('Error fetching message count:', error);
-        // });
-
-        // For now, keep badge hidden until API is ready
-        updateMessageBadge(0);
+        fetch('{{ route("messages.count") }}', {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateMessageBadge(data.unread_count || 0);
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching message count:', error);
+            // Keep badge hidden on error
+            updateMessageBadge(0);
+        });
     }
 
     // Initialize message badge

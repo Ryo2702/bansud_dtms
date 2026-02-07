@@ -35,7 +35,9 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('transactions')->name('transactions.')->group(function () {
         Route::get('/', function () {
             return redirect()->route('transactions.list');
-        })->name('index');        Route::get('/list', [TransactionController::class, 'my'])->name('list');        Route::get('/my', [TransactionController::class, 'my'])->name('my');
+        })->name('index');
+        Route::get('/list', [TransactionController::class, 'list'])->name('list');
+        Route::get('/my', [TransactionController::class, 'list'])->name('my');
         Route::get('/create', [TransactionController::class, 'create'])->name('create');
         Route::post('/', [TransactionController::class, 'store'])->name('store');
         Route::post('/{transaction}/creator-resubmit', [TransactionController::class, 'creatorResubmit'])->name('creator-resubmit');

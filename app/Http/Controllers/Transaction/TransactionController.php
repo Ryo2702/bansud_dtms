@@ -29,7 +29,7 @@ class TransactionController extends Controller
     /**
      * Display user's own transactions
      */
-    public function my(Request $request)
+    public function list(Request $request)
     {
         $user = $request->user();
 
@@ -147,7 +147,21 @@ class TransactionController extends Controller
             'cancelled' => $baseQuery->clone()->where('transaction_status', 'cancelled')->count(),
         ];
 
-        return view('transactions.list', compact('transactions', 'stats', 'tab', 'view', 'sortBy', 'sortOrder'));
+        // Classification labels for display
+        $classificationLabels = [
+            'simple' => 'Simple',
+            'complex' => 'Complex',
+            'highly_technical' => 'Highly Technical',
+        ];
+
+        // Time calculation method labels
+        $timeCalculationLabels = [
+            'business_days' => 'Business Days',
+            'calendar_days' => 'Calendar Days',
+            'working_hours' => 'Working Hours',
+        ];
+
+        return view('transactions.list', compact('transactions', 'stats', 'tab', 'view', 'sortBy', 'sortOrder', 'classificationLabels', 'timeCalculationLabels'));
     }
 
     /**
@@ -230,17 +244,35 @@ class TransactionController extends Controller
                 'transaction_name' => $workflow->transactionType?->name ?? $workflow->display_transaction_name,
                 'description' => $workflow->description,
                 'classification' => $workflow->classification,
+                'time_calculation_method' => $workflow->time_calculation_method,
+                'allow_step_skipping' => $workflow->allow_step_skipping,
                 'steps' => $workflowSteps,
                 'document_tags' => $workflow->documentTags
             ];
         })->keyBy('id');
+
+        // Classification labels for display
+        $classificationLabels = [
+            'simple' => 'Simple',
+            'complex' => 'Complex',
+            'highly_technical' => 'Highly Technical',
+        ];
+
+        // Time calculation method labels
+        $timeCalculationLabels = [
+            'business_days' => 'Business Days',
+            'calendar_days' => 'Calendar Days',
+            'working_hours' => 'Working Hours',
+        ];
 
         return view('transactions.create', compact(
             'workflows',
             'workflowsData',
             'assignStaff',
             'departments',
-            'documentTags'
+            'documentTags',
+            'classificationLabels',
+            'timeCalculationLabels'
         ));
     }
 
@@ -295,12 +327,28 @@ class TransactionController extends Controller
         );
 
 
+        // Classification labels for display
+        $classificationLabels = [
+            'simple' => 'Simple',
+            'complex' => 'Complex',
+            'highly_technical' => 'Highly Technical',
+        ];
+
+        // Time calculation method labels
+        $timeCalculationLabels = [
+            'business_days' => 'Business Days',
+            'calendar_days' => 'Calendar Days',
+            'working_hours' => 'Working Hours',
+        ];
+
         // If AJAX request, return JSON with rendered HTML for modal
         if ($request->ajax() || $request->wantsJson()) {
             $html = view('transactions.partials.show-content', compact(
                 'transaction',
                 'workflowProgress',
-                'availableActions'
+                'availableActions',
+                'classificationLabels',
+                'timeCalculationLabels'
             ))->render();
 
             return response()->json([
@@ -313,7 +361,9 @@ class TransactionController extends Controller
         return view('transactions.show', compact(
             'transaction',
             'workflowProgress',
-            'availableActions'
+            'availableActions',
+            'classificationLabels',
+            'timeCalculationLabels'
         ));
     }
 
@@ -692,8 +742,8 @@ class TransactionController extends Controller
         try {
             $user = $request->user();
 
-            // Check authorization - only creator can send reminders
-            if ($user->id !== $transaction->created_by) {
+            // Check authorization - only creator and admins can send reminders
+            if ($user->id !== $transaction->created_by && !$user->isAdmin()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'You are not authorized to send reminders for this transaction.'

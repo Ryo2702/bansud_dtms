@@ -231,6 +231,9 @@
                     @endif
                 </x-card>
 
+                {{-- Processing Time Tracking --}}
+                @include('transactions.reviews.partials._processing_time_details', ['reviewer' => $reviewer])
+
                 {{-- Document Tracking --}}
                 <x-card title="Document Tracking">
                     @include('transactions._document_tracking', [

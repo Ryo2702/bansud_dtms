@@ -46,6 +46,9 @@
         @include('transactions.reviews.partials._expected_release', ['transaction' => $review->transaction])
     </td>
     <td class="px-4 py-3">
+        @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])
+    </td>
+    <td class="px-4 py-3">
         @include('transactions.reviews.partials._receiving_status', ['review' => $review])
     </td>
     <td class="px-4 py-3">

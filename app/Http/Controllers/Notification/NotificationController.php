@@ -216,5 +216,109 @@ class NotificationController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Get recent messages for the authenticated user
+     * These are special notifications that appear as chat/message toasts:
+     * - For currentReviewer: notification when transaction arrives
+     * - For origin/creator: notification when current reviewer confirms/takes action
+     */
+    public function getRecentMessages(Request $request)
+    {
+        try {
+            $user = Auth::user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                    'messages' => [],
+                ], 401);
+            }
+
+            // Get recent notifications that should appear as message toasts
+            // Types: 'pending' (new review arrival), 'received' (confirmation by reviewer)
+            $recentMessages = Notification::where('user_id', $user->id)
+                ->where('is_read', false)
+                ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
+                ->where('created_at', '>=', now()->subMinutes(5)) // Only last 5 minutes
+                ->latest('created_at')
+                ->limit(5)
+                ->get()
+                ->map(function ($notification) {
+                    $type = 'comment'; // Default icon type
+
+                    // Map notification type to message type
+                    if ($notification->type === 'pending') {
+                        $type = 'comment'; // Blue icon - new transaction arrival
+                    } elseif ($notification->type === 'received') {
+                        $type = 'update'; // Yellow icon - confirmation/update
+                    } elseif ($notification->type === 'approved') {
+                        $type = 'success'; // Green icon - approval
+                    } elseif ($notification->type === 'returned') {
+                        $type = 'update'; // Yellow icon - return action
+                    }
+
+                    return [
+                        'id' => $notification->id,
+                        'type' => $type,
+                        'title' => $notification->title,
+                        'content' => $notification->message,
+                        'sender' => $notification->actor?->name ?? 'System',
+                        'time' => $notification->created_at->diffForHumans(),
+                        'transaction_code' => $notification->transaction?->transaction_code,
+                    ];
+                });
+
+            return response()->json([
+                'success' => true,
+                'messages' => $recentMessages,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Failed to fetch recent messages: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch messages',
+                'messages' => [],
+            ], 500);
+        }
+    }
+
+    /**
+     * Get message count (unread notifications that should show as messages)
+     */
+    public function getMessageCount(Request $request)
+    {
+        try {
+            $user = Auth::user();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated',
+                    'unread_count' => 0,
+                ], 401);
+            }
+
+            // Count recent unread messages (last 5 minutes)
+            $count = Notification::where('user_id', $user->id)
+                ->where('is_read', false)
+                ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
+                ->where('created_at', '>=', now()->subMinutes(5))
+                ->count();
+
+            return response()->json([
+                'success' => true,
+                'unread_count' => $count,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Failed to fetch message count: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch message count',
+                'unread_count' => 0,
+            ], 500);
+        }
+    }
 }
 

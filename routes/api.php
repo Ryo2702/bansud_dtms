@@ -17,6 +17,13 @@ Route::middleware(['auth', 'web'])->group(function () {
   Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])
     ->name('notifications.mark-all-read');
 
+  // Message/Chat notification routes
+  Route::get('/messages/recent', [NotificationController::class, 'getRecentMessages'])
+    ->name('messages.recent');
+
+  Route::get('/messages/count', [NotificationController::class, 'getMessageCount'])
+    ->name('messages.count');
+
   // Head Dashboard Stats API
   Route::prefix('head')->group(function () {
     Route::get('/my-transaction-status', [HeadDashboardController::class, 'getMyTransactionStatus'])

@@ -22,6 +22,81 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {{-- Main Form --}}
                 <div class="lg:col-span-2 space-y-6">
+                    {{-- Combined Workflow Information & Progress --}}
+                    <x-card title="Workflow Information & Progress" id="workflowInfoProgressCard" style="display: none;">
+                        <div class="space-y-4">
+                            {{-- Workflow Details --}}
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border-2 border-blue-200">
+                                <h3 class="text-lg font-bold text-blue-900 mb-3 flex items-center gap-2">
+                                    <i data-lucide="info" class="w-5 h-5"></i>
+                                    <span id="workflowName">Workflow Details</span>
+                                </h3>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div id="classificationContainer" style="display: none;">
+                                        <dt class="text-xs text-gray-600 mb-1">Classification</dt>
+                                        <dd id="classificationBadge"></dd>
+                                    </div>
+                                    <div id="timeMethodContainer" style="display: none;">
+                                        <dt class="text-xs text-gray-600 mb-1">Time Calculation</dt>
+                                        <dd id="timeMethodBadge"></dd>
+                                    </div>
+                                    <div id="stepSkippingContainer" style="display: none;">
+                                        <dt class="text-xs text-gray-600 mb-1">Step Skipping</dt>
+                                        <dd id="stepSkippingBadge"></dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-gray-600 mb-1">Total Steps</dt>
+                                        <dd class="text-sm font-bold text-blue-900" id="sidebarStepCount">0</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs text-gray-600 mb-1">Estimated Time</dt>
+                                        <dd class="text-sm font-bold text-blue-900" id="estimatedTime">-</dd>
+                                    </div>
+                                </div>
+                                <div id="workflowDescriptionContainer" class="mt-3 pt-3 border-t border-blue-200" style="display: none;">
+                                    <dt class="text-xs text-gray-600 mb-1">Description</dt>
+                                    <dd class="text-sm text-gray-700" id="workflowDescriptionText"></dd>
+                                </div>
+                            </div>
+
+                            {{-- Workflow Progress Timeline --}}
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                                    <i data-lucide="route" class="w-4 h-4"></i>
+                                    Workflow Route
+                                </h3>
+                                <div id="workflowStepsTimeline" class="space-y-3">
+                                    <p class="text-sm text-gray-500 text-center py-4">
+                                        Select a transaction type to view workflow progress
+                                    </p>
+                                </div>
+                            </div>
+
+                            {{-- Workflow Summary --}}
+                            <div id="workflowSummary" class="bg-gray-50 p-4 rounded-lg border border-gray-200" style="display: none;">
+                                <h3 class="text-sm font-semibold text-gray-700 mb-3">Summary</h3>
+                                <dl class="grid grid-cols-2 gap-3">
+                                    <div class="flex justify-between text-sm">
+                                        <dt class="text-gray-600">Total Steps:</dt>
+                                        <dd class="font-bold text-gray-900" id="totalStepsCount">0</dd>
+                                    </div>
+                                    <div class="flex justify-between text-sm">
+                                        <dt class="text-gray-600">Departments:</dt>
+                                        <dd class="font-bold text-gray-900" id="totalDepartments">0</dd>
+                                    </div>
+                                    <div class="flex justify-between text-sm">
+                                        <dt class="text-gray-600">Estimated Time:</dt>
+                                        <dd class="font-bold text-gray-900" id="totalEstimatedTime">-</dd>
+                                    </div>
+                                    <div class="flex justify-between text-sm">
+                                        <dt class="text-gray-600">Document Tags:</dt>
+                                        <dd class="font-bold text-gray-900" id="totalDocumentTags">0</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+                    </x-card>
+
                     {{-- Transaction Type Selection --}}
                     <x-card title="Transaction Type">
                         {{-- Debug Output --}}
@@ -152,87 +227,10 @@
                             </div>
                         </div>
                     </x-card>
-
-                    {{-- Workflow Steps Preview --}}
-                    <x-card>
-                        <div class="mb-4">
-                            <h3 class="text-lg font-semibold">Workflow Route</h3>
-                            <p class="text-sm text-gray-500" id="stepCount">0 steps</p>
-                        </div>
-
-                        {{-- Preview Mode --}}
-                        <div id="workflowPreview" class="space-y-3 max-h-96 overflow-y-auto pr-2">
-                            <p class="text-gray-500 text-center py-8">Select a transaction type to view workflow steps</p>
-                        </div>
-                    </x-card>
                 </div>
 
                 {{-- Sidebar --}}
                 <div class="space-y-6">
-                    {{-- Workflow Progress Preview --}}
-                    <x-card title="Workflow Progress" id="workflowProgressCard" style="display: none;">
-                        <div id="workflowProgressContent">
-                            <div class="space-y-4">
-                                <!-- Workflow steps will be dynamically populated here -->
-                                <div id="workflowStepsTimeline" class="space-y-3">
-                                    <p class="text-sm text-gray-500 text-center py-4">
-                                        Select a transaction type to view workflow progress
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Workflow Summary -->
-                        <div id="workflowSummary" class="mt-4 pt-4 border-t border-gray-200" style="display: none;">
-                            <dl class="space-y-2">
-                                <div class="flex justify-between text-sm">
-                                    <dt class="text-gray-500">Total Steps:</dt>
-                                    <dd class="font-medium" id="totalStepsCount">0</dd>
-                                </div>
-                                <div class="flex justify-between text-sm">
-                                    <dt class="text-gray-500">Departments:</dt>
-                                    <dd class="font-medium" id="totalDepartments">0</dd>
-                                </div>
-                                <div class="flex justify-between text-sm">
-                                    <dt class="text-gray-500">Estimated Time:</dt>
-                                    <dd class="font-medium" id="totalEstimatedTime">-</dd>
-                                </div>
-                                <div class="flex justify-between text-sm">
-                                    <dt class="text-gray-500">Document Tags:</dt>
-                                    <dd class="font-medium" id="totalDocumentTags">0</dd>
-                                </div>
-                            </dl>
-                        </div>
-                    </x-card>
-
-                    {{-- Workflow Info --}}
-                    <x-card title="Workflow Information" id="workflowInfoCard" style="display: none;">
-                        <dl class="space-y-3">
-                            <div>
-                                <dt class="text-sm text-gray-500">Workflow</dt>
-                                <dd class="font-medium" id="workflowName">-</dd>
-                            </div>
-                            <div id="workflowDescriptionContainer" style="display: none;">
-                                <dt class="text-sm text-gray-500">Description</dt>
-                                <dd class="text-sm" id="workflowDescriptionText"></dd>
-                            </div>
-                            <div>
-                                <dt class="text-sm text-gray-500">Total Steps</dt>
-                                <dd class="font-medium" id="sidebarStepCount">0</dd>
-                            </div>
-                            <div>
-                                <dt class="text-sm text-gray-500">Estimated Time</dt>
-                                <dd class="font-medium" id="estimatedTime">-</dd>
-                            </div>
-                            <div id="departmentHeadsContainer">
-                                <dt class="text-sm text-gray-500 mb-2">Department Heads</dt>
-                                <dd id="departmentHeadsList" class="text-sm space-y-1">
-                                    <span class="text-gray-400">Select a transaction type</span>
-                                </dd>
-                            </div>
-                        </dl>
-                    </x-card>
-
                     {{-- Actions --}}
                     <x-card>
                         <div class="space-y-3">
@@ -252,40 +250,6 @@
         </form>
     </x-container>
 
-    {{-- Modal for Creating Custom Document Tag --}}
-    <x-modal id="createTagModal" title="Create Custom Document Tag" size="md">
-        <form id="createTagForm">
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Tag Name <span class="text-red-500">*</span>
-                    </label>
-                    <input type="text" id="tagName" name="tag_name"
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="Enter tag name" required>
-                    <p id="tagNameError" class="text-red-500 text-sm mt-1 hidden"></p>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Description (Optional)
-                    </label>
-                    <textarea id="tagDescription" name="tag_description" rows="3"
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="Enter tag description"></textarea>
-                </div>
-            </div>
-        </form>
-        <x-slot name="actions">
-            <button type="button" onclick="createTagModal.close()"
-                class="px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100">
-                Cancel
-            </button>
-            <button type="button" onclick="saveCustomTag()" id="saveTagBtn"
-                class="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700">
-                <span id="saveTagBtnText">Create Tag</span>
-            </button>
-        </x-slot>
-    </x-modal>
 
     {{-- Modal for Creating Staff --}}
     <x-modal id="createStaffModal" title="Add New Staff" size="md">
@@ -322,8 +286,9 @@
             </button>
         </x-slot>
     </x-modal>
+@endsection
 
-    @push('scripts')
+@push('scripts')
         <script>
             // Workflows data from server
             const workflowsData = @json($workflowsData);
@@ -370,28 +335,27 @@
                 // Update workflow information sidebar
                 updateWorkflowInformation(currentWorkflowData);
 
-                // Update workflow route preview
-                updatePreview();
-
                 // Update required documents display
                 updateRequiredDocumentsDisplay(currentWorkflowData);
             };
 
             function hideAllForms() {
                 document.getElementById('transactionDetailsCard').style.display = 'none';
-                document.getElementById('workflowProgressCard').style.display = 'none';
-                document.getElementById('workflowInfoCard').style.display = 'none';
+                document.getElementById('workflowInfoProgressCard').style.display = 'none';
             }
 
             function showAllForms() {
                 document.getElementById('transactionDetailsCard').style.display = 'block';
-                document.getElementById('workflowProgressCard').style.display = 'block';
-                document.getElementById('workflowInfoCard').style.display = 'block';
+                document.getElementById('workflowInfoProgressCard').style.display = 'block';
             }
 
             function updateWorkflowProgress(workflow) {
                 const timelineContainer = document.getElementById('workflowStepsTimeline');
                 const summaryContainer = document.getElementById('workflowSummary');
+
+                console.log('===== Workflow Progress Debug =====');
+                console.log('Workflow:', workflow);
+                console.log('Steps:', workflow.steps);
 
                 if (!workflow.steps || workflow.steps.length === 0) {
                     timelineContainer.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">No workflow steps available</p>';
@@ -399,26 +363,63 @@
                     return;
                 }
 
-                // Build timeline HTML
+                // Build timeline HTML with origin department as step 1
                 let timelineHTML = '';
                 let totalHours = 0;
                 const departmentsSet = new Set();
                 const documentTagsSet = new Set();
 
+                // Add origin department as Step 1
+                const originDept = '{{ auth()->user()->department->name ?? "Your Department" }}';
+                departmentsSet.add(originDept);
+
+                timelineHTML += `
+                    <div class="flex gap-3">
+                        <div class="flex flex-col items-center">
+                            <div class="w-8 h-8 rounded-full bg-purple-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
+                                <i data-lucide="home" class="w-4 h-4"></i>
+                            </div>
+                            <div class="w-0.5 h-full bg-purple-200 my-1"></div>
+                        </div>
+                        <div class="flex-1 pb-4">
+                            <div class="bg-purple-50 rounded-lg p-3 border-2 border-purple-300">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs font-bold text-purple-700 bg-purple-200 px-2 py-0.5 rounded">STEP 1 - ORIGIN</span>
+                                </div>
+                                <div class="font-medium text-sm text-purple-900">${originDept}</div>
+                                <div class="text-xs text-purple-700 mt-1">
+                                    <i data-lucide="file-plus" class="w-3 h-3 inline"></i> Transaction Creation
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // Add workflow steps (starting from step 2)
                 workflow.steps.forEach((step, index) => {
+                    console.log(`Step ${index + 2}:`, step);
+                    console.log(`- Time Value: ${step.process_time_value} (${typeof step.process_time_value})`);
+                    console.log(`- Time Unit: ${step.process_time_unit}`);
+
+                    const stepNumber = index + 2; // Origin is step 1
                     const isLast = index === workflow.steps.length - 1;
 
-                    // Calculate time in hours
+                    // Calculate time
                     const timeValue = parseInt(step.process_time_value) || 0;
                     const timeUnit = step.process_time_unit || 'days';
                     let stepHours = 0;
 
+                    console.log(`- Parsed Time Value: ${timeValue}`);
+                    console.log(`- Final Time Unit: ${timeUnit}`);
+
                     switch(timeUnit) {
+                        case 'minutes': stepHours = timeValue / 60; break;
                         case 'hours': stepHours = timeValue; break;
                         case 'days': stepHours = timeValue * 24; break;
                         case 'weeks': stepHours = timeValue * 24 * 7; break;
                     }
                     totalHours += stepHours;
+                    console.log(`- Step Hours: ${stepHours}, Total Hours: ${totalHours}`);
 
                     // Track unique departments
                     if (step.department_name) {
@@ -435,7 +436,16 @@
 
                     const departmentName = step.department_name || 'Unknown Department';
                     const departmentHead = step.department_head || 'No head assigned';
-                    const timeDisplay = `${timeValue} ${timeUnit}`;
+
+                    // Format time display with minutes:seconds for values less than 1 day
+                    let timeDisplay = '';
+                    if (timeUnit === 'minutes') {
+                        const mins = Math.floor(timeValue);
+                        const secs = Math.round((timeValue - mins) * 60);
+                        timeDisplay = `${mins}m ${secs}s`;
+                    } else {
+                        timeDisplay = `${timeValue} ${timeUnit}`;
+                    }
 
                     // Build document tags HTML
                     let tagsHTML = '';
@@ -453,8 +463,8 @@
                     timelineHTML += `
                         <div class="flex gap-3">
                             <div class="flex flex-col items-center">
-                                <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-medium flex-shrink-0">
-                                    ${index + 1}
+                                <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
+                                    ${stepNumber}
                                 </div>
                                 ${!isLast ? '<div class="w-0.5 h-full bg-blue-200 my-1"></div>' : ''}
                             </div>
@@ -477,8 +487,8 @@
 
                 timelineContainer.innerHTML = timelineHTML;
 
-                // Update summary
-                document.getElementById('totalStepsCount').textContent = workflow.steps.length;
+                // Update summary (include origin in count)
+                document.getElementById('totalStepsCount').textContent = workflow.steps.length + 1;
                 document.getElementById('totalDepartments').textContent = departmentsSet.size;
                 document.getElementById('totalEstimatedTime').textContent = formatTime(totalHours);
                 document.getElementById('totalDocumentTags').textContent = documentTagsSet.size;
@@ -501,8 +511,68 @@
                     document.getElementById('workflowDescriptionContainer').style.display = 'none';
                 }
 
-                // Steps count and estimated time
-                const stepCount = workflow.steps ? workflow.steps.length : 0;
+                // Classification
+                if (workflow.classification) {
+                    const classificationLabels = @json($classificationLabels);
+                    const classColors = {
+                        'simple': 'bg-green-100 text-green-800 border-green-300',
+                        'complex': 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                        'highly_technical': 'bg-red-100 text-red-800 border-red-300'
+                    };
+                    const color = classColors[workflow.classification] || 'bg-gray-100 text-gray-800 border-gray-300';
+                    const label = classificationLabels[workflow.classification] || workflow.classification;
+
+                    document.getElementById('classificationContainer').style.display = 'block';
+                    document.getElementById('classificationBadge').innerHTML =
+                        `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
+                            <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
+                            ${label}
+                        </span>`;
+                } else {
+                    document.getElementById('classificationContainer').style.display = 'none';
+                }
+
+                // Time Calculation Method
+                if (workflow.time_calculation_method) {
+                    const timeLabels = @json($timeCalculationLabels);
+                    const timeColors = {
+                        'business_days': 'bg-blue-100 text-blue-800 border-blue-300',
+                        'calendar_days': 'bg-purple-100 text-purple-800 border-purple-300',
+                        'working_hours': 'bg-indigo-100 text-indigo-800 border-indigo-300'
+                    };
+                    const timeIcons = {
+                        'business_days': 'briefcase',
+                        'calendar_days': 'calendar',
+                        'working_hours': 'clock'
+                    };
+                    const color = timeColors[workflow.time_calculation_method] || 'bg-gray-100 text-gray-800 border-gray-300';
+                    const icon = timeIcons[workflow.time_calculation_method] || 'clock';
+                    const label = timeLabels[workflow.time_calculation_method] || workflow.time_calculation_method;
+
+                    document.getElementById('timeMethodContainer').style.display = 'block';
+                    document.getElementById('timeMethodBadge').innerHTML =
+                        `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
+                            <i data-lucide="${icon}" class="w-3 h-3 mr-1"></i>
+                            ${label}
+                        </span>`;
+                } else {
+                    document.getElementById('timeMethodContainer').style.display = 'none';
+                }
+
+                // Step Skipping
+                if (workflow.allow_step_skipping) {
+                    document.getElementById('stepSkippingContainer').style.display = 'block';
+                    document.getElementById('stepSkippingBadge').innerHTML =
+                        `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 bg-orange-100 text-orange-800 border-orange-300">
+                            <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
+                            Allowed
+                        </span>`;
+                } else {
+                    document.getElementById('stepSkippingContainer').style.display = 'none';
+                }
+
+                // Steps count and estimated time (include origin as step 1)
+                const stepCount = workflow.steps ? workflow.steps.length + 1 : 1;
                 document.getElementById('sidebarStepCount').textContent = stepCount;
 
                 // Calculate estimated time
@@ -512,6 +582,7 @@
                         const value = parseInt(step.process_time_value) || 0;
                         const unit = step.process_time_unit || 'days';
                         switch(unit) {
+                            case 'minutes': totalHours += value / 60; break;
                             case 'hours': totalHours += value; break;
                             case 'days': totalHours += value * 24; break;
                             case 'weeks': totalHours += value * 24 * 7; break;
@@ -519,21 +590,44 @@
                     });
                 }
                 document.getElementById('estimatedTime').textContent = formatTime(totalHours);
+
+                // Reinitialize lucide icons
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
             }
 
             function formatTime(hours) {
-                if (hours === 0) return '0 hours';
+                if (hours === 0) return '0 seconds';
+
+                const totalMinutes = hours * 60;
+                const totalSeconds = totalMinutes * 60;
 
                 const weeks = Math.floor(hours / (24 * 7));
                 const days = Math.floor((hours % (24 * 7)) / 24);
-                const remainingHours = hours % 24;
+                const remainingHours = Math.floor(hours % 24);
+                const minutes = Math.floor((hours * 60) % 60);
+                const seconds = Math.round((hours * 3600) % 60);
 
-                const parts = [];
-                if (weeks > 0) parts.push(`${weeks} week${weeks !== 1 ? 's' : ''}`);
-                if (days > 0) parts.push(`${days} day${days !== 1 ? 's' : ''}`);
-                if (remainingHours > 0) parts.push(`${remainingHours} hour${remainingHours !== 1 ? 's' : ''}`);
-
-                return parts.join(', ') || '0 hours';
+                // Cascading logic: show the most significant time unit
+                if (days > 0) {
+                    const parts = [];
+                    if (weeks > 0) parts.push(`${weeks} week${weeks !== 1 ? 's' : ''}`);
+                    const daysInWeek = days % 7;
+                    if (daysInWeek > 0 || weeks === 0) parts.push(`${daysInWeek || days} day${(daysInWeek || days) !== 1 ? 's' : ''}`);
+                    if (remainingHours > 0) parts.push(`${remainingHours} hour${remainingHours !== 1 ? 's' : ''}`);
+                    return parts.join(', ');
+                } else if (remainingHours > 0) {
+                    const parts = [`${remainingHours} hour${remainingHours !== 1 ? 's' : ''}`];
+                    if (minutes > 0) parts.push(`${minutes} minute${minutes !== 1 ? 's' : ''}`);
+                    return parts.join(', ');
+                } else if (minutes > 0) {
+                    const parts = [`${minutes} minute${minutes !== 1 ? 's' : ''}`];
+                    if (seconds > 0) parts.push(`${seconds} second${seconds !== 1 ? 's' : ''}`);
+                    return parts.join(', ');
+                } else {
+                    return `${seconds} second${seconds !== 1 ? 's' : ''}`;
+                }
             }
 
             // Update required documents display based on workflow
@@ -753,103 +847,6 @@
                 }
             }
 
-            // Update preview after workflow selection
-            function updatePreview() {
-                const previewSection = document.getElementById('workflowPreview');
-                const stepCountEl = document.getElementById('stepCount');
-
-                if (!currentWorkflowData || !currentWorkflowData.steps || currentWorkflowData.steps.length === 0) {
-                    previewSection.innerHTML = '<p class="text-gray-500 text-center py-4">No workflow steps configured.</p>';
-                    if (stepCountEl) {
-                        stepCountEl.textContent = '0 steps';
-                    }
-                    return;
-                }
-
-                previewSection.innerHTML = '';
-                currentWorkflowData.steps.forEach((step, index) => {
-                    const stepDiv = document.createElement('div');
-                    stepDiv.className = 'flex items-start gap-3 p-3 bg-gray-50 rounded-lg';
-                    const departmentHead = step.department_head ? `
-                    <div class="text-xs text-gray-600">
-                        <i data-lucide="user" class="w-3 h-3 inline"></i> ${step.department_head}
-                    </div>
-                ` : '';
-                    stepDiv.innerHTML = `
-                    <div class="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-sm font-bold">
-                        ${index + 1}
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="font-medium truncate">${step.department_name || 'Unknown Department'}</div>
-                        ${departmentHead}
-                        <div class="text-sm text-gray-500">
-                            Process time: ${step.process_time_value || 0} ${step.process_time_unit || 'days'}
-                        </div>
-                    </div>
-                `;
-                    previewSection.appendChild(stepDiv);
-                });
-
-                // Reinitialize Lucide icons
-                if (typeof lucide !== 'undefined') {
-                    lucide.createIcons();
-                }
-
-                // Update step count
-                if (stepCountEl) {
-                    const count = currentWorkflowData.steps.length;
-                    stepCountEl.textContent = `${count} step${count !== 1 ? 's' : ''}`;
-                }
-
-                updateDepartmentHeadsList();
-            }
-
-            // Update department heads list in sidebar
-            function updateDepartmentHeadsList() {
-                const departmentHeadsList = document.getElementById('departmentHeadsList');
-
-                if (!departmentHeadsList || !currentWorkflowData || !currentWorkflowData.steps) {
-                    return;
-                }
-
-                const uniqueDepartments = new Map();
-                currentWorkflowData.steps.forEach(step => {
-                    if (step.department_id && step.department_name) {
-                        uniqueDepartments.set(step.department_id, {
-                            name: step.department_name,
-                            head: step.department_head || null,
-                            logo: step.department_logo || null
-                        });
-                    }
-                });
-
-                if (uniqueDepartments.size === 0) {
-                    departmentHeadsList.innerHTML = '<span class="text-gray-400">Select a transaction type</span>';
-                } else {
-                    departmentHeadsList.innerHTML = Array.from(uniqueDepartments.values())
-                        .map(dept => {
-                            const headDisplay = dept.head ? `<span class="text-gray-700">${dept.head}</span>` : '<span class="text-gray-400 italic">No head assigned</span>';
-                            const logoHtml = dept.logo ?
-                                `<img src="${dept.logo}" alt="${dept.name}" class="w-6 h-6 rounded-full object-cover flex-shrink-0">` :
-                                `<div class="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center flex-shrink-0"><i data-lucide="user" class="w-3 h-3 text-gray-600"></i></div>`;
-                            return `
-                        <div class="flex items-start gap-2">
-                            ${logoHtml}
-                            <div class="flex-1 min-w-0">
-                                <div class="font-medium text-gray-700">${dept.name}</div>
-                                <div class="text-xs text-gray-500">${headDisplay}</div>
-                            </div>
-                        </div>
-                    `;
-                        }).join('');
-
-                    // Reinitialize Lucide icons
-                    if (typeof lucide !== 'undefined') {
-                        lucide.createIcons();
-                    }
-                }
-            }
-
             // Before form submission
             document.getElementById('createTransactionForm').addEventListener('submit', function(e) {
                 // Simple validation - just ensure we have a workflow selected
@@ -876,5 +873,4 @@
                 }
             });
         </script>
-    @endpush
-@endsection
+@endpush

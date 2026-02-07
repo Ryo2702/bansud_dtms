@@ -160,6 +160,8 @@
                     ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
                     ['label' => 'Document Track #', 'key' => 'transaction_code', 'sortable' => true],
                     ['label' => 'Transaction Type'],
+                    ['label' => 'Classification'],
+                    ['label' => 'Time Method'],
                     ['label' => 'Requester'],
                     ['label' => 'Workflow'],
                     ['label' => 'Status', 'key' => 'status', 'sortable' => true],
@@ -203,6 +205,62 @@
                                 <div class="font-medium text-sm">
                                     {{ $transaction->workflow->transaction_name ?? ($transaction->transactionType->name ?? 'N/A') }}
                                 </div>
+                                @if($transaction->workflow && $transaction->workflow->allow_step_skipping)
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
+                                            <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
+                                            Step Skip
+                                        </span>
+                                    </div>
+                                @endif
+                            </td>
+
+                            {{-- Classification --}}
+                            <td class="px-4 py-3">
+                                @if($transaction->workflow && $transaction->workflow->classification)
+                                    @php
+                                        $classification = $transaction->workflow->classification;
+                                        $classColor = match($classification) {
+                                            'simple' => 'bg-green-100 text-green-800',
+                                            'complex' => 'bg-yellow-100 text-yellow-800',
+                                            'highly_technical' => 'bg-red-100 text-red-800',
+                                            default => 'bg-gray-100 text-gray-800',
+                                        };
+                                    @endphp
+                                    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $classColor }}">
+                                        <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
+                                        {{ $classificationLabels[$classification] ?? ucfirst($classification) }}
+                                    </span>
+                                @else
+                                    <span class="text-sm text-gray-400">-</span>
+                                @endif
+                            </td>
+
+                            {{-- Time Calculation Method --}}
+                            <td class="px-4 py-3">
+                                @if($transaction->workflow && $transaction->workflow->time_calculation_method)
+                                    @php
+                                        $timeMethod = $transaction->workflow->time_calculation_method;
+                                        $timeColor = match($timeMethod) {
+                                            'business_days' => 'bg-blue-100 text-blue-800',
+                                            'calendar_days' => 'bg-purple-100 text-purple-800',
+                                            'working_hours' => 'bg-indigo-100 text-indigo-800',
+                                            default => 'bg-gray-100 text-gray-800',
+                                        };
+                                        $timeIcon = match($timeMethod) {
+                                            'business_days' => 'briefcase',
+                                            'calendar_days' => 'calendar',
+                                            'working_hours' => 'clock',
+                                            default => 'clock',
+                                        };
+                                    @endphp
+                                    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $timeColor }}">
+                                        <i data-lucide="{{ $timeIcon }}" class="w-3 h-3 mr-1"></i>
+                                        {{ $timeCalculationLabels[$timeMethod] ?? ucwords(str_replace('_', ' ', $timeMethod)) }}
+                                    </span>
+                                @else
+                                    <span class="text-sm text-gray-400">-</span>
+                                @endif
                             </td>
 
                             {{-- Requested By --}}
@@ -465,21 +523,28 @@
                                                                        $currentReviewer->received_status === 'pending' &&
                                                                        $transaction->transaction_status === 'in_progress';
 
-                                            $showReminder = $isBeyondProcessing || $isNotReceivedByOrigin || $isNotReceivedByReviewer;
+                                            // Check if overdue AND already received by reviewer
+                                            $isOverdueAndReceived = $isBeyondProcessing && $currentReviewer && $currentReviewer->received_status === 'received';
 
-                                            // Determine reminder type for frontend
+                                            $showReminder = $isNotReceivedByOrigin || $isNotReceivedByReviewer || $isOverdueAndReceived;
+
+                                            // Determine reminder type for frontend - prioritize not-received over overdue
                                             $reminderType = 'false';
-                                            if ($isNotReceivedByReviewer) {
-                                                $reminderType = "'reviewer'";
-                                            } elseif ($isNotReceivedByOrigin) {
+                                            $showOverdue = 'false';
+                                            if ($isNotReceivedByOrigin) {
                                                 $reminderType = "'origin'";
+                                            } elseif ($isNotReceivedByReviewer) {
+                                                $reminderType = "'reviewer'";
+                                            } elseif ($isOverdueAndReceived) {
+                                                $reminderType = 'false';
+                                                $showOverdue = 'true';
                                             }
                                         @endphp
 
                                         @if ($showReminder)
                                             <button type="button"
-                                                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $isBeyondProcessing ? 'true' : 'false' }}, {{ $reminderType }})"
-                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $isBeyondProcessing ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
+                                                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue }}, {{ $reminderType }})"
+                                                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue === 'true' ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
                                                     title="Send Reminder">
                                                 <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
                                                 Reminder
@@ -508,7 +573,7 @@
                     <i data-lucide="package-check" class="w-10 h-10 text-green-600"></i>
                 </div>
                 <div>
-                    <h4 class="text-sm font-semibold text-green-900">Confirm Receipt</h4>
+                    <h4 class="text-sm font-semibold text-green-900">Confirm Recieved</h4>
                     <p class="text-sm text-green-700 mt-1">Are you sure you want to confirm that you have received this transaction?</p>
                 </div>
             </div>
@@ -616,32 +681,21 @@
             }
         }
 
-        function openReminderModal(transactionId, transactionCode, isBeyondProcessing, isNotReceived) {
+        function openReminderModal(transactionId, transactionCode, isOverdueAndReceived, isNotReceived) {
             // Update modal content
             document.getElementById('reminderModalTransactionCode').textContent = transactionCode;
 
             // Build reasons HTML
             let reasonsHtml = '<div class="space-y-2">';
 
-            if (isBeyondProcessing) {
-                reasonsHtml += `
-                    <div class="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"></i>
-                        <div>
-                            <p class="text-sm font-semibold text-red-900">Beyond Processing Time</p>
-                            <p class="text-xs text-red-700 mt-1">This transaction has exceeded its due date and requires immediate attention.</p>
-                        </div>
-                    </div>
-                `;
-            }
-
+            // Priority order: origin not received, reviewer not received, then overdue (if received)
             if (isNotReceived === 'reviewer') {
                 reasonsHtml += `
                     <div class="flex items-start gap-2 p-3 bg-orange-50 border border-orange-200 rounded-lg">
                         <i data-lucide="inbox" class="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0"></i>
                         <div>
                             <p class="text-sm font-semibold text-orange-900">Not Received by Reviewer</p>
-                            <p class="text-xs text-orange-700 mt-1">The current reviewer has not yet acknowledged receipt of this transaction.</p>
+                            <p class="text-xs text-orange-700 mt-1">Reminder will be sent to the current reviewer to check and confirm if they have received this transaction.</p>
                         </div>
                     </div>
                 `;
@@ -654,6 +708,19 @@
                         <div>
                             <p class="text-sm font-semibold text-yellow-900">Not Yet Received by Origin</p>
                             <p class="text-xs text-yellow-700 mt-1">The transaction has been completed but not yet confirmed as received by the origin department.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Only show overdue if reviewer has already received it
+            if (isOverdueAndReceived) {
+                reasonsHtml += `
+                    <div class="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"></i>
+                        <div>
+                            <p class="text-sm font-semibold text-red-900">Beyond Processing Time</p>
+                            <p class="text-xs text-red-700 mt-1">This transaction has exceeded its due date and requires immediate attention.</p>
                         </div>
                     </div>
                 `;

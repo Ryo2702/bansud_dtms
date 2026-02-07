@@ -376,6 +376,72 @@
                             </dd>
                         </div>
 
+                        {{-- Classification --}}
+                        <div>
+                            <dt class="text-sm text-gray-500">Classification</dt>
+                            <dd>
+                                @if($transaction->workflow && $transaction->workflow->classification)
+                                    @php
+                                        $classification = $transaction->workflow->classification;
+                                        $classColor = match($classification) {
+                                            'simple' => 'bg-green-100 text-green-800 border-green-300',
+                                            'complex' => 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                                            'highly_technical' => 'bg-red-100 text-red-800 border-red-300',
+                                            default => 'bg-gray-100 text-gray-800 border-gray-300',
+                                        };
+                                    @endphp
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border-2 {{ $classColor }}">
+                                        <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
+                                        {{ $classificationLabels[$classification] ?? ucfirst($classification) }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">N/A</span>
+                                @endif
+                            </dd>
+                        </div>
+
+                        {{-- Time Calculation Method --}}
+                        <div>
+                            <dt class="text-sm text-gray-500">Time Calculation Method</dt>
+                            <dd>
+                                @if($transaction->workflow && $transaction->workflow->time_calculation_method)
+                                    @php
+                                        $timeMethod = $transaction->workflow->time_calculation_method;
+                                        $timeColor = match($timeMethod) {
+                                            'business_days' => 'bg-blue-100 text-blue-800 border-blue-300',
+                                            'calendar_days' => 'bg-purple-100 text-purple-800 border-purple-300',
+                                            'working_hours' => 'bg-indigo-100 text-indigo-800 border-indigo-300',
+                                            default => 'bg-gray-100 text-gray-800 border-gray-300',
+                                        };
+                                    @endphp
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border-2 {{ $timeColor }}">
+                                        <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
+                                        {{ $timeCalculationLabels[$timeMethod] ?? ucwords(str_replace('_', ' ', $timeMethod)) }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">N/A</span>
+                                @endif
+                            </dd>
+                        </div>
+
+                        {{-- Step Skipping --}}
+                        @if($transaction->workflow && $transaction->workflow->allow_step_skipping)
+                            <div class="md:col-span-2">
+                                <dt class="text-sm text-gray-500">Step Skipping</dt>
+                                <dd>
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border-2 border-orange-300">
+                                        <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
+                                        Step Skipping Allowed
+                                    </span>
+                                    @if($transaction->workflow->skip_reason)
+                                        <span class="text-xs text-gray-600 ml-2">
+                                            ({{ $transaction->workflow->skip_reason }})
+                                        </span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
+
                         {{-- Divider --}}
                         <div class="md:col-span-2 border-t border-gray-200 my-2"></div>
 
@@ -795,9 +861,6 @@
                             </div>
                         </div>
                     @endif
-                                            </div>
-                                        </div>
-                                    @endif
 
                                     {{-- Remarks --}}
                                     @if ($approval->remarks)
@@ -910,6 +973,16 @@
                             </div>
                         </div>
                     @endif
+
+                                    {{-- Rejection Reason --}}
+                                    @if ($rejection->rejection_reason)
+                                        <div class="space-y-2">
+                                            @if ($rejection->rejection_reason_category)
+                                                <div class="text-xs text-gray-500 font-semibold">REJECTION CATEGORY</div>
+                                                <div class="mb-2">
+                                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
+                                                        <i data-lucide="tag" class="w-3 h-3 mr-1"></i>
+                                                        {{ ucwords(str_replace('_', ' ', $rejection->rejection_reason_category)) }}
                                                     </span>
                                                 </div>
                                             @endif

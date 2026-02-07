@@ -7,6 +7,7 @@ use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Helpers\NotificationHelper;
+use App\Services\ProcessingTimeService;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -14,7 +15,8 @@ class TrasactionService
 {
 
     public function __construct(
-        protected WorkflowEngineService $workflowEngine
+        protected WorkflowEngineService $workflowEngine,
+        protected ProcessingTimeService $processingTimeService
     ) {}
 
     //paginated transaction with filters
@@ -377,14 +379,22 @@ class TrasactionService
             'cancel' => 'cancelled',
         ];
 
+        // Record processing time when action is taken
+        $this->processingTimeService->recordActionTaken($currentReviewer, $action);
+
         $currentReviewer->update([
             'status' => $statusMap[$action] ?? 'pending',
             'reviewed_at' => Carbon::now(),
             'rejection_reason' => $action === 'reject' ? $remarks : null,
         ]);
 
-        // Update overall processing status after action
-        $transaction->fresh()->updateOverallProcessingStatus();
+        // If rejecting/returning, pause the processing time
+        if (in_array($action, ['reject', 'resubmit'])) {
+            $this->processingTimeService->pauseProcessing($currentReviewer, 'returned_for_revision');
+        }
+
+        // Update transaction's overall processing status
+        $this->processingTimeService->updateTransactionProcessingTime($transaction->fresh());
     }
 
     protected function calculateDueDate(array $step)

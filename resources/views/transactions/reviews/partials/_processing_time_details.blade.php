@@ -1,0 +1,180 @@
+{{-- Processing Time Details Component --}}
+@if($reviewer->original_started_processing_at || $reviewer->started_processing_at)
+<div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+    <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="timer" class="w-5 h-5 text-blue-600"></i>
+        <h4 class="font-semibold text-blue-900">Processing Time Tracking</h4>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {{-- Original Start Time (Never Reset) --}}
+        @if($reviewer->original_started_processing_at)
+        <div class="bg-white rounded p-3 border border-blue-100">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="play-circle" class="w-3 h-3"></i>
+                First Started Processing
+            </dt>
+            <dd class="font-medium text-sm">
+                {{ $reviewer->original_started_processing_at->format('M d, Y h:i A') }}
+            </dd>
+            <div class="text-xs text-gray-400 mt-1">
+                {{ $reviewer->original_started_processing_at->diffForHumans() }}
+            </div>
+        </div>
+        @endif
+
+        {{-- Current Session Start --}}
+        @if($reviewer->started_processing_at && $reviewer->is_processing_paused === false)
+        <div class="bg-white rounded p-3 border border-blue-100">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="clock" class="w-3 h-3"></i>
+                Current Session Started
+            </dt>
+            <dd class="font-medium text-sm">
+                {{ $reviewer->started_processing_at->format('M d, Y h:i A') }}
+            </dd>
+            <div class="text-xs text-gray-400 mt-1">
+                {{ $reviewer->started_processing_at->diffForHumans() }}
+            </div>
+        </div>
+        @endif
+
+        {{-- Accumulated Work Time --}}
+        @if($reviewer->accumulated_processing_minutes > 0)
+        <div class="bg-white rounded p-3 border border-blue-100">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="briefcase" class="w-3 h-3"></i>
+                Accumulated Work Time
+            </dt>
+            <dd class="font-bold text-lg text-blue-600">
+                @php
+                    $hours = floor($reviewer->accumulated_processing_minutes / 60);
+                    $minutes = $reviewer->accumulated_processing_minutes % 60;
+                @endphp
+                @if($hours > 0)
+                    {{ $hours }}h {{ $minutes }}m
+                @else
+                    {{ $minutes }}m
+                @endif
+            </dd>
+            <div class="text-xs text-gray-400 mt-1">
+                Time spent working before any returns
+            </div>
+        </div>
+        @endif
+
+        {{-- Paused Time --}}
+        @if($reviewer->total_paused_minutes > 0)
+        <div class="bg-white rounded p-3 border border-yellow-100">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="pause-circle" class="w-3 h-3"></i>
+                Total Paused Time
+            </dt>
+            <dd class="font-bold text-lg text-yellow-600">
+                @php
+                    $pausedHours = floor($reviewer->total_paused_minutes / 60);
+                    $pausedMinutes = $reviewer->total_paused_minutes % 60;
+                @endphp
+                @if($pausedHours > 0)
+                    {{ $pausedHours }}h {{ $pausedMinutes }}m
+                @else
+                    {{ $pausedMinutes }}m
+                @endif
+            </dd>
+            <div class="text-xs text-gray-400 mt-1">
+                Time waiting for resubmissions ({{ $reviewer->pause_count }} pauses)
+            </div>
+        </div>
+        @endif
+
+        {{-- Effective Processing Time --}}
+        @if($reviewer->actual_processing_minutes)
+        <div class="bg-white rounded p-3 border border-green-100">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="zap" class="w-3 h-3"></i>
+                Effective Processing Time
+            </dt>
+            <dd class="font-bold text-lg {{ $reviewer->processing_time_status === 'on_time' ? 'text-green-600' : 'text-red-600' }}">
+                {{ $reviewer->getFormattedProcessingTime() }}
+            </dd>
+            <div class="flex items-center gap-2 mt-1">
+                <span class="badge {{ $reviewer->getProcessingTimeBadgeClass() }} text-xs">
+                    {{ $reviewer->getProcessingTimeLabel() }}
+                </span>
+                <span class="text-xs text-gray-400">
+                    Expected: {{ $reviewer->expected_processing_minutes ?? 30 }}m
+                </span>
+            </div>
+        </div>
+        @endif
+
+        {{-- Paused Status --}}
+        @if($reviewer->is_processing_paused)
+        <div class="col-span-full bg-yellow-50 rounded p-3 border border-yellow-200">
+            <div class="flex items-center gap-2">
+                <i data-lucide="pause" class="w-4 h-4 text-yellow-600"></i>
+                <div class="flex-1">
+                    <div class="font-semibold text-yellow-900">Processing Paused</div>
+                    <div class="text-sm text-yellow-700">
+                        Timer paused
+                        @if($reviewer->processing_paused_at)
+                            since {{ $reviewer->processing_paused_at->format('M d, Y h:i A') }}
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        {{-- Returned Before --}}
+        @if($reviewer->has_been_returned)
+        <div class="col-span-full bg-orange-50 rounded p-3 border border-orange-200">
+            <div class="flex items-center gap-2">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-orange-600"></i>
+                <div class="flex-1">
+                    <div class="font-semibold text-orange-900">Previously Returned</div>
+                    <div class="text-sm text-orange-700">
+                        This transaction was returned for corrections before
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+    </div>
+
+    {{-- Pause History --}}
+    @if($reviewer->pause_history && count($reviewer->pause_history) > 0)
+    <div class="mt-4 pt-4 border-t border-blue-200">
+        <button type="button" onclick="document.getElementById('pause-history-{{ $reviewer->id }}').classList.toggle('hidden')"
+            class="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1">
+            <i data-lucide="history" class="w-3 h-3"></i>
+            View Pause History ({{ count($reviewer->pause_history) }} pauses)
+        </button>
+        <div id="pause-history-{{ $reviewer->id }}" class="hidden mt-2 space-y-2">
+            @foreach($reviewer->pause_history as $index => $pause)
+            <div class="text-xs bg-white rounded p-2 border border-gray-200">
+                <div class="flex items-center justify-between">
+                    <span class="font-semibold">Pause #{{ $index + 1 }}</span>
+                    @if(isset($pause['duration_minutes']))
+                    <span class="badge badge-sm">{{ $pause['duration_minutes'] }}m</span>
+                    @endif
+                </div>
+                <div class="text-gray-600 mt-1">
+                    <div>Paused: {{ \Carbon\Carbon::parse($pause['paused_at'])->format('M d, Y h:i A') }}</div>
+                    @if(isset($pause['resumed_at']))
+                    <div>Resumed: {{ \Carbon\Carbon::parse($pause['resumed_at'])->format('M d, Y h:i A') }}</div>
+                    @endif
+                    @if(isset($pause['reason']))
+                    <div class="italic">Reason: {{ $pause['reason'] }}</div>
+                    @endif
+                    @if(isset($pause['accumulated_at_pause']))
+                    <div>Work done before pause: {{ $pause['accumulated_at_pause'] }}m</div>
+                    @endif
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+</div>
+@endif

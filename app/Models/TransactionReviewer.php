@@ -32,6 +32,9 @@ class TransactionReviewer extends Model
         'expected_processing_minutes',
         'actual_processing_minutes',
         'processing_time_status',
+        'original_started_processing_at',
+        'accumulated_processing_minutes',
+        'has_been_returned',
         'was_skipped',
         'skipped_by',
         'skipped_at',
@@ -65,6 +68,7 @@ class TransactionReviewer extends Model
         'received_at' => 'datetime',
         'started_processing_at' => 'datetime',
         'action_taken_at' => 'datetime',
+        'original_started_processing_at' => 'datetime',
         'skipped_at' => 'datetime',
         'returned_at' => 'datetime',
         'post_completion_requested_at' => 'datetime',
@@ -73,6 +77,7 @@ class TransactionReviewer extends Model
         'overdue_at' => 'datetime',
         'expected_processing_minutes' => 'integer',
         'actual_processing_minutes' => 'integer',
+        'accumulated_processing_minutes' => 'integer',
         'total_paused_minutes' => 'integer',
         'pause_count' => 'integer',
         'returned_to_step' => 'integer',
@@ -81,6 +86,7 @@ class TransactionReviewer extends Model
         'returned_after_skip' => 'boolean',
         'is_post_completion_return' => 'boolean',
         'is_processing_paused' => 'boolean',
+        'has_been_returned' => 'boolean',
         'pause_history' => 'array',
     ];
 
@@ -342,6 +348,7 @@ class TransactionReviewer extends Model
 
     /**
      * Pause processing timer
+     * @deprecated Use ProcessingTimeService->pauseProcessing() instead
      */
     public function pauseProcessing(): void
     {
@@ -365,6 +372,7 @@ class TransactionReviewer extends Model
 
     /**
      * Resume processing timer
+     * @deprecated Use ProcessingTimeService->resumeProcessing() instead
      */
     public function resumeProcessing(): void
     {

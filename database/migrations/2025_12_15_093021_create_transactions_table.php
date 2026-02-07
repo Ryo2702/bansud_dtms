@@ -92,6 +92,12 @@ return new class extends Migration
             $table->integer('actual_processing_minutes')->nullable(); // Calculated: action_taken_at - started_processing_at
             $table->enum('processing_time_status', ['on_time', 'beyond_processing', 'overdue'])->nullable();
 
+            // Track original start time (never reset)
+            $table->timestamp('original_started_processing_at')->nullable(); // First time reviewer started
+            $table->integer('accumulated_processing_minutes')->default(0); // Time spent before any returns
+            $table->boolean('has_been_returned')->default(false); // Track if this step was returned
+
+
             // Skip tracking with categories
             $table->boolean('was_skipped')->default(false);
             $table->foreignId('skipped_by')->nullable()->constrained('users');

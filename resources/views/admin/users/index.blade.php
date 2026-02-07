@@ -4,7 +4,7 @@
 <div class="mx-auto px-4 py-8">
     <!-- Header -->
     <div class="flex justify-between items-center mb-6">
-        <h1 class="text-3xl font-bold">User Management</h1>
+        <h1 class="text-3xl font-bold">Heads Account</h1>
         <button onclick="openCreateModal()" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-150">
             <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add New User
         </button>
@@ -12,7 +12,7 @@
 
     <!-- Filters Component -->
     <x-filter-section
-        title="User Filters"
+        title="Head Filters"
         :filters="[
             [
                 'label' => 'Sort By',

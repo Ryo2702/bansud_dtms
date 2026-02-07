@@ -9,6 +9,8 @@ use App\Models\TransactionLog;
 use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\Transaction\WorkflowEngineService;
+use App\Services\Transaction\ReviewerActionService;
+use App\Services\ProcessingTimeService;
 use App\Services\TimeCalculationService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -16,10 +18,17 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class TransactionReviewerController extends Controller
 {
     protected WorkflowEngineService $workflowEngine;
+    protected ReviewerActionService $reviewerActionService;
+    protected ProcessingTimeService $processingTimeService;
 
-    public function __construct(WorkflowEngineService $workflowEngine)
-    {
+    public function __construct(
+        WorkflowEngineService $workflowEngine,
+        ReviewerActionService $reviewerActionService,
+        ProcessingTimeService $processingTimeService
+    ) {
         $this->workflowEngine = $workflowEngine;
+        $this->reviewerActionService = $reviewerActionService;
+        $this->processingTimeService = $processingTimeService;
     }
 
     /**
@@ -407,44 +416,22 @@ class TransactionReviewerController extends Controller
             $documentAttachments = array_merge($documentAttachments, array_filter($otherDocs));
         }
 
-        // Calculate processing time and status
-        $actionTakenAt = now();
-        $actualProcessingMinutes = null;
-        $processingTimeStatus = null;
-
-        if ($reviewer->started_processing_at) {
-            $workflow = $reviewer->transaction->workflow;
-
-            // Use workflow's time calculation method
-            $actualProcessingMinutes = $workflow->calculateProcessingMinutes(
-                $reviewer->started_processing_at,
-                $actionTakenAt
-            );
-
-            $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
-
-            // Simplified status determination: on_time or overdue
-            $processingTimeStatus = TimeCalculationService::determineStatus(
-                $actualProcessingMinutes,
-                $expectedMinutes
-            );
-        }
+        // Use ProcessingTimeService to record action taken
+        // This will calculate processing time properly using accumulated time
+        $this->processingTimeService->recordActionTaken($reviewer, 'approve');
 
         // Update the reviewer record
         $reviewer->update([
             'status' => 'approved',
             'approve_type' => $validated['approve_type'],
             'reviewed_at' => now(),
-            'action_taken_at' => $actionTakenAt,
-            'actual_processing_minutes' => $actualProcessingMinutes,
-            'processing_time_status' => $processingTimeStatus,
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
         $transaction = $reviewer->transaction;
 
-        // Update transaction's overall processing status
-        $transaction->updateOverallProcessingStatus();
+        // Update transaction's overall processing status using ProcessingTimeService
+        $this->processingTimeService->updateTransactionProcessingTime($transaction);
 
         // Execute the workflow action to move to next department
         try {
@@ -666,46 +653,26 @@ class TransactionReviewerController extends Controller
             'resubmission_deadline' => 'nullable|date|after:today',
         ]);
 
-        // Calculate processing time and status
-        $actionTakenAt = now();
-        $actualProcessingMinutes = null;
-        $processingTimeStatus = null;
-
-        if ($reviewer->started_processing_at) {
-            $workflow = $reviewer->transaction->workflow;
-
-            // Use workflow's time calculation method
-            $actualProcessingMinutes = $workflow->calculateProcessingMinutes(
-                $reviewer->started_processing_at,
-                $actionTakenAt
-            );
-
-            $expectedMinutes = $reviewer->expected_processing_minutes ?? 30;
-
-            // Simplified status determination: on_time or overdue
-            $processingTimeStatus = TimeCalculationService::determineStatus(
-                $actualProcessingMinutes,
-                $expectedMinutes
-            );
-        }
+        // Use ProcessingTimeService to record action taken and pause processing
+        $this->processingTimeService->recordActionTaken($reviewer, 'reject');
 
         // Update the reviewer record with resubmission details
         $reviewer->update([
             'status' => 're_submit',
             'approve_type' => $validated['approve_type'],
             'reviewed_at' => now(),
-            'action_taken_at' => $actionTakenAt,
-            'actual_processing_minutes' => $actualProcessingMinutes,
-            'processing_time_status' => $processingTimeStatus,
             'rejection_reason' => $validated['rejection_reason'],
             'rejection_reason_category' => $validated['rejection_reason_category'],
             'resubmission_deadline' => $validated['resubmission_deadline'] ?? null,
         ]);
 
+        // Pause processing time for this reviewer since transaction is being returned
+        $this->processingTimeService->pauseProcessing($reviewer, 'returned_for_resubmission');
+
         $transaction = $reviewer->transaction;
 
-        // Update transaction's overall processing status
-        $transaction->updateOverallProcessingStatus();
+        // Update transaction's overall processing status using ProcessingTimeService
+        $this->processingTimeService->updateTransactionProcessingTime($transaction);
 
         // Send notification when transaction is returned for resubmission
         NotificationHelper::notifyTransactionRejected(
@@ -958,6 +925,11 @@ class TransactionReviewerController extends Controller
             return back()->with('error', 'You can only receive transactions assigned to your department.');
         }
 
+        // Check if review is still pending (works for both first submission and resubmissions)
+        if ($reviewer->status !== 'pending') {
+            return back()->with('error', 'This review has already been processed.');
+        }
+
         $validated = $request->validate([
             'received_status' => 'required|in:received,not_received',
             'receive_type' => 'nullable|in:myself,staff',
@@ -999,16 +971,8 @@ class TransactionReviewerController extends Controller
             }
         }
 
-        $updates = [
-            'received_status' => $validated['received_status'],
-            'received_by' => $receivedBy,
-            'received_by_staff_id' => $receivedByStaffId,
-            'received_at' => now(),
-        ];
-
-        // Get expected processing time from workflow (but don't start timer yet)
+        // Get expected processing time from workflow step configuration
         if ($validated['received_status'] === 'received' && $currentStep) {
-            // Calculate expected processing time in minutes from step configuration
             $processTimeValue = $currentStep['process_time_value'] ?? 3;
             $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
 
@@ -1020,38 +984,41 @@ class TransactionReviewerController extends Controller
                 default => $processTimeValue * 60 * 24,
             };
 
-            $updates['expected_processing_minutes'] = $expectedMinutes;
-            $updates['due_date'] = $this->calculateDueDate(
-                $processTimeValue,
-                $processTimeUnit,
-                $updates['received_at']
-            );
-            $updates['is_overdue'] = false;
-            // Note: started_processing_at will be set when reviewer actually opens the review page
+            $reviewer->update([
+                'expected_processing_minutes' => $expectedMinutes,
+                'due_date' => $this->calculateDueDate(
+                    $processTimeValue,
+                    $processTimeUnit,
+                    now()
+                ),
+                'is_overdue' => false,
+            ]);
         }
 
-        $reviewer->update($updates);
-
-        // Check if this reviewer was previously paused (due to returning transaction to previous step)
-        // If so, resume the processing timer
-        if ($validated['received_status'] === 'received' && $reviewer->is_processing_paused) {
-            $reviewer->resumeProcessing();
-        }
-
-        // Send notification when transaction is received
+        // Use ReviewerActionService to handle receiving
+        $receivingUser = User::find($receivedBy);
         if ($validated['received_status'] === 'received') {
-            $notifyUser = User::find($receivedBy);
-            if ($notifyUser) {
-                NotificationHelper::notifyTransactionReceived($transaction, $notifyUser);
+            $this->reviewerActionService->markAsReceived($reviewer, $receivingUser);
+
+            // Send notification
+            if ($receivingUser) {
+                NotificationHelper::notifyTransactionReceived($transaction, $receivingUser);
             }
+        } else {
+            $this->reviewerActionService->markAsNotReceived($reviewer, $receivingUser);
         }
 
-        $receiverName = $receivedBy === $user->id ? 'you' : User::find($receivedBy)->name ?? 'the selected staff';
+        // Update staff ID if assigned
+        if ($receivedByStaffId) {
+            $reviewer->update(['received_by_staff_id' => $receivedByStaffId]);
+        }
+
+        $receiverName = $receivedBy === $user->id ? 'you' : (User::find($receivedBy)->name ?? 'the selected staff');
         $message = $validated['received_status'] === 'received'
             ? "Transaction marked as received by {$receiverName} successfully."
             : 'Transaction marked as not received.';
 
-        return back()->with('success', $message);
+        return redirect()->route('transactions.reviews.index')->with('success', $message);
     }
 
     /**
@@ -1161,8 +1128,12 @@ class TransactionReviewerController extends Controller
             return back()->with('error', 'This action is only available for resubmissions.');
         }
 
-        // Mark as received and ready for review
         $transaction = $reviewer->transaction;
+
+        // Use ReviewerActionService to handle resubmission
+        $this->reviewerActionService->handleResubmission($reviewer);
+
+        // Mark as received and get expected processing time
         $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
         $currentStepIndex = max(0, ($transaction->current_workflow_step ?? 1) - 1);
         $currentStep = $steps[$currentStepIndex] ?? null;
@@ -1171,12 +1142,10 @@ class TransactionReviewerController extends Controller
             'received_status' => 'received',
             'received_by' => $user->id,
             'received_at' => now(),
-            'started_processing_at' => now(),
         ];
 
         // Get expected processing time from current step
         if ($currentStep) {
-            // Calculate expected processing time in minutes from step configuration
             $processTimeValue = $currentStep['process_time_value'] ?? 3;
             $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
 
@@ -1192,7 +1161,7 @@ class TransactionReviewerController extends Controller
             $updates['due_date'] = $this->calculateDueDate(
                 $processTimeValue,
                 $processTimeUnit,
-                $updates['received_at']
+                now()
             );
             $updates['is_overdue'] = false;
         }
@@ -1257,6 +1226,11 @@ class TransactionReviewerController extends Controller
             'skip_reason' => $validated['skip_reason'],
             'skip_category' => $validated['skip_category'],
         ]);
+
+        // Pause processing time for this reviewer since step is being skipped
+        if ($reviewer->started_processing_at) {
+            $reviewer->pauseProcessing();
+        }
 
         // Move to next step
         $transaction->increment('current_workflow_step');

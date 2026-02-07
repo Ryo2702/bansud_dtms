@@ -1,10 +1,10 @@
 @auth
-    <div class="flex flex-col h-full bg-white shadow-lg sidebar-border">
+    <div class="flex flex-col h-full bg-dtms-bg shadow-lg sidebar-border">
         <!-- Header -->
         <div class="flex items-center justify-between p-4 text-white sidebar-header">
             <div class="flex items-center space-x-3">
                 <div>
-                    <h1 class="text-sm font-bold tracking-wide">DOCTRAMS</h1>
+                    <h1 class="text-sm font-bold tracking-wide">DTMS</h1>
                     <p class="text-xs text-white/80">Document Tracking Management System</p>
                 </div>
             </div>
@@ -94,7 +94,7 @@
                             @endphp
                             @if ($adminTransactionsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold bg-dtms-accent text-white rounded-full shadow-sm">{{ $adminTransactionsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $adminTransactionsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -114,7 +114,7 @@
                             @endphp
                             @if ($adminReviewsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold bg-dtms-accent text-white rounded-full shadow-sm">{{ $adminReviewsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $adminReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -190,7 +190,7 @@
                             @endphp
                             @if ($myTransactionsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold bg-dtms-accent text-white rounded-full shadow-sm">{{ $myTransactionsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $myTransactionsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -211,7 +211,7 @@
                             @endphp
                             @if ($unreadReviewsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold bg-dtms-accent text-white rounded-full shadow-sm">{{ $unreadReviewsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $unreadReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
