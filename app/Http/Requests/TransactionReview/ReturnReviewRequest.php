@@ -4,7 +4,7 @@ namespace App\Http\Requests\TransactionReview;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class RejectReviewRequest extends FormRequest
+class ReturnReviewRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -21,8 +21,8 @@ class RejectReviewRequest extends FormRequest
     {
         return [
             'approve_type' => 'required|in:return_revision,resubmit',
-            'rejection_reason' => 'nullable|string|max:1000',
-            'rejection_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
+            'return_reason' => 'nullable|string|max:1000',
+            'return_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
             'resubmission_deadline' => 'nullable|date|after:today',
         ];
     }
@@ -33,9 +33,9 @@ class RejectReviewRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'approve_type' => 'rejection type',
-            'rejection_reason' => 'rejection reason',
-            'rejection_reason_category' => 'rejection category',
+            'approve_type' => 'return type',
+            'return_reason' => 'return reason',
+            'return_reason_category' => 'return category',
             'resubmission_deadline' => 'resubmission deadline',
         ];
     }
@@ -46,11 +46,11 @@ class RejectReviewRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'approve_type.required' => 'Please select a rejection type.',
-            'approve_type.in' => 'The selected rejection type is invalid.',
-            'rejection_reason.max' => 'Rejection reason cannot exceed 1000 characters.',
-            'rejection_reason_category.required' => 'Please select a rejection category.',
-            'rejection_reason_category.in' => 'The selected rejection category is invalid.',
+            'approve_type.required' => 'Please select a return type.',
+            'approve_type.in' => 'The selected return type is invalid.',
+            'return_reason.max' => 'Return reason cannot exceed 1000 characters.',
+            'return_reason_category.required' => 'Please select a return category.',
+            'return_reason_category.in' => 'The selected return category is invalid.',
             'resubmission_deadline.after' => 'Resubmission deadline must be a future date.',
         ];
     }

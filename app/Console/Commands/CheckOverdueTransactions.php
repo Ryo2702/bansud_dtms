@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Transaction;
 use App\Helpers\NotificationHelper;
+use App\Services\TimeController;
 use Illuminate\Console\Command;
 use Carbon\Carbon;
 
@@ -40,7 +41,7 @@ class CheckOverdueTransactions extends Command
 
         foreach ($transactions as $transaction) {
             // Check if transaction is overdue
-            if ($transaction->due_date && $transaction->due_date->isPast()) {
+            if ($transaction->due_date && is_past($transaction->due_date)) {
                 $this->line("Transaction {$transaction->transaction_code} is beyond time processing");
                 $overdueCount++;
 
@@ -58,7 +59,7 @@ class CheckOverdueTransactions extends Command
                         $existingNotification = \App\Models\Notification::where('user_id', $reviewerUser->id)
                             ->where('transaction_id', $transaction->id)
                             ->where('type', 'overdue')
-                            ->where('created_at', '>=', Carbon::now()->subDay())
+                            ->where('created_at', '>=', TimeController::now()->subDay())
                             ->first();
 
                         if (!$existingNotification) {

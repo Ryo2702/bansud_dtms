@@ -36,7 +36,7 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
                         <input type="text" name="search" value="{{ request('search') }}"
-                            placeholder="Transaction code, purpose, subject..."
+                            placeholder="Document tracking number, purpose, subject..."
                             class="input input-bordered w-full">
                     </div>
 
@@ -69,9 +69,9 @@
         </x-card>
 
         {{-- Transactions Table --}}
-        <x-data-table 
+        <x-data-table
             :headers="['Code', 'Type', 'Purpose', 'Department', 'Created By', 'Status', 'Completed/Cancelled At', 'Actions']"
-            :sortableFields="[]" 
+            :sortableFields="[]"
             :paginator="$transactions">
 
             @forelse ($transactions as $transaction)
@@ -109,13 +109,13 @@
                     </td>
                     <td class="px-4 py-3">
                         <div class="flex gap-2">
-                            <a href="{{ route('transactions.show', $transaction) }}" 
-                                class="btn btn-sm btn-ghost" 
+                            <a href="{{ route('transactions.show', $transaction) }}"
+                                class="btn btn-sm btn-ghost"
                                 title="View Details">
                                 <i data-lucide="eye" class="w-4 h-4"></i>
                             </a>
-                            <a href="{{ route('transactions.history', $transaction) }}" 
-                                class="btn btn-sm btn-ghost" 
+                            <a href="{{ route('transactions.history', $transaction) }}"
+                                class="btn btn-sm btn-ghost"
                                 title="View History">
                                 <i data-lucide="history" class="w-4 h-4"></i>
                             </a>

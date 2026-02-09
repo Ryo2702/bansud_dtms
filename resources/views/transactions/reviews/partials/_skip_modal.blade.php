@@ -48,29 +48,22 @@
                     </label>
                     <select name="skip_category" class="select select-bordered" required>
                         <option value="">Select reason category</option>
-                        <option value="urgent_priority">🚨 Urgent Priority - Expedite processing</option>
-                        <option value="reviewer_unavailable">👤 Reviewer Unavailable - On leave/meeting</option>
-                        <option value="not_applicable">➖ Not Applicable - Step not needed</option>
-                        <option value="emergency_bypass">⚡ Emergency Bypass - Critical situation</option>
-                        <option value="delegated_authority">🔐 Delegated Authority - Authority delegated</option>
-                        <option value="technical_issue">🔧 Technical Issue - System problem</option>
-                        <option value="pre_approved">✅ Pre-approved - Management approval</option>
-                        <option value="duplicate_review">📋 Duplicate Review - Already reviewed</option>
-                        <option value="temporary_skip">⏭️ Temporary Skip - Will return later</option>
-                        <option value="other">📝 Other - Specify in reason</option>
+                        <option value="reviewer_unavailable">Reviewer Unavailable - On leave/meeting</option>
+                        <option value="emergency_bypass"> Emergency Bypass - Critical situation</option>
+                        <option value="pre_approved">Pre-approved - Management approval</option>
+                        <option value="other">Other - Specify in reason</option>
                     </select>
                 </div>
 
                 {{-- Skip Reason --}}
                 <div class="form-control">
                     <label class="label">
-                        <span class="label-text font-semibold">Detailed Reason <span class="text-error">*</span></span>
+                        <span class="label-text font-semibold">Detailed Reason</span>
                     </label>
                     <textarea
                         name="skip_reason"
                         class="textarea textarea-bordered h-24"
                         placeholder="Provide a detailed explanation for skipping this step..."
-                        required
                     ></textarea>
                     <label class="label">
                         <span class="label-text-alt text-gray-500">This will be recorded in the audit trail</span>

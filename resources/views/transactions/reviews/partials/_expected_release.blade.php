@@ -5,23 +5,7 @@
         $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
 
         foreach ($workflowSteps as $step) {
-            $processTimeValue = $step['process_time_value'] ?? 0;
-            $processTimeUnit = $step['process_time_unit'] ?? 'days';
-
-            switch ($processTimeUnit) {
-                case 'minutes':
-                    $totalProcessingMinutes += $processTimeValue;
-                    break;
-                case 'hours':
-                    $totalProcessingMinutes += $processTimeValue * 60;
-                    break;
-                case 'days':
-                    $totalProcessingMinutes += $processTimeValue * 1440;
-                    break;
-                case 'weeks':
-                    $totalProcessingMinutes += $processTimeValue * 10080;
-                    break;
-            }
+            $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;
         }
 
         $expectedRelease = $transaction->created_at->copy()->addMinutes($totalProcessingMinutes);

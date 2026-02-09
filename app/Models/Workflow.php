@@ -136,26 +136,6 @@ class Workflow extends Model
         // Check if using new relational structure
         if ($this->steps()->exists()) {
             return $this->steps()->with('department')->get()->map(function ($step) {
-                // Convert expected_processing_minutes to process_time_value and process_time_unit
-                $minutes = $step->expected_processing_minutes ?? 0;
-                $processTimeValue = 0;
-                $processTimeUnit = 'minutes';
-
-                // Convert minutes to the most appropriate unit
-                if ($minutes >= 10080) { // 7 days or more
-                    $processTimeValue = round($minutes / 10080, 2);
-                    $processTimeUnit = 'weeks';
-                } elseif ($minutes >= 1440) { // 1 day or more
-                    $processTimeValue = round($minutes / 1440, 2);
-                    $processTimeUnit = 'days';
-                } elseif ($minutes >= 60) { // 1 hour or more
-                    $processTimeValue = round($minutes / 60, 2);
-                    $processTimeUnit = 'hours';
-                } else {
-                    $processTimeValue = $minutes;
-                    $processTimeUnit = 'minutes';
-                }
-
                 return [
                     'order' => $step->step_number,
                     'department_id' => $step->department_id,
@@ -163,9 +143,7 @@ class Workflow extends Model
                     'step_name' => $step->step_name,
                     'description' => $step->description,
                     'notes' => $step->description,
-                    'expected_processing_minutes' => $step->expected_processing_minutes,
-                    'process_time_value' => $processTimeValue,
-                    'process_time_unit' => $processTimeUnit,
+                    'expected_processing_minutes' => $step->expected_processing_minutes ?? 30,
                     'document_tags' => $step->required_documents ?? [],
                     'is_skippable' => $step->is_skippable,
                     'is_required' => $step->is_required,
@@ -271,20 +249,11 @@ class Workflow extends Model
     }
     public function getTotalEstimatedDays(): float
     {
-        $totalDays = 0;
+        $totalMinutes = 0;
         foreach ($this->getWorkflowSteps() as $step) {
-            $value = $step['process_time_value'] ?? 0;
-            $unit = $step['process_time_unit'] ?? 'days';
-
-            if ($unit === 'hours') {
-                $totalDays += $value / 24;
-            } elseif ($unit === 'weeks') {
-                $totalDays += $value * 7;
-            } else {
-                $totalDays += $value;
-            }
+            $totalMinutes += $step['expected_processing_minutes'] ?? 0;
         }
-        return round($totalDays, 1);
+        return round($totalMinutes / 1440, 1);
     }
 
     public function getTimeDifficulty(): string

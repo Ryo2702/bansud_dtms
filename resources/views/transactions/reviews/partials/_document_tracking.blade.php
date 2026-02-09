@@ -9,7 +9,7 @@
         'department_name' => $originDept->name ?? 'Unknown',
         'department_id' => $originDept->id ?? null,
         'status' => 'completed', // Origin is always completed
-        'processing_time' => 0,
+        'expected_processing_time' => 0,
         'started_at' => $reviewer->transaction->created_at,
         'completed_at' => $reviewer->transaction->submitted_at ?? $reviewer->transaction->created_at,
         'is_origin' => true,

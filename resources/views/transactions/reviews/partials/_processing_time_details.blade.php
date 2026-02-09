@@ -1,5 +1,5 @@
 {{-- Processing Time Details Component --}}
-@if($reviewer->original_started_processing_at || $reviewer->started_processing_at)
+@if(($reviewer->original_started_processing_at || $reviewer->started_processing_at) && $reviewer->received_status === 'received')
 <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
     <div class="flex items-center gap-2 mb-3">
         <i data-lucide="timer" class="w-5 h-5 text-blue-600"></i>
@@ -48,8 +48,9 @@
             </dt>
             <dd class="font-bold text-lg text-blue-600">
                 @php
-                    $hours = floor($reviewer->accumulated_processing_minutes / 60);
-                    $minutes = $reviewer->accumulated_processing_minutes % 60;
+                    $accMinutes = (int) $reviewer->accumulated_processing_minutes;
+                    $hours = (int) floor($accMinutes / 60);
+                    $minutes = $accMinutes % 60;
                 @endphp
                 @if($hours > 0)
                     {{ $hours }}h {{ $minutes }}m
@@ -72,8 +73,9 @@
             </dt>
             <dd class="font-bold text-lg text-yellow-600">
                 @php
-                    $pausedHours = floor($reviewer->total_paused_minutes / 60);
-                    $pausedMinutes = $reviewer->total_paused_minutes % 60;
+                    $totalPaused = (int) $reviewer->total_paused_minutes;
+                    $pausedHours = (int) floor($totalPaused / 60);
+                    $pausedMinutes = $totalPaused % 60;
                 @endphp
                 @if($pausedHours > 0)
                     {{ $pausedHours }}h {{ $pausedMinutes }}m
@@ -104,6 +106,41 @@
                 <span class="text-xs text-gray-400">
                     Expected: {{ $reviewer->expected_processing_minutes ?? 30 }}m
                 </span>
+            </div>
+        </div>
+        @endif
+
+        {{-- Processing Deadline Status --}}
+        @php
+            $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
+            $expectedMinutes = $currentStep['expected_processing_minutes'] ?? null;
+
+            if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
+                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
+                $isOverdue = system_now()->greaterThan($deadline);
+            }
+        @endphp
+        @if(isset($deadline))
+        <div class="bg-white rounded p-3 border {{ $isOverdue ? 'border-red-200' : 'border-blue-100' }}">
+            <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
+                <i data-lucide="calendar-clock" class="w-3 h-3"></i>
+                Expected Completion
+            </dt>
+            <dd class="font-medium text-sm {{ $isOverdue ? 'text-red-600' : 'text-gray-900' }}">
+                {{ $deadline->format('M d, Y h:i A') }}
+            </dd>
+            <div class="mt-1">
+                @if($isOverdue)
+                    <span class="badge badge-error text-xs gap-1">
+                        <i data-lucide="alert-triangle" class="w-3 h-3"></i>
+                        Overdue by {{ $deadline->diffForHumans(null, true) }}
+                    </span>
+                @else
+                    <span class="badge badge-success text-xs gap-1">
+                        <i data-lucide="check-circle" class="w-3 h-3"></i>
+                        {{ $deadline->diffForHumans() }}
+                    </span>
+                @endif
             </div>
         </div>
         @endif

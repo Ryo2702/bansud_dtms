@@ -58,6 +58,15 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/', [TransactionLogController::class, 'index'])->name('index');
         });
 
+        // Time Control routes
+        Route::prefix('time-control')->name('time-control.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\TimeControlController::class, 'index'])->name('index');
+            Route::post('/set', [\App\Http\Controllers\Admin\TimeControlController::class, 'setTime'])->name('set');
+            Route::post('/clear', [\App\Http\Controllers\Admin\TimeControlController::class, 'clearTime'])->name('clear');
+            Route::post('/quick-set', [\App\Http\Controllers\Admin\TimeControlController::class, 'quickSet'])->name('quick-set');
+            Route::post('/advance', [\App\Http\Controllers\Admin\TimeControlController::class, 'advanceTime'])->name('advance');
+        });
+
         Route::prefix('workflows')->name('workflows.')->group(function () {
             Route::get('/', [WorkflowConfigController::class, 'index'])->name('index');
             Route::get('/create', [WorkflowConfigController::class, 'create'])->name('create');

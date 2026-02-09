@@ -5,7 +5,10 @@ use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\StaffController;
 use App\Http\Controllers\Transaction\TransactionController;
+use App\Http\Controllers\Transaction\TransactionReceiveController;
+use App\Http\Controllers\Transaction\TransactionReminderController;
 use App\Http\Controllers\Transaction\TransactionReviewerController;
+use App\Http\Controllers\Transaction\TransactionStatusController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -53,14 +56,14 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/overdue', [TransactionReviewerController::class, 'overdue'])->name('overdue');
             Route::get('/{reviewer}/review', [TransactionReviewerController::class, 'review'])->name('review');
             Route::post('/{reviewer}/approve', [TransactionReviewerController::class, 'approve'])->name('approve');
-            Route::post('/{reviewer}/reject', [TransactionReviewerController::class, 'reject'])->name('reject');
-            Route::post('/{reviewer}/return-previous', [TransactionReviewerController::class, 'returnToPreviousStep'])->name('return-previous');
-            Route::post('/{reviewer}/receive', [TransactionReviewerController::class, 'receive'])->name('receive');
-            Route::post('/{reviewer}/skip', [TransactionReviewerController::class, 'skip'])->name('skip');
-            Route::post('/{reviewer}/resubmit', [TransactionReviewerController::class, 'resubmit'])->name('resubmit');
-            Route::post('/{reviewer}/next-reviewer/receive', [TransactionReviewerController::class, 'nextReviewerReceive'])->name('next-reviewer-receive');
-            Route::put('/{reviewer}/due-date', [TransactionReviewerController::class, 'updateDueDate'])->name('update-due-date');
-            Route::put('/{reviewer}/reassign', [TransactionReviewerController::class, 'reassign'])->name('reassign');
+            Route::post('/{reviewer}/return', [TransactionReviewerController::class, 'return'])->name('return');
+            Route::post('/{reviewer}/return-previous', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'returnToPreviousStep'])->name('return-previous');
+            Route::post('/{reviewer}/receive', [TransactionReceiveController::class, 'receive'])->name('receive');
+            Route::post('/{reviewer}/skip', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'skip'])->name('skip');
+            Route::post('/{reviewer}/resubmit', [TransactionReceiveController::class, 'resubmit'])->name('resubmit');
+            Route::post('/{reviewer}/next-reviewer/receive', [TransactionReceiveController::class, 'nextReviewerReceive'])->name('next-reviewer-receive');
+            Route::put('/{reviewer}/due-date', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'updateDueDate'])->name('update-due-date');
+            Route::put('/{reviewer}/reassign', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'reassign'])->name('reassign');
         });
 
         // AJAX endpoint
@@ -78,14 +81,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{transaction}/workflow-config', [TransactionController::class, 'getDefaultWorkflowConfig'])->name('workflow-config');
 
         // Transaction cancellation
-        Route::post('/{transaction}/cancel', [TransactionController::class, 'cancel'])->name('cancel');
+        Route::post('/{transaction}/cancel', [TransactionStatusController::class, 'cancel'])->name('cancel');
 
         // Receiving confirmation for completed transactions
-        Route::post('/{transaction}/confirm-received', [TransactionController::class, 'confirmReceived'])->name('confirm-received');
-        Route::post('/{transaction}/mark-not-received', [TransactionController::class, 'markNotReceived'])->name('mark-not-received');
+        Route::post('/{transaction}/confirm-received', [TransactionStatusController::class, 'confirmReceived'])->name('confirm-received');
+        Route::post('/{transaction}/mark-not-received', [TransactionStatusController::class, 'markNotReceived'])->name('mark-not-received');
 
         // Send reminder for overdue or not-received transactions
-        Route::post('/{transaction}/send-reminder', [TransactionController::class, 'sendReminder'])->name('send-reminder');
+        Route::post('/{transaction}/send-reminder', [TransactionReminderController::class, 'send'])->name('send-reminder');
 
         // Review history for a specific transaction
         Route::get('/{transaction}/reviews', [TransactionReviewerController::class, 'history'])->name('review-history');

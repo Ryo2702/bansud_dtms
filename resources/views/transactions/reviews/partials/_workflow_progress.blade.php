@@ -8,7 +8,7 @@
     </div>
     <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
         <div class="bg-blue-600 h-2 rounded-full"
-            style="width: {{ ($transaction->current_workflow_step / $totalSteps) * 100 }}%">
+            style="width: {{ round(($transaction->current_workflow_step / $totalSteps) * 100, 2) }}%">
         </div>
     </div>
 @else

@@ -42,7 +42,7 @@ class TransactionReportExport
         );
 
         $section->addText(
-            'Generated on: ' . now()->format('F d, Y h:i A'),
+            'Generated on: ' . system_now()->format('F d, Y h:i A'),
             ['name' => 'Arial', 'size' => 10],
             ['alignment' => Jc::CENTER, 'spaceAfter' => 240]
         );

@@ -74,12 +74,14 @@ class AllReviewsQuery
     }
 
     /**
-     * Auto-update received_status for office_days workflows
+     * Auto-update expected processing times for office_days workflows
+     * NOTE: This should NOT auto-confirm receipt. Reviewers must manually confirm receipt.
      */
     public function autoUpdateOfficeDaysReviews($reviews, User $user): void
     {
         foreach ($reviews as $review) {
-            if ($review->received_status === 'pending' &&
+            // Only update expected processing minutes if already received
+            if ($review->received_status === 'received' &&
                 $review->transaction->workflow &&
                 $review->transaction->workflow->time_calculation_method === 'office_days') {
 
@@ -88,21 +90,10 @@ class AllReviewsQuery
                 $currentStepIndex = max(0, ($transaction->current_workflow_step ?? 1) - 1);
                 $currentStep = $steps[$currentStepIndex] ?? null;
 
-                $updates = [
-                    'received_status' => 'received',
-                    'received_at' => now(),
-                    'received_by' => $user->id,
-                    'started_processing_at' => now(),
-                ];
-
-                if ($currentStep) {
-                    $processTimeValue = $currentStep['process_time_value'] ?? 3;
-                    $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
-                    $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
-                    $updates['expected_processing_minutes'] = $expectedProcessingMinutes;
+                if ($currentStep && !$review->expected_processing_minutes) {
+                    $expectedProcessingMinutes = $currentStep['expected_processing_minutes'] ?? 30;
+                    $review->update(['expected_processing_minutes' => $expectedProcessingMinutes]);
                 }
-
-                $review->update($updates);
             }
         }
     }
@@ -121,17 +112,4 @@ class AllReviewsQuery
             ->values();
     }
 
-    /**
-     * Calculate expected processing minutes from time value and unit
-     */
-    protected function calculateExpectedProcessingMinutes(int $value, string $unit): int
-    {
-        return match ($unit) {
-            'minutes' => $value,
-            'hours' => $value * 60,
-            'days' => $value * 1440,
-            'weeks' => $value * 10080,
-            default => $value * 1440,
-        };
-    }
 }

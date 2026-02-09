@@ -116,23 +116,37 @@ class TransactionReceiveController extends Controller
                 $updates = [
                     'received_status' => $validated['received_status'],
                     'received_by' => $request->user()->id,
-                    'received_at' => now(),
+                    'received_at' => system_now(),
                 ];
 
                 if ($validated['received_status'] === 'received') {
-                    $updates['started_processing_at'] = now();
+                    $now = system_now();
 
-                    // Get expected processing time from workflow
-                    $workflow = $transaction->workflow;
-                    $updates['expected_processing_minutes'] = $workflow->expected_processing_time ?? 30;
+                    // Set original_started_processing_at only if this is the first time
+                    if (!$nextReviewer->original_started_processing_at) {
+                        $updates['original_started_processing_at'] = $now;
+                    }
+
+                    // Always set started_processing_at to current time when receiving
+                    // This ensures fresh processing timer, not inherited from previous
+                    $updates['started_processing_at'] = $now;
+
+                    // Get expected processing time from step config
+                    $updates['expected_processing_minutes'] = $nextStepConfig['expected_processing_minutes']
+                        ?? $nextStepConfig['processing_time']
+                        ?? 30;
 
                     if ($nextStepConfig) {
-                        $updates['due_date'] = $this->calculateDueDate(
-                            $nextStepConfig['process_time_value'] ?? 3,
-                            $nextStepConfig['process_time_unit'] ?? 'days',
-                            $updates['received_at']
+                        $updates['due_date'] = $now->copy()->addMinutes(
+                            $updates['expected_processing_minutes']
                         );
                         $updates['is_overdue'] = false;
+                    }
+
+                    // Resume processing if it was paused
+                    if ($nextReviewer->is_processing_paused) {
+                        $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                        $processingTimeService->resumeProcessing($nextReviewer);
                     }
                 }
 

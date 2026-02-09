@@ -40,7 +40,7 @@ class ApproveReviewAction
         $reviewer->update([
             'status' => 'approved',
             'approve_type' => $data['approve_type'],
-            'reviewed_at' => now(),
+            'reviewed_at' => system_now(),
             'remarks' => $data['remarks'] ?? null,
         ]);
 
@@ -71,7 +71,7 @@ class ApproveReviewAction
                 'transaction_status' => 'completed',
                 'receiving_status' => 'pending',
                 'department_id' => $transaction->origin_department_id,
-                'completed_at' => now(),
+                'completed_at' => system_now(),
             ]);
             $transaction->refresh();
 
@@ -123,6 +123,7 @@ class ApproveReviewAction
         }
 
         if ($returnStep) {
+            $expectedMinutes = $returnStep['expected_processing_minutes'] ?? 30;
             $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $returnedReviewer->reviewer_id,
@@ -130,10 +131,7 @@ class ApproveReviewAction
                 'requested_by' => $transaction->requested_by ?? $transaction->created_by,
                 'status' => 'pending',
                 'received_status' => 'pending',
-                'due_date' => $this->calculateDueDate(
-                    $returnStep['process_time_value'] ?? 3,
-                    $returnStep['process_time_unit'] ?? 'days'
-                ),
+                'due_date' => system_now()->copy()->addMinutes($expectedMinutes),
                 'iteration_number' => $reviewer->iteration_number,
                 'previous_reviewer_id' => $reviewer->reviewer_id,
                 'return_source' => null,
@@ -170,10 +168,8 @@ class ApproveReviewAction
         $nextStep = $steps[$nextStepIndex];
         $nextDepartmentId = $nextStep['department_id'];
 
-        $processTimeValue = $nextStep['process_time_value'] ?? 3;
-        $processTimeUnit = $nextStep['process_time_unit'] ?? 'days';
-        $dueDate = $this->calculateDueDate($processTimeValue, $processTimeUnit);
-        $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
+        $expectedProcessingMinutes = $nextStep['expected_processing_minutes'] ?? 30;
+        $dueDate = system_now()->copy()->addMinutes($expectedProcessingMinutes);
 
         $nextReviewerUser = User::where('department_id', $nextDepartmentId)
             ->where('type', 'Head')
@@ -202,27 +198,4 @@ class ApproveReviewAction
         }
     }
 
-    protected function calculateDueDate(int $value, string $unit, ?\Carbon\Carbon $startDate = null): \Carbon\Carbon
-    {
-        $date = $startDate ?? now();
-
-        return match($unit) {
-            'minutes' => $date->copy()->addMinutes($value),
-            'hours' => $date->copy()->addHours($value),
-            'days' => $date->copy()->addDays($value),
-            'weeks' => $date->copy()->addWeeks($value),
-            default => $date->copy()->addDays($value),
-        };
-    }
-
-    protected function calculateExpectedProcessingMinutes(int $value, string $unit): int
-    {
-        return match ($unit) {
-            'minutes' => $value,
-            'hours' => $value * 60,
-            'days' => $value * 1440,
-            'weeks' => $value * 10080,
-            default => $value * 1440,
-        };
-    }
 }

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Transaction;
 
 use App\Actions\TransactionReview\ApproveReviewAction;
-use App\Actions\TransactionReview\RejectReviewAction;
+use App\Actions\TransactionReview\ReturnReviewAction;
 use App\Queries\TransactionReview\PendingReviewsQuery;
 use App\Queries\TransactionReview\ReviewedByMeQuery;
 use App\Queries\TransactionReview\AllReviewsQuery;
@@ -14,7 +14,7 @@ use App\Traits\TransactionReview\HandlesOfficeDaysAutoUpdate;
 use App\Traits\TransactionReview\GetsWorkflowProgress;
 use App\Traits\Transaction\AuthorizesTransactionActions;
 use App\Http\Requests\TransactionReview\ApproveReviewRequest;
-use App\Http\Requests\TransactionReview\RejectReviewRequest;
+use App\Http\Requests\TransactionReview\ReturnReviewRequest;
 use App\DataTransferObjects\TransactionReview\ReviewFiltersDTO;
 use App\DataTransferObjects\TransactionReview\ReviewStatsDTO;
 use App\DataTransferObjects\TransactionReview\NextReviewerInfoDTO;
@@ -37,7 +37,7 @@ class TransactionReviewerController extends Controller
     public function __construct(
         protected WorkflowEngineService $workflowEngine,
         protected ApproveReviewAction $approveAction,
-        protected RejectReviewAction $rejectAction,
+        protected ReturnReviewAction $returnAction,
         protected PendingReviewsQuery $pendingReviewsQuery,
         protected ReviewedByMeQuery $reviewedByMeQuery,
         protected AllReviewsQuery $allReviewsQuery,
@@ -80,6 +80,16 @@ class TransactionReviewerController extends Controller
             ['path' => $request->url(), 'query' => $request->except('page')]
         );
 
+        // Resubmission reviews (iteration_number > 1 OR returned from next step and pending)
+        $resubmissionQuery = $this->pendingReviewsQuery->get($user, $filters->toArray())
+            ->where(function($q) {
+                $q->where('iteration_number', '>', 1)
+                  ->orWhere('return_source', 'from_next_step');
+            });
+        $this->sortingQuery->apply($resubmissionQuery, $sorting->sortBy, $sorting->sortOrder);
+        $resubmissionReviews = $resubmissionQuery->paginate(20)->appends($request->except('page'));
+        $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
+
         // All reviews
         $allQuery = $this->allReviewsQuery->get($user, $filters->toArray());
         $this->sortingQuery->apply($allQuery, $sorting->sortBy, $sorting->sortOrder);
@@ -105,7 +115,7 @@ class TransactionReviewerController extends Controller
             dueToday: $pendingReviews->getCollection()
                 ->where('status', 'pending')
                 ->where('received_status', 'received')
-                ->filter(fn($r) => $r->due_date && $r->due_date->isToday())
+                ->filter(fn($r) => $r->due_date && is_today($r->due_date))
                 ->count(),
             overdue: $pendingReviews->getCollection()
                 ->where('status', 'pending')
@@ -117,11 +127,13 @@ class TransactionReviewerController extends Controller
         );
 
         $stats = $statsDTO->toArray();
+        $stats['resubmission'] = $resubmissionReviews->total();
 
         return view('transactions.reviews.index', compact(
             'pendingReviews',
             'reviewedByMe',
             'allReviews',
+            'resubmissionReviews',
             'stats',
             'tab'
         ));
@@ -239,9 +251,9 @@ class TransactionReviewerController extends Controller
     }
 
     /**
-     * Return the transaction for resubmission
+     * Return the transaction to previous step
      */
-    public function reject(RejectReviewRequest $request, TransactionReviewer $reviewer)
+    public function return(ReturnReviewRequest $request, TransactionReviewer $reviewer)
     {
         $user = $request->user();
 
@@ -266,13 +278,13 @@ class TransactionReviewerController extends Controller
         $validated = $request->validated();
 
         try {
-            $this->rejectAction->execute($reviewer, $user, $validated);
+            $this->returnAction->execute($reviewer, $user, $validated);
 
             return redirect()->route('transactions.reviews.index')
                 ->with('success', 'Transaction returned for resubmission. The submitter will be notified.');
         } catch (\Exception $e) {
             return redirect()->route('transactions.reviews.index')
-                ->with('error', 'Failed to reject transaction: ' . $e->getMessage());
+                ->with('error', 'Failed to return transaction: ' . $e->getMessage());
         }
     }
 

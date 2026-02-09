@@ -241,7 +241,7 @@ class NotificationController extends Controller
             $recentMessages = Notification::where('user_id', $user->id)
                 ->where('is_read', false)
                 ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
-                ->where('created_at', '>=', now()->subMinutes(5)) // Only last 5 minutes
+                ->where('created_at', '>=', system_now()->subMinutes(5)) // Only last 5 minutes
                 ->latest('created_at')
                 ->limit(5)
                 ->get()
@@ -304,7 +304,7 @@ class NotificationController extends Controller
             $count = Notification::where('user_id', $user->id)
                 ->where('is_read', false)
                 ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
-                ->where('created_at', '>=', now()->subMinutes(5))
+                ->where('created_at', '>=', system_now()->subMinutes(5))
                 ->count();
 
             return response()->json([

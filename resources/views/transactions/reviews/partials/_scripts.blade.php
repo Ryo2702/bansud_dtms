@@ -151,6 +151,38 @@
         }, 100);
     }
 
+    function showReturnModal(reviewId, transactionCode, currentStep) {
+        const codeElement = document.getElementById('returnTransactionCode');
+        const stepElement = document.getElementById('returnCurrentStep');
+        const formElement = document.getElementById('returnToPreviousForm');
+
+        if (codeElement && formElement && stepElement) {
+            codeElement.textContent = transactionCode;
+            stepElement.textContent = currentStep;
+            formElement.action = `/transactions/reviews/${reviewId}/return-previous`;
+        }
+
+        // Reset form
+        document.getElementById('return_reason_category').value = '';
+        document.getElementById('return_reason').value = '';
+
+        if (typeof returnToPreviousModal !== 'undefined' && returnToPreviousModal.showModal) {
+            returnToPreviousModal.showModal();
+        } else {
+            const modalElement = document.getElementById('returnToPreviousModal');
+            if (modalElement) {
+                modalElement.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        setTimeout(() => {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }, 100);
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         if (typeof lucide !== 'undefined') {
             lucide.createIcons();
@@ -223,6 +255,29 @@
             closeResubmitBtn.addEventListener('click', function() {
                 document.getElementById('resubmitModal')?.classList.add('hidden');
                 document.body.style.overflow = '';
+            });
+        }
+
+        const closeReturnBtn = document.querySelector('.close-return-modal');
+        if (closeReturnBtn) {
+            closeReturnBtn.addEventListener('click', function() {
+                document.getElementById('returnToPreviousModal')?.classList.add('hidden');
+                document.body.style.overflow = '';
+            });
+        }
+
+        const returnForm = document.getElementById('returnToPreviousForm');
+        if (returnForm) {
+            returnForm.addEventListener('submit', function() {
+                // Trigger notification refresh after form submission
+                setTimeout(() => {
+                    if (typeof fetchUnreadCount === 'function') {
+                        fetchUnreadCount();
+                        // Multiple refreshes to ensure delivery
+                        setTimeout(() => fetchUnreadCount(), 2000);
+                        setTimeout(() => fetchUnreadCount(), 5000);
+                    }
+                }, 500);
             });
         }
 

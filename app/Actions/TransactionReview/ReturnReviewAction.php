@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Services\ProcessingTimeService;
 use App\Services\Transaction\WorkflowEngineService;
 
-class RejectReviewAction
+class ReturnReviewAction
 {
     public function __construct(
         protected ProcessingTimeService $processingTimeService,
@@ -17,20 +17,24 @@ class RejectReviewAction
     ) {}
 
     /**
-     * Execute the rejection action
+     * Execute the return action
      */
     public function execute(TransactionReviewer $reviewer, User $user, array $data): void
     {
         // Use ProcessingTimeService to record action taken
-        $this->processingTimeService->recordActionTaken($reviewer, 'reject');
+        $this->processingTimeService->recordActionTaken($reviewer, 'return_to_previous');
+
+        // Immediately pause processing time since transaction is being returned
+        // This prevents the reviewer's time from continuing to run
+        $this->processingTimeService->pauseProcessing($reviewer, 'returned_for_resubmission');
 
         // Update the reviewer record
         $reviewer->update([
-            'status' => 'rejected',
+            'status' => 'returned',
             'approve_type' => $data['approve_type'],
-            'reviewed_at' => now(),
-            'rejection_reason' => $data['rejection_reason'] ?? null,
-            'rejection_reason_category' => $data['rejection_reason_category'],
+            'reviewed_at' => system_now(),
+            'return_reason' => $data['return_reason'] ?? null,
+            'return_reason_category' => $data['return_reason_category'],
         ]);
 
         $transaction = $reviewer->transaction;
@@ -41,9 +45,9 @@ class RejectReviewAction
         // Execute workflow action to return to previous step
         $this->workflowEngine->executeAction(
             $transaction,
-            'reject',
+            'return_to_previous',
             $user,
-            $data['rejection_reason'] ?? null
+            $data['return_reason'] ?? null
         );
 
         // Refresh transaction
@@ -57,7 +61,7 @@ class RejectReviewAction
         );
 
         // Send notification
-        NotificationHelper::notifyTransactionRejected($transaction, $user, $data['rejection_reason'] ?? null);
+        NotificationHelper::notifyTransactionReturned($transaction, $user, $data['return_reason'] ?? null);
     }
 
     protected function assignPreviousReviewer(
@@ -79,10 +83,7 @@ class RejectReviewAction
 
         $dueDate = $resubmissionDeadline
             ? \Carbon\Carbon::parse($resubmissionDeadline)
-            : $this->calculateDueDate(
-                $prevStep['process_time_value'] ?? 3,
-                $prevStep['process_time_unit'] ?? 'days'
-            );
+            : system_now()->copy()->addMinutes($prevStep['expected_processing_minutes'] ?? 30);
 
         $prevReviewerUser = null;
 
@@ -121,16 +122,4 @@ class RejectReviewAction
         }
     }
 
-    protected function calculateDueDate(int $value, string $unit, ?\Carbon\Carbon $startDate = null): \Carbon\Carbon
-    {
-        $date = $startDate ?? now();
-
-        return match($unit) {
-            'minutes' => $date->copy()->addMinutes($value),
-            'hours' => $date->copy()->addHours($value),
-            'days' => $date->copy()->addDays($value),
-            'weeks' => $date->copy()->addWeeks($value),
-            default => $date->copy()->addDays($value),
-        };
-    }
 }

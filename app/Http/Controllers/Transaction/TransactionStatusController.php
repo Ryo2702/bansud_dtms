@@ -86,7 +86,7 @@ class TransactionStatusController extends Controller
         // Update receiving status to received
         $transaction->update([
             'receiving_status' => 'received',
-            'received_at' => now(),
+            'received_at' => system_now(),
         ]);
 
         // Log the final confirmation
@@ -174,6 +174,7 @@ class TransactionStatusController extends Controller
         foreach ($steps as $index => $step) {
             if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
                 $returningDepartmentStep = $index + 1; // 1-indexed
+                $returningStep = $step;
                 break;
             }
         }
@@ -206,6 +207,7 @@ class TransactionStatusController extends Controller
             }
 
             if ($nextReviewerUser) {
+                $expectedMinutes = ($returningStep ?? [])['expected_processing_minutes'] ?? 30;
                 $reviewer = TransactionReviewer::create([
                     'transaction_id' => $transaction->id,
                     'reviewer_id' => $nextReviewerUser->id,
@@ -213,7 +215,8 @@ class TransactionStatusController extends Controller
                     'requested_by' => $transaction->requested_by ?? $transaction->created_by,
                     'status' => 'pending',
                     'received_status' => 'pending',
-                    'due_date' => $this->calculateReviewerDueDate($transaction, 3),
+                    'due_date' => $this->calculateReviewerDueDate($transaction, $expectedMinutes),
+                    'expected_processing_minutes' => $expectedMinutes,
                     'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
                     'previous_reviewer_id' => $lastReturnedReviewer->reviewer_id,
                 ]);

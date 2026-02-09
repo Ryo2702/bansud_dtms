@@ -2,13 +2,17 @@
 
 namespace App\Exports;
 
+use App\Services\TimeCalculationService;
+
 class TransactionReportPdfExport
 {
     protected $transactions;
+    protected $timeMethod;
 
-    public function __construct($transactions)
+    public function __construct($transactions, string $timeMethod = 'office_days')
     {
         $this->transactions = $transactions;
+        $this->timeMethod = $timeMethod;
     }
 
     /**
@@ -126,22 +130,25 @@ class TransactionReportPdfExport
         $html .= '
             <div class="header">
                 <h1>TRANSACTION REPORT</h1>
-                <p>Generated on: ' . now()->format('F d, Y h:i A') . '</p>
+                <p>Generated on: ' . system_now()->format('F d, Y h:i A') . '</p>
                 <p><strong>Total Transactions: ' . count($this->transactions) . '</strong></p>
+                <p style="font-size: 8pt; color: #666;">Time Method: ' . ($this->timeMethod === 'calendar_days' ? 'Calendar Days (24/7)' : 'Office Days (Mon-Fri, 8AM-5PM)') . '</p>
             </div>
 
             <table>
                 <thead>
                     <tr>
-                        <th style="width: 8%;">Transaction Code</th>
-                        <th style="width: 10%;">Type</th>
-                        <th style="width: 8%;">Status</th>
-                        <th style="width: 10%;">Requested By</th>
-                        <th style="width: 10%;">Origin Dept</th>
-                        <th style="width: 18%;">Offices Involved</th>
-                        <th style="width: 10%;">Reviewer</th>
-                        <th style="width: 13%;">Created At</th>
-                        <th style="width: 13%;">Completed At</th>
+                        <th style="width: 7%;">Transaction Code</th>
+                        <th style="width: 8%;">Type</th>
+                        <th style="width: 6%;">Status</th>
+                        <th style="width: 9%;">Requested By</th>
+                        <th style="width: 8%;">Origin Dept</th>
+                        <th style="width: 14%;">Offices Involved</th>
+                        <th style="width: 8%;">Reviewer</th>
+                        <th style="width: 7%;">Process Status</th>
+                        <th style="width: 8%;">Process Time</th>
+                        <th style="width: 12%;">Created At</th>
+                        <th style="width: 12%;">Completed At</th>
                     </tr>
                 </thead>
                 <tbody>';
@@ -198,6 +205,18 @@ class TransactionReportPdfExport
                 $completedAt = $transaction->completed_at->format('M d, Y H:i');
             }
 
+            // Process Status
+            $processStatus = $this->calculateProcessStatus($transaction);
+            $processStatusLabel = match($processStatus) {
+                'on_time' => 'On Time',
+                'beyond_process' => 'Beyond Process',
+                'overdue' => 'Overdue',
+                default => 'N/A',
+            };
+
+            // Processing Time
+            $processingTime = $this->calculateProcessingTime($transaction);
+
             $html .= '
                     <tr>
                         <td class="nowrap">' . $transactionCode . '</td>
@@ -207,6 +226,8 @@ class TransactionReportPdfExport
                         <td>' . $originDept . '</td>
                         <td>' . $officesInvolved . '</td>
                         <td>' . $reviewer . '</td>
+                        <td class="text-center">' . $processStatusLabel . '</td>
+                        <td class="text-center nowrap">' . $processingTime . '</td>
                         <td class="nowrap">' . $createdAt . '</td>
                         <td class="nowrap">' . $completedAt . '</td>
                     </tr>';
@@ -229,5 +250,84 @@ class TransactionReportPdfExport
         </html>';
 
         return $html;
+    }
+
+    /**
+     * Calculate process status for a transaction
+     */
+    protected function calculateProcessStatus($transaction): ?string
+    {
+        if (!$transaction || !$transaction->due_date) {
+            return null;
+        }
+
+        $now = system_now();
+        $dueDate = $transaction->due_date;
+
+        if ($transaction->transaction_status === 'completed' || $transaction->transaction_status === 'cancelled') {
+            if ($transaction->completed_at) {
+                return $transaction->completed_at <= $dueDate ? 'on_time' : 'overdue';
+            }
+        }
+
+        if ($now <= $dueDate) {
+            return 'on_time';
+        } elseif ($now > $dueDate && $now <= $dueDate->copy()->addDays(2)) {
+            return 'beyond_process';
+        }
+
+        return 'overdue';
+    }
+
+    /**
+     * Calculate processing time using the configured time method
+     */
+    protected function calculateProcessingTime($transaction): string
+    {
+        if (!$transaction) {
+            return 'N/A';
+        }
+
+        try {
+            $startedAt = $transaction->submitted_at ?? $transaction->created_at;
+            $completedAt = $transaction->completed_at;
+
+            if (!$startedAt instanceof \Carbon\Carbon) {
+                return 'N/A';
+            }
+
+            $endTime = ($completedAt && $completedAt instanceof \Carbon\Carbon)
+                ? $completedAt
+                : system_now();
+
+            $isInProgress = !$completedAt || !($completedAt instanceof \Carbon\Carbon);
+
+            if ($this->timeMethod === 'office_days') {
+                $holidays = TimeCalculationService::getDefaultHolidays($startedAt->year);
+                if ($endTime->year !== $startedAt->year) {
+                    $holidays = array_merge($holidays, TimeCalculationService::getDefaultHolidays($endTime->year));
+                }
+
+                $totalMinutes = TimeCalculationService::calculateMinutes(
+                    $startedAt,
+                    $endTime,
+                    'office_days',
+                    $holidays,
+                    '08:00',
+                    '17:00'
+                );
+
+                $formatted = TimeCalculationService::formatMinutes($totalMinutes);
+            } else {
+                $totalHours = (int) $startedAt->diffInHours($endTime);
+                $days = (int) floor($totalHours / 24);
+                $hours = $totalHours % 24;
+                $formatted = $days > 0 ? "{$days}d {$hours}h" : "{$totalHours}h";
+            }
+
+            return $isInProgress ? "{$formatted} (In Progress)" : $formatted;
+        } catch (\Exception $e) {
+            return 'N/A';
+        }
     }
 }

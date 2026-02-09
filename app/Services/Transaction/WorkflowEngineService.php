@@ -90,8 +90,8 @@ class WorkflowEngineService
                 $nextState = $transitions[$currentState][$action];
             }
 
-            // For reject action, we might need to determine the specific return destination
-            if ($action === 'reject' && $returnToDepartmentId) {
+            // For return_to_previous action, we might need to determine the specific return destination
+            if ($action === 'return_to_previous' && $returnToDepartmentId) {
                 $nextState = $this->getReturnState($transaction, $returnToDepartmentId);
             }
 
@@ -126,7 +126,7 @@ class WorkflowEngineService
 
             if ($nextState === 'completed') {
                 $updateData['transaction_status'] = 'completed';
-                $updateData['completed_at'] = now();
+                $updateData['completed_at'] = system_now();
             } elseif ($nextState === 'cancelled') {
                 $updateData['transaction_status'] = 'cancelled';
             } elseif (str_starts_with($nextState, 'returned_to_')) {
@@ -196,7 +196,7 @@ class WorkflowEngineService
                 'action' => $action,
                 'label' => $this->getActionLabel($action),
                 'next_state' => $nextState,
-                'requires_remarks' => in_array($action, ['reject', 'cancel']),
+                'requires_remarks' => in_array($action, ['return_to_previous', 'cancel']),
             ];
         }
 
@@ -210,7 +210,7 @@ class WorkflowEngineService
     {
         return match($action) {
             'approve' => 'Approve & Forward',
-            'reject' => 'Return for Revision',
+            'return_to_previous' => 'Return for Revision',
             'resubmit' => 'Resubmit',
             'cancel' => 'Cancel Transaction',
             default => ucfirst($action),
@@ -218,7 +218,7 @@ class WorkflowEngineService
     }
 
     /**
-     * Get return options for reject action
+     * Get return options for return_to_previous action
      */
     public function getReturnOptions(Transaction $transaction): array
     {
@@ -312,16 +312,28 @@ class WorkflowEngineService
             $status = 'pending';
 
             $effectiveCurrent = $currentOrderFromState ?? $currentStep;
+
+            // Find reviewers for this step (department)
+            $stepReviewers = $reviewers->filter(function($reviewer) use ($step) {
+                return $reviewer->department_id == $step['department_id'];
+            });
+
+            // Determine initial status
             if ($stepNumber < $effectiveCurrent) {
                 $status = 'completed';
             } elseif ($stepNumber === $effectiveCurrent) {
                 $status = str_starts_with($currentState, 'returned_to_') ? 'returned' : 'current';
             }
 
-            // Find reviewers for this step (department)
-            $stepReviewers = $reviewers->filter(function($reviewer) use ($step) {
-                return $reviewer->department_id == $step['department_id'];
-            });
+            // Override status based on reviewer status
+            if ($stepReviewers->isNotEmpty()) {
+                $latestReviewer = $stepReviewers->last();
+                if ($latestReviewer->status === 'skipped') {
+                    $status = 'skipped';
+                } elseif ($latestReviewer->status === 'returned' && $latestReviewer->return_type === 'return_to_previous') {
+                    $status = 'returned';
+                }
+            }
 
             // Get processing time directly from expected_processing_minutes
             $processingMinutes = $step['expected_processing_minutes'] ?? $step['processing_time'] ?? 0;
@@ -330,7 +342,9 @@ class WorkflowEngineService
                 'order' => $stepNumber,
                 'department_id' => $step['department_id'],
                 'department_name' => $step['department_name'],
-                'processing_time' => $processingMinutes,
+                'expected_processing_minutes' => $processingMinutes,
+                'expected_processing_time' => $processingMinutes, // deprecated alias
+                'processing_time' => $processingMinutes, // deprecated alias
                 'status' => $status,
             ];
 
@@ -342,6 +356,7 @@ class WorkflowEngineService
                 $stepData['received_at'] = $latestReviewer->received_at;
                 $stepData['received_by'] = $latestReviewer->receivedBy?->name ?? null;
                 $stepData['received_status'] = $latestReviewer->received_status;
+                $stepData['iteration_number'] = $latestReviewer->iteration_number ?? 1;
                 // Only use started_processing_at for timer - don't fall back to received_at
                 $stepData['started_at'] = $latestReviewer->started_processing_at;
                 $stepData['completed_at'] = $latestReviewer->action_taken_at ?? $latestReviewer->reviewed_at;
@@ -349,9 +364,15 @@ class WorkflowEngineService
                 // Determine action based on reviewer status
                 if ($latestReviewer->status === 'approved') {
                     $stepData['action'] = 'approved';
-                } elseif ($latestReviewer->status === 'rejected') {
-                    $stepData['action'] = 'rejected';
-                    $stepData['remarks'] = $latestReviewer->rejection_reason;
+                } elseif ($latestReviewer->status === 'returned') {
+                    $stepData['action'] = 'returned';
+                    $stepData['return_type'] = $latestReviewer->return_type ?? 'return_for_resubmission';
+                    $stepData['remarks'] = $latestReviewer->return_reason ?? $latestReviewer->review_return_reason ?? $latestReviewer->rejection_reason;
+                    $stepData['return_category'] = $latestReviewer->return_reason_category ?? null;
+                } elseif ($latestReviewer->status === 'skipped') {
+                    $stepData['action'] = 'skipped';
+                    $stepData['remarks'] = $latestReviewer->skip_reason ?? 'Step skipped';
+                    $stepData['skip_category'] = $latestReviewer->skip_category ?? null;
                 } elseif ($latestReviewer->status === 'pending') {
                     $stepData['action'] = 'pending';
                 }
@@ -379,10 +400,12 @@ class WorkflowEngineService
             $progress[] = $stepData;
         }
 
-        // Mark all as completed if transaction is done
+        // Mark all as completed if transaction is done (except skipped steps)
         if ($transaction->isCompleted()) {
             foreach ($progress as &$step) {
-                $step['status'] = 'completed';
+                if ($step['status'] !== 'skipped') {
+                    $step['status'] = 'completed';
+                }
             }
         }
 

@@ -32,7 +32,7 @@
                 <x-card title="Transaction Details">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <dt class="text-sm text-gray-500">Transaction Code</dt>
+                            <dt class="text-sm text-gray-500">Document Tracking Number</dt>
                             <dd class="font-mono font-bold text-primary text-lg">
                                 {{ $reviewer->transaction->transaction_code }}</dd>
                         </div>
@@ -108,48 +108,19 @@
                         @if ($reviewer->due_date)
                             <div>
                                 <dt class="text-sm text-gray-500">Due Date & Time</dt>
-                                <dd class="space-y-1">
-                                    <div class="font-medium text-sm">{{ $reviewer->due_date->format('M d, Y h:i A') }}</div>
-                                    <div>
-                                        @if ($reviewer->isOverdue())
-                                            <span class="badge badge-error gap-1">
-                                                <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                                                <span class="font-semibold">Overdue by {{ $reviewer->due_date->diffForHumans(null, true) }}</span>
-                                            </span>
-                                        @else
-                                            <span class="badge badge-info gap-1">
-                                                <i data-lucide="clock" class="w-3 h-3"></i>
-                                                <span class="font-semibold" id="countdown">{{ $reviewer->due_date->diffForHumans() }}</span>
-                                            </span>
-                                        @endif
-                                    </div>
-                                </dd>
+                                <dd class="font-medium">{{ $reviewer->due_date->format('M d, Y h:i A') }}</dd>
                             </div>
                         @endif
                         @php
                             // Get current department's process time from workflow progress
                             $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
-                            $processTimeValue = $currentStep['process_time_value'] ?? null;
-                            $processTimeUnit = $currentStep['process_time_unit'] ?? null;
+                            $expectedMinutes = $currentStep['expected_processing_minutes'] ?? null;
 
-                            if ($processTimeValue && $processTimeUnit && $reviewer->created_at) {
-                                // Calculate deadline based on process time
-                                $deadline = clone $reviewer->created_at;
-                                switch($processTimeUnit) {
-                                    case 'minutes':
-                                        $deadline->addMinutes($processTimeValue);
-                                        break;
-                                    case 'hours':
-                                        $deadline->addHours($processTimeValue);
-                                        break;
-                                    case 'days':
-                                        $deadline->addDays($processTimeValue);
-                                        break;
-                                    case 'weeks':
-                                        $deadline->addWeeks($processTimeValue);
-                                        break;
-                                }
-                                $isProcessOverdue = now()->greaterThan($deadline);
+                            // Only calculate processing time if transaction has been received and processing started
+                            if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
+                                // Calculate deadline based on when processing actually started
+                                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
+                                $isProcessOverdue = system_now()->greaterThan($deadline);
                             }
                         @endphp
                         @if (isset($deadline))
@@ -157,12 +128,12 @@
                                 <dt class="text-sm text-gray-500">Department Processing Time</dt>
                                 <dd class="space-y-1">
                                     <div class="font-medium text-sm">{{ $deadline->format('M d, Y h:i A') }}</div>
-                                    <div class="text-xs text-gray-500 mb-1">Allocated: {{ $processTimeValue }} {{ $processTimeUnit }}</div>
+                                    <div class="text-xs text-gray-500 mb-1">Allocated: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
                                     <div>
                                         @if ($isProcessOverdue)
                                             <span class="badge badge-error gap-1">
                                                 <i data-lucide="alert-triangle" class="w-3 h-3"></i>
-                                                <span class="font-semibold">Processing time exceeded by {{ $deadline->diffForHumans(null, true) }}</span>
+                                                <span class="font-semibold">Processing time exceeded by <span id="process-countdown">{{ $deadline->diffForHumans(null, true) }}</span></span>
                                             </span>
                                         @else
                                             <span class="badge badge-success gap-1">
@@ -171,6 +142,17 @@
                                             </span>
                                         @endif
                                     </div>
+                                </dd>
+                            </div>
+                        @elseif($reviewer->received_status === 'pending')
+                            <div>
+                                <dt class="text-sm text-gray-500">Department Processing Time</dt>
+                                <dd class="space-y-1">
+                                    <span class="badge badge-ghost gap-1">
+                                        <i data-lucide="inbox" class="w-3 h-3"></i>
+                                        <span>Awaiting Receipt</span>
+                                    </span>
+                                    <div class="text-xs text-gray-500 mt-1">Processing time will start when received</div>
                                 </dd>
                             </div>
                         @endif
@@ -194,38 +176,13 @@
                         </div>
                     @endif
 
-                    {{-- Custom Document Tags --}}
-                    @if (
-                        $reviewer->transaction->custom_document_tags &&
-                            is_array($reviewer->transaction->custom_document_tags) &&
-                            count($reviewer->transaction->custom_document_tags) > 0)
-                        <div class="mt-4 pt-4 border-t">
-                            <dt class="text-sm text-gray-500 mb-2">Custom Document Tags</dt>
-                            <dd class="flex flex-wrap gap-2">
-                                @foreach ($reviewer->transaction->custom_document_tags as $customTag)
-                                    @if (is_string($customTag))
-                                        <span class="badge badge-info bg-info text-white gap-1">
-                                            <i data-lucide="bookmark" class="w-3 h-3"></i>
-                                            {{ $customTag }}
-                                        </span>
-                                    @elseif(is_array($customTag) && isset($customTag['name']))
-                                        <span class="badge badge-info bg-info text-white gap-1">
-                                            <i data-lucide="bookmark" class="w-3 h-3"></i>
-                                            {{ $customTag['name'] }}
-                                        </span>
-                                    @endif
-                                @endforeach
-                            </dd>
-                        </div>
-                    @endif
-
                     @if ($reviewer->iteration_number > 1)
                         <div class="mt-4 p-3 bg-info/10 border border-info/30 rounded-lg">
                             <div class="flex items-center gap-2 text-info">
                                 <i data-lucide="refresh-cw" class="w-5 h-5"></i>
                                 <span class="font-medium">This is resubmission #{{ $reviewer->iteration_number }}</span>
                             </div>
-                            <p class="text-sm text-gray-600 mt-1">This transaction was previously rejected and has been
+                            <p class="text-sm text-gray-600 mt-1">This transaction was previously returned and has been
                                 resubmitted for review.</p>
                         </div>
                     @endif
@@ -242,22 +199,35 @@
                     ])
                 </x-card>
 
-                {{-- Review Due Date --}}
-                @if ($reviewer->due_date)
-                    <div
-                        class="alert {{ $reviewer->isOverdue() ? 'alert-error' : ($reviewer->due_date->isToday() ? 'alert-warning' : 'alert-info') }}">
+                {{-- Processing Time Alert --}}
+                @if (isset($deadline) && isset($isProcessOverdue))
+                    <div class="alert {{ $isProcessOverdue ? 'alert-error' : (is_today($deadline) ? 'alert-warning' : 'alert-info') }}">
                         <i data-lucide="clock" class="w-5 h-5"></i>
                         <div>
                             <div class="font-medium">
-                                @if ($reviewer->isOverdue())
-                                  Overdue
-                                @elseif($reviewer->due_date->isToday())
-                                    Due Today!
+                                @if ($isProcessOverdue)
+                                    Processing Time Exceeded
+                                @elseif(is_today($deadline))
+                                    Processing Deadline Today!
                                 @else
-                                    Due: {{ $reviewer->due_date->format('M d, Y') }}
+                                    Expected Completion: {{ $deadline->format('M d, Y h:i A') }}
                                 @endif
                             </div>
-                            <div class="text-sm">{{ $reviewer->due_date->diffForHumans() }}</div>
+                            <div class="text-sm">
+                                @if ($isProcessOverdue)
+                                    Exceeded by {{ $deadline->diffForHumans(null, true) }}
+                                @else
+                                    {{ $deadline->diffForHumans() }}
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @elseif($reviewer->received_status === 'pending')
+                    <div class="alert alert-info">
+                        <i data-lucide="inbox" class="w-5 h-5"></i>
+                        <div>
+                            <div class="font-medium">Awaiting Receipt</div>
+                            <div class="text-sm">Processing time will start when document is received</div>
                         </div>
                     </div>
                 @endif
@@ -287,8 +257,8 @@
                     </div>
                 @endif
 
-                {{-- Review Actions --}}
-                @if(!isset($isNonWorkingDay) || !$isNonWorkingDay)
+                {{-- Review Actions (hidden for admin) --}}
+                @if((!isset($isNonWorkingDay) || !$isNonWorkingDay) && !auth()->user()->isAdmin())
                     @include('transactions.reviews.partials._review_actions', [
                         'reviewer' => $reviewer,
                         'documentTags' => $documentTags ?? collect()
@@ -323,12 +293,12 @@
                         @if ($reviewer->due_date)
                             <div>
                                 <dt class="text-sm text-gray-500">Due Date</dt>
-                                <dd class="text-sm {{ $reviewer->isOverdue() ? 'text-error font-bold' : '' }}">
+                                <dd class="text-sm {{ is_past($reviewer->due_date) ? 'text-error font-bold' : '' }}">
                                     {{ $reviewer->due_date->format('M d, Y h:i A') }}
-                                    @if (!$reviewer->isOverdue())
+                                    @if (!is_past($reviewer->due_date))
                                         <div class="mt-1">
                                             <span
-                                                class="badge badge-sm {{ $reviewer->due_date->isToday() ? 'badge-warning' : 'badge-info' }} gap-1">
+                                                class="badge badge-sm {{ is_today($reviewer->due_date) ? 'badge-warning' : 'badge-info' }} gap-1">
                                                 <i data-lucide="clock" class="w-3 h-3"></i>
                                                 <span
                                                     id="sidebar-countdown">{{ $reviewer->due_date->diffForHumans() }}</span>
@@ -338,7 +308,7 @@
                                         <div class="mt-1">
                                             <span class="badge badge-sm badge-error gap-1">
                                                 <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                                                Overdue
+                                                Past Due
                                             </span>
                                         </div>
                                     @endif
@@ -439,19 +409,19 @@
                     </x-card>
                 @endif
 
-                {{-- Previous Rejection (if resubmission) --}}
+                {{-- Previous Return (if resubmission) --}}
                 @if ($reviewer->iteration_number > 1 && $reviewer->previousReviewer)
                     <x-card title="Previous Review">
                         <div class="p-4 bg-red-50 rounded-lg border border-red-200 space-y-4">
                             <div class="flex items-center gap-2 text-error">
                                 <i data-lucide="x-circle" class="w-5 h-5"></i>
-                                <span class="font-semibold">Previously Rejected - Iteration #{{ $reviewer->iteration_number - 1 }}</span>
+                                <span class="font-semibold">Previously Returned - Iteration #{{ $reviewer->iteration_number - 1 }}</span>
                             </div>
 
-                            {{-- Rejected By --}}
+                            {{-- Returned By --}}
                             @if ($reviewer->previousReviewer->reviewer)
                                 <div class="space-y-2">
-                                    <div class="text-xs text-gray-500 font-semibold">REJECTED BY</div>
+                                    <div class="text-xs text-gray-500 font-semibold">RETURNED BY</div>
                                     <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-red-100">
                                         <div class="avatar">
                                             <div class="w-10 rounded-full">
@@ -471,10 +441,10 @@
                                 </div>
                             @endif
 
-                            {{-- Rejection Timestamp --}}
+                            {{-- Return Timestamp --}}
                             @if ($reviewer->previousReviewer->reviewed_at)
                                 <div class="space-y-2">
-                                    <div class="text-xs text-gray-500 font-semibold">REJECTION DATE & TIME</div>
+                                    <div class="text-xs text-gray-500 font-semibold">RETURN DATE & TIME</div>
                                     <div class="p-3 bg-white rounded-lg border border-red-100 flex items-center gap-2">
                                         <i data-lucide="calendar" class="w-4 h-4 text-error"></i>
                                         <span class="text-sm text-gray-900">{{ $reviewer->previousReviewer->reviewed_at->format('M d, Y \\a\\t h:i A') }}</span>
@@ -495,22 +465,22 @@
                                 </div>
                             @endif
 
-                            {{-- Rejection Reason --}}
-                            @if ($reviewer->previousReviewer->rejection_reason)
+                            {{-- Return Reason --}}
+                            @if ($reviewer->previousReviewer->review_return_reason)
                                 <div class="space-y-2">
-                                    @if ($reviewer->previousReviewer->rejection_reason_category)
-                                        <div class="text-xs text-gray-500 font-semibold">REJECTION CATEGORY</div>
+                                    @if ($reviewer->previousReviewer->review_return_reason_category)
+                                        <div class="text-xs text-gray-500 font-semibold">RETURN CATEGORY</div>
                                         <div class="p-3 bg-white rounded-lg border border-red-100 mb-3">
                                             <span class="badge badge-error gap-2">
                                                 <i data-lucide="tag" class="w-3 h-3"></i>
-                                                {{ ucwords(str_replace('_', ' ', $reviewer->previousReviewer->rejection_reason_category)) }}
+                                                {{ ucwords(str_replace('_', ' ', $reviewer->previousReviewer->review_return_reason_category)) }}
                                             </span>
                                         </div>
                                     @endif
-                                    <div class="text-xs text-gray-500 font-semibold">DETAILED REASON FOR REJECTION</div>
+                                    <div class="text-xs text-gray-500 font-semibold">DETAILED REASON FOR RETURN</div>
                                     <div class="p-3 bg-white rounded-lg border border-red-100">
                                         <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">
-                                            {{ $reviewer->previousReviewer->rejection_reason }}
+                                            {{ $reviewer->previousReviewer->review_return_reason }}
                                         </p>
                                     </div>
                                 </div>
@@ -533,466 +503,34 @@
         </div>
     </x-container>
 
-    {{-- Next Reviewer Receive Modal --}}
-    <x-modal id="nextReviewerReceiveModal" title="Mark as Received (Next Reviewer)" size="md">
-        <form id="nextReviewerReceiveForm" method="POST">
-            @csrf
-            <input type="hidden" name="received_status" value="received">
-
-            <div class="space-y-4">
-                <div class="flex items-center gap-3 p-4 bg-green-50 rounded-lg border border-green-200">
-                    <i data-lucide="package-check" class="w-8 h-8 text-green-600"></i>
-                    <div class="flex-1">
-                        <p class="font-semibold text-green-900">Mark as Received</p>
-                        <p class="text-sm text-green-700">Transaction: <span id="nextReviewerReceiveTransactionCode"
-                                class="font-mono font-bold"></span></p>
-                    </div>
-                </div>
-
-                <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                    <div class="flex items-start gap-3">
-                        <i data-lucide="info" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-blue-900 mb-2">Next Reviewer Confirmation</p>
-                            <p class="text-sm text-blue-700">
-                                You are confirming that the next reviewer has received this transaction. This will allow you to approve and forward the transaction.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="text-sm text-gray-600">
-                    By clicking "Confirm Receipt", you acknowledge that the next reviewer is ready to receive this transaction.
-                </p>
-            </div>
-
-            <x-slot name="actions">
-                <button type="button" class="btn btn-ghost close-next-reviewer-receive-modal">
-                    Cancel
-                </button>
-                <button type="submit" form="nextReviewerReceiveForm" class="btn btn-success">
-                    <i data-lucide="check" class="w-4 h-4 mr-1"></i>
-                    Confirm Received
-                </button>
-            </x-slot>
-        </form>
-    </x-modal>
-
-    {{-- Next Reviewer Not Received Modal --}}
-    <x-modal id="nextReviewerNotReceivedModal" title="Mark as Not Received (Next Reviewer)" size="md">
-        <form id="nextReviewerNotReceivedForm" method="POST">
-            @csrf
-            <input type="hidden" name="received_status" value="not_received">
-
-            <div class="space-y-4">
-                <div class="flex items-center gap-3 p-4 bg-red-50 rounded-lg border border-red-200">
-                    <i data-lucide="package-x" class="w-8 h-8 text-red-600"></i>
-                    <div class="flex-1">
-                        <p class="font-semibold text-red-900">Mark as Not Received</p>
-                        <p class="text-sm text-red-700">Transaction: <span id="nextReviewerNotReceivedTransactionCode"
-                                class="font-mono font-bold"></span></p>
-                    </div>
-                </div>
-
-                <div class="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                    <div class="flex items-start gap-3">
-                        <i data-lucide="alert-triangle" class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5"></i>
-                        <div class="flex-1">
-                            <p class="text-sm font-semibold text-yellow-900 mb-2">Warning</p>
-                            <p class="text-sm text-yellow-700">
-                                By marking this as "Not Received", the next reviewer will not have access to this transaction until you approve it.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="text-sm text-gray-600">
-                    Are you sure you want to mark this as not received for the next reviewer?
-                </p>
-            </div>
-
-            <x-slot name="actions">
-                <button type="button" class="btn btn-ghost close-next-reviewer-not-received-modal">
-                    Cancel
-                </button>
-                <button type="submit" form="nextReviewerNotReceivedForm" class="btn btn-error">
-                    <i data-lucide="x" class="w-4 h-4 mr-1"></i>
-                    Mark Not Received
-                </button>
-            </x-slot>
-        </form>
-    </x-modal>
-
-    @php
-        // No custom document attachments needed
-    @endphp
+    {{-- Next Reviewer Modals --}}
+    @include('transactions.reviews.partials._next_reviewer_modals')
 
     {{-- Include modals for receive/not received actions --}}
     @include('transactions.reviews.partials._modals')
 
-    {{-- Confirmation Modals --}}
+    {{-- Page Configuration and JavaScript --}}
     <script>
-        // Inline modal functions for receive/not received on review page
-        function showReceiveModalInline(reviewId, transactionCode) {
-            const modal = document.getElementById('receiveModal');
-            if (modal) {
-                document.getElementById('receiveTransactionCode').textContent = transactionCode;
-                document.getElementById('receiveForm').action = `/transactions/reviews/${reviewId}/receive`;
-                modal.showModal();
-            }
-        }
-
-        function showNotReceivedModalInline(reviewId, transactionCode) {
-            const modal = document.getElementById('notReceivedModal');
-            if (modal) {
-                document.getElementById('notReceivedTransactionCode').textContent = transactionCode;
-                document.getElementById('notReceivedForm').action = `/transactions/reviews/${reviewId}/receive`;
-                modal.showModal();
-            }
-        }
-
-        function showResubmitModal(reviewId, transactionCode, iterationNumber, receiverName, receiverEmail, receiverType, receivedBy) {
-            const modal = document.getElementById('resubmitModal');
-            if (modal) {
-                document.getElementById('resubmitTransactionCode').textContent = transactionCode;
-                document.getElementById('resubmitIterationNumber').textContent = iterationNumber;
-                document.getElementById('resubmitReceiverName').textContent = receiverName;
-                document.getElementById('resubmitReceiverEmail').textContent = receiverEmail || 'N/A';
-                document.getElementById('resubmitReceiverType').textContent = receiverType;
-
-                const form = document.getElementById('resubmitForm');
-                form.action = `/transactions/reviews/${reviewId}/resubmit`;
-
-                const receivedByInput = document.getElementById('resubmitReceivedBy');
-                if (receivedByInput) {
-                    receivedByInput.value = receivedBy || '';
-                }
-
-                modal.showModal();
-            }
-        }
-    </script>
-
-    {{-- Confirmation Modals --}}
-    <script>
-        // Decision type dropdown handler
-        document.addEventListener('DOMContentLoaded', function() {
-            const decisionDropdown = document.getElementById('decisionType');
-            const decisionForms = document.querySelectorAll('.decision-form');
-
-            if (decisionDropdown) {
-                decisionDropdown.addEventListener('change', function() {
-                    // Hide all forms
-                    decisionForms.forEach(form => {
-                        form.classList.add('hidden');
-                    });
-
-                    // Show selected form
-                    const selectedValue = this.value;
-                    if (selectedValue) {
-                        const formMap = {
-                            'approve': 'approveForm',
-                            'skip': 'skipForm',
-                            'return': 'returnForm'
-                        };
-
-                        const formId = formMap[selectedValue];
-                        if (formId) {
-                            const selectedForm = document.getElementById(formId);
-                            if (selectedForm) {
-                                selectedForm.classList.remove('hidden');
-                                // Scroll to form
-                                selectedForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                            } else {
-                                console.warn('Form not found:', formId);
-                            }
-                        } else {
-                            console.warn('No form mapped for:', selectedValue);
-                        }
-                    }
-
-                    // Re-initialize lucide icons
-                    if (typeof lucide !== 'undefined') {
-                        lucide.createIcons();
-                    }
-                });
-            }
-        });
-
-        // Handle return form submission
-        const returnForm = document.getElementById('return-form');
-        if (returnForm) {
-            // Toggle action type field based on return type selection
-            const returnTypeRadios = document.querySelectorAll('input[name="return_type"]');
-            const actionTypeField = document.getElementById('actionTypeField');
-
-            returnTypeRadios.forEach(radio => {
-                radio.addEventListener('change', function() {
-                    if (this.value === 'origin') {
-                        actionTypeField.style.display = 'block';
-                        actionTypeField.querySelector('select').setAttribute('required', 'required');
-                    } else {
-                        actionTypeField.style.display = 'none';
-                        actionTypeField.querySelector('select').removeAttribute('required');
-                    }
-                });
-            });
-
-            // Handle form submission
-            returnForm.addEventListener('submit', function(e) {
-                e.preventDefault();
-
-                const returnType = document.querySelector('input[name="return_type"]:checked');
-                if (!returnType) {
-                    alert('Please select where to return the transaction.');
-                    return;
-                }
-
-                const formData = new FormData(returnForm);
-                let actionUrl = '';
-                let confirmMessage = '';
-
-                if (returnType.value === 'previous') {
-                    // Return to previous step
-                    actionUrl = '{{ route('transactions.reviews.return-previous', $reviewer) }}';
-                    confirmMessage = 'Are you sure you want to RETURN this transaction to the previous step? The previous reviewer will need to receive and process it again.';
-
-                    // Create a new form with the correct field names
-                    const previousForm = document.createElement('form');
-                    previousForm.method = 'POST';
-                    previousForm.action = actionUrl;
-
-                    // Add CSRF token
-                    const csrfInput = document.createElement('input');
-                    csrfInput.type = 'hidden';
-                    csrfInput.name = '_token';
-                    csrfInput.value = '{{ csrf_token() }}';
-                    previousForm.appendChild(csrfInput);
-
-                    // Add return_reason_category
-                    const categoryInput = document.createElement('input');
-                    categoryInput.type = 'hidden';
-                    categoryInput.name = 'return_reason_category';
-                    categoryInput.value = formData.get('reason_category');
-                    previousForm.appendChild(categoryInput);
-
-                    // Add return_reason
-                    const reasonInput = document.createElement('input');
-                    reasonInput.type = 'hidden';
-                    reasonInput.name = 'return_reason';
-                    reasonInput.value = formData.get('reason');
-                    previousForm.appendChild(reasonInput);
-
-                    if (confirm(confirmMessage)) {
-                        document.body.appendChild(previousForm);
-                        previousForm.submit();
-                    }
-                } else {
-                    // Return to origin
-                    actionUrl = '{{ route('transactions.reviews.reject', $reviewer) }}';
-                    confirmMessage = 'Are you sure you want to RETURN this transaction to origin? The submitter will be notified.';
-
-                    // Create a new form with the correct field names
-                    const originForm = document.createElement('form');
-                    originForm.method = 'POST';
-                    originForm.action = actionUrl;
-
-                    // Add CSRF token
-                    const csrfInput = document.createElement('input');
-                    csrfInput.type = 'hidden';
-                    csrfInput.name = '_token';
-                    csrfInput.value = '{{ csrf_token() }}';
-                    originForm.appendChild(csrfInput);
-
-                    // Add approve_type
-                    const approveTypeInput = document.createElement('input');
-                    approveTypeInput.type = 'hidden';
-                    approveTypeInput.name = 'approve_type';
-                    approveTypeInput.value = formData.get('approve_type');
-                    originForm.appendChild(approveTypeInput);
-
-                    // Add rejection_reason_category
-                    const categoryInput = document.createElement('input');
-                    categoryInput.type = 'hidden';
-                    categoryInput.name = 'rejection_reason_category';
-                    categoryInput.value = formData.get('reason_category');
-                    originForm.appendChild(categoryInput);
-
-                    // Add rejection_reason
-                    const reasonInput = document.createElement('input');
-                    reasonInput.type = 'hidden';
-                    reasonInput.name = 'rejection_reason';
-                    reasonInput.value = formData.get('reason');
-                    originForm.appendChild(reasonInput);
-
-                    if (confirm(confirmMessage)) {
-                        document.body.appendChild(originForm);
-                        originForm.submit();
-                    }
-                }
-            });
-        }
-
-        // Action type descriptions
-        const actionDescriptions = {
-            'review': 'Checks correctness without assuming liability',
-            'validate': 'Confirms compliance with rules, plans, or law',
-            'approve': 'Exercises legal authority. This is a binding signature',
-            'certify': 'Attests to a specific fact (funds, delivery, inspection)',
+        // Configure page data for JavaScript module
+        window.reviewTransactionConfig = {
+            @if ($reviewer->due_date && !$reviewer->isOverdue())
+                reviewerDueDate: '{{ $reviewer->due_date->toIso8601String() }}',
+                isOverdue: false,
+            @else
+                isOverdue: {{ $reviewer->isOverdue() ? 'true' : 'false' }},
+            @endif
+            @if (isset($deadline) && isset($isProcessOverdue))
+                processDeadline: '{{ $deadline->toIso8601String() }}',
+                isProcessOverdue: {{ $isProcessOverdue ? 'true' : 'false' }},
+            @endif
         };
 
-        // Next Reviewer Modal Functions
-        function showNextReviewerReceiveModal(reviewId, transactionCode) {
-            const codeElement = document.getElementById('nextReviewerReceiveTransactionCode');
-            const formElement = document.getElementById('nextReviewerReceiveForm');
-
-            if (codeElement && formElement) {
-                codeElement.textContent = transactionCode;
-                formElement.action = `/transactions/reviews/${reviewId}/next-reviewer/receive`;
-            }
-
-            const modalElement = document.getElementById('nextReviewerReceiveModal');
-            if (modalElement) {
-                modalElement.classList.remove('hidden');
-                document.body.style.overflow = 'hidden';
-            }
-
-            setTimeout(() => {
-                if (typeof lucide !== 'undefined') {
-                    lucide.createIcons();
-                }
-            }, 100);
+        // Store route URLs for form actions
+        const returnForm = document.getElementById('return-form');
+        if (returnForm) {
+            returnForm.dataset.returnPreviousUrl = '{{ route('transactions.reviews.return-previous', $reviewer) }}';
+            returnForm.dataset.returnOriginUrl = '{{ route('transactions.reviews.return', $reviewer) }}';
         }
-
-        function showNextReviewerNotReceivedModal(reviewId, transactionCode) {
-            const codeElement = document.getElementById('nextReviewerNotReceivedTransactionCode');
-            const formElement = document.getElementById('nextReviewerNotReceivedForm');
-
-            if (codeElement && formElement) {
-                codeElement.textContent = transactionCode;
-                formElement.action = `/transactions/reviews/${reviewId}/next-reviewer/receive`;
-            }
-
-            const modalElement = document.getElementById('nextReviewerNotReceivedModal');
-            if (modalElement) {
-                modalElement.classList.remove('hidden');
-                document.body.style.overflow = 'hidden';
-            }
-
-            setTimeout(() => {
-                if (typeof lucide !== 'undefined') {
-                    lucide.createIcons();
-                }
-            }, 100);
-        }
-
-        // Close modals
-        document.addEventListener('DOMContentLoaded', function() {
-            const closeNextReviewerReceiveBtn = document.querySelector('.close-next-reviewer-receive-modal');
-            if (closeNextReviewerReceiveBtn) {
-                closeNextReviewerReceiveBtn.addEventListener('click', function() {
-                    const modalElement = document.getElementById('nextReviewerReceiveModal');
-                    if (modalElement) {
-                        modalElement.classList.add('hidden');
-                        document.body.style.overflow = '';
-                    }
-                });
-            }
-
-            const closeNextReviewerNotReceivedBtn = document.querySelector('.close-next-reviewer-not-received-modal');
-            if (closeNextReviewerNotReceivedBtn) {
-                closeNextReviewerNotReceivedBtn.addEventListener('click', function() {
-                    const modalElement = document.getElementById('nextReviewerNotReceivedModal');
-                    if (modalElement) {
-                        modalElement.classList.add('hidden');
-                        document.body.style.overflow = '';
-                    }
-                });
-            }
-        });
-
-        // Update action description on select change
-        document.getElementById('approve_type')?.addEventListener('change', function(e) {
-            const description = actionDescriptions[e.target.value] ||
-                'Choose the action that best describes your decision';
-            document.getElementById('action_description').textContent = description;
-        });
-
-        // Countdown timer for reviewer due date
-        @if ($reviewer->due_date && !$reviewer->isOverdue())
-            function updateCountdown() {
-                const dueDate = new Date('{{ $reviewer->due_date->toIso8601String() }}');
-                const now = new Date();
-                const diff = dueDate - now;
-
-                if (diff <= 0) {
-                    const countdownEl = document.getElementById('countdown');
-                    const sidebarCountdownEl = document.getElementById('sidebar-countdown');
-                    if (countdownEl) countdownEl.textContent = 'Due now';
-                    if (sidebarCountdownEl) sidebarCountdownEl.textContent = 'Due now';
-                    return;
-                }
-
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-                let countdownText = '';
-                if (days > 0) countdownText += `${days}d `;
-                if (hours > 0) countdownText += `${hours}h `;
-                countdownText += `${minutes}m remaining`;
-
-                const countdownEl = document.getElementById('countdown');
-                const sidebarCountdownEl = document.getElementById('sidebar-countdown');
-                if (countdownEl) countdownEl.textContent = countdownText;
-                if (sidebarCountdownEl) sidebarCountdownEl.textContent = countdownText;
-            }
-
-            // Update countdown every minute
-            updateCountdown();
-            setInterval(updateCountdown, 60000);
-        @endif
-
-        // Countdown timer for department processing time
-        @if (isset($deadline) && !$isProcessOverdue)
-            function updateProcessCountdown() {
-                const processDeadline = new Date('{{ $deadline->toIso8601String() }}');
-                const now = new Date();
-                const diff = processDeadline - now;
-
-                if (diff <= 0) {
-                    const processCountdownEl = document.getElementById('process-countdown');
-                    if (processCountdownEl) processCountdownEl.textContent = 'Time exceeded';
-                    return;
-                }
-
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-                let countdownText = '';
-                if (days > 0) countdownText += `${days}d `;
-                if (hours > 0) countdownText += `${hours}h `;
-                if (minutes > 0) countdownText += `${minutes}m `;
-                if (days === 0 && hours === 0) countdownText += `${seconds}s `;
-                countdownText += 'remaining';
-
-                const processCountdownEl = document.getElementById('process-countdown');
-                if (processCountdownEl) processCountdownEl.textContent = countdownText;
-            }
-
-            // Update process countdown every second for more accuracy
-            updateProcessCountdown();
-            setInterval(updateProcessCountdown, 1000);
-        @endif
-
-        document.getElementById('approve-form').addEventListener('submit', function(e) {
-            const actionType = document.querySelector('#approve-form select[name="approve_type"]').selectedOptions[0]
-                .text;
-            if (!confirm(`Are you sure you want to ${actionType.split(' - ')[0]}? This action cannot be undone.`)) {
-                e.preventDefault();
-            }
-        });
     </script>
+    @vite(['resources/js/pages/review-transaction.js'])
 @endsection

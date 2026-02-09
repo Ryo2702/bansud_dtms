@@ -36,7 +36,7 @@
                         <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
                     </div>
                     <div>
-                        <div class="text-sm text-gray-500">Transaction Code</div>
+                        <div class="text-sm text-gray-500">Document Tracking Number</div>
                         <div class="font-bold text-primary">{{ $transaction->transaction_code }}</div>
                     </div>
                 </div>
@@ -116,10 +116,8 @@
 
                         // Calculate expected time
                         $expectedTimeLabel = 'N/A';
-                        if (isset($step['process_time_value']) && isset($step['process_time_unit'])) {
-                            $value = $step['process_time_value'];
-                            $unit = $step['process_time_unit'];
-                            $expectedTimeLabel = $value . ' ' . $unit;
+                        if (isset($step['expected_processing_minutes'])) {
+                            $expectedTimeLabel = \App\Services\TimeCalculationService::formatMinutes($step['expected_processing_minutes']);
                         }
                     @endphp
 

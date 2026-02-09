@@ -81,10 +81,10 @@ class WorkflowConfigService
                 $transitions[$currentState]['approve'] = 'completed';
             }
 
-            // Backward transition (reject) - returns to previous department
+            // Backward transition (return_to_previous) - returns to previous department
             if ($index > 0) {
                 $prevDept = $this->sanitizeDepartmentName($steps[$index - 1]['department_name']);
-                $transitions[$currentState]['reject'] = "returned_to_{$prevDept}";
+                $transitions[$currentState]['return_to_previous'] = "returned_to_{$prevDept}";
             }
 
             // Add resubmit transition for returned states (goes back to the department that rejected)

@@ -27,7 +27,7 @@ class TimeCalculationService
         ?string $businessHoursEnd = null
     ): int {
         if ($method === 'calendar_days') {
-            return $startTime->diffInMinutes($endTime);
+            return (int) $startTime->diffInMinutes($endTime);
         }
 
         return self::calculateBusinessMinutes(
@@ -117,7 +117,7 @@ class TimeCalculationService
                     $dayEndForCalc = $current->copy()->setTimeFromTimeString($businessEnd);
                 }
 
-                $minutesThisDay = $dayStart->diffInMinutes($dayEndForCalc);
+                $minutesThisDay = (int) $dayStart->diffInMinutes($dayEndForCalc);
                 $totalMinutes += max(0, $minutesThisDay);
             }
 
@@ -154,7 +154,7 @@ class TimeCalculationService
      */
     public static function getDefaultHolidays(int $year = null): array
     {
-        $year = $year ?? now()->year;
+        $year = $year ?? system_now()->year;
 
         // Cache holidays for 1 day
         return Cache::remember("holidays_{$year}", 86400, function () use ($year) {
@@ -227,7 +227,7 @@ class TimeCalculationService
         ?string $businessHoursStart = null,
         ?string $businessHoursEnd = null
     ): Carbon {
-        $startTime = now();
+        $startTime = system_now();
 
         if ($method === 'calendar_days') {
             return $startTime->copy()->addMinutes($expectedMinutes);

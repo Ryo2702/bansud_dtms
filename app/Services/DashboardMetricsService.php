@@ -26,7 +26,7 @@ class DashboardMetricsService
                 ->where('scope', $scope)
                 ->where('scope_id', $scopeId)
                 ->where('period', $period)
-                ->where('expires_at', '>', now())
+                ->where('expires_at', '>', system_now())
                 ->first();
 
             if ($cached) {
@@ -46,8 +46,8 @@ class DashboardMetricsService
                 ],
                 [
                     'metric_value' => $value,
-                    'calculated_at' => now(),
-                    'expires_at' => now()->addMinutes(self::CACHE_DURATION),
+                    'calculated_at' => system_now(),
+                    'expires_at' => system_now()->addMinutes(self::CACHE_DURATION),
                 ]
             );
 
@@ -93,7 +93,7 @@ class DashboardMetricsService
     public function getTransactionTrends(int $days = 30): array
     {
         return $this->getMetric("transaction_trends_{$days}", 'global', null, 'current', function () use ($days) {
-            $startDate = now()->subDays($days - 1)->startOfDay();
+            $startDate = system_now()->subDays($days - 1)->startOfDay();
 
             $rows = DB::table('transactions')
                 ->select(
@@ -107,7 +107,7 @@ class DashboardMetricsService
 
             $data = [];
             for ($i = $days - 1; $i >= 0; $i--) {
-                $date = now()->subDays($i)->format('Y-m-d');
+                $date = system_now()->subDays($i)->format('Y-m-d');
                 $row = $rows->firstWhere('date', $date);
                 $data[] = [
                     'date' => \Carbon\Carbon::parse($date)->format('M d'),
@@ -161,7 +161,7 @@ class DashboardMetricsService
                     DB::raw('count(*) as review_count')
                 )
                 ->whereNotNull('transaction_reviewers.action')
-                ->where('transaction_reviewers.updated_at', '>=', now()->subDays(30))
+                ->where('transaction_reviewers.updated_at', '>=', system_now()->subDays(30))
                 ->groupBy('transaction_reviewers.reviewer_id', 'users.name')
                 ->orderBy('review_count', 'desc')
                 ->limit(10)

@@ -33,7 +33,7 @@ class NotificationHelper
                     'transaction_code' => $transaction->transaction_code,
                     'receiver_name' => $receiver->name,
                     'receiver_department' => $receiver->department?->name,
-                    'received_at' => now()->toDateTimeString(),
+                    'received_at' => system_now()->toDateTimeString(),
                 ],
             ]);
 
@@ -73,7 +73,7 @@ class NotificationHelper
     /**
      * Create notification for transaction returned for resubmission
      */
-    public static function notifyTransactionRejected(Transaction $transaction, User $rejector, string $reason = null)
+    public static function notifyTransactionReturned(Transaction $transaction, User $returner, string $reason = null)
     {
         // Notify creator
         if ($transaction->creator) {
@@ -84,22 +84,22 @@ class NotificationHelper
                 'type' => 'returned',
                 'priority' => $transaction->level_of_urgency,
                 'action_type' => 'returned',
-                'actor_id' => $rejector->id,
-                'actor_department' => $rejector->department?->name,
+                'actor_id' => $returner->id,
+                'actor_department' => $returner->department?->name,
                 'title' => 'Transaction Returned for Resubmission',
-                'message' => "Transaction {$transaction->transaction_code} has been returned by {$rejector->name} from {$rejector->department?->name} and requires corrections." . ($reason ? " Reason: {$reason}" : ""),
+                'message' => "Transaction {$transaction->transaction_code} has been returned by {$returner->name} from {$returner->department?->name} and requires corrections." . ($reason ? " Reason: {$reason}" : ""),
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
-                    'rejector_name' => $rejector->name,
-                    'rejector_department' => $rejector->department?->name,
+                    'returner_name' => $returner->name,
+                    'returner_department' => $returner->department?->name,
                     'reason' => $reason,
-                    'returned_at' => now()->toDateTimeString(),
+                    'returned_at' => system_now()->toDateTimeString(),
                 ],
             ]);
 
             // Send email notification
-            self::sendEmailNotification($transaction->creator, $transaction, 'returned', $rejector, $reason);
+            self::sendEmailNotification($transaction->creator, $transaction, 'returned', $returner, $reason);
         }
 
         // Notify origin department head
@@ -111,15 +111,15 @@ class NotificationHelper
                 'type' => 'returned',
                 'priority' => $transaction->level_of_urgency,
                 'action_type' => 'returned',
-                'actor_id' => $rejector->id,
-                'actor_department' => $rejector->department?->name,
+                'actor_id' => $returner->id,
+                'actor_department' => $returner->department?->name,
                 'title' => 'Department Transaction Returned',
-                'message' => "Transaction {$transaction->transaction_code} from your department has been returned by {$rejector->name} at {$rejector->department?->name} for resubmission." . ($reason ? " Reason: {$reason}" : ""),
+                'message' => "Transaction {$transaction->transaction_code} from your department has been returned by {$returner->name} at {$returner->department?->name} for resubmission." . ($reason ? " Reason: {$reason}" : ""),
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
-                    'rejector_name' => $rejector->name,
-                    'rejector_department' => $rejector->department?->name,
+                    'returner_name' => $returner->name,
+                    'returner_department' => $returner->department?->name,
                     'reason' => $reason,
                 ],
             ]);
@@ -131,7 +131,7 @@ class NotificationHelper
             ->get();
 
         foreach ($previousReviewers as $reviewer) {
-            if ($reviewer->user && $reviewer->user->id !== $rejector->id) {
+            if ($reviewer->user && $reviewer->user->id !== $returner->id) {
                 Notification::create([
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
@@ -139,10 +139,10 @@ class NotificationHelper
                     'type' => 'returned',
                     'priority' => $transaction->level_of_urgency,
                     'action_type' => 'returned',
-                    'actor_id' => $rejector->id,
-                    'actor_department' => $rejector->department?->name,
+                    'actor_id' => $returner->id,
+                    'actor_department' => $returner->department?->name,
                     'title' => 'Transaction Update: Returned',
-                    'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been returned by {$rejector->name} at {$rejector->department?->name} for corrections and resubmission.",
+                    'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been returned by {$returner->name} at {$returner->department?->name} for corrections and resubmission.",
                     'is_read' => false,
                 ]);
             }
@@ -176,7 +176,7 @@ class NotificationHelper
                         'canceller_name' => $canceller->name,
                         'canceller_department' => $canceller->department?->name,
                         'reason' => $reason,
-                        'cancelled_at' => now()->toDateTimeString(),
+                        'cancelled_at' => system_now()->toDateTimeString(),
                     ],
                 ]);
 
@@ -291,7 +291,7 @@ class NotificationHelper
                 'is_read' => false,
                 'data' => [
                     'transaction_code' => $transaction->transaction_code,
-                    'completed_at' => now()->toDateTimeString(),
+                    'completed_at' => system_now()->toDateTimeString(),
                 ],
             ]);
 
@@ -325,7 +325,7 @@ class NotificationHelper
     {
         // Calculate how long it's been overdue
         $dueDate = $transaction->due_date;
-        $now = now();
+        $now = system_now();
         $hoursOverdue = $dueDate ? $now->diffInHours($dueDate) : 0;
 
         $notification = Notification::create([
@@ -392,7 +392,7 @@ class NotificationHelper
             ->where('is_read', false)
             ->update([
                 'is_read' => true,
-                'read_at' => now(),
+                'read_at' => system_now(),
             ]);
     }
 
@@ -461,7 +461,7 @@ class NotificationHelper
                 'reminder_type' => $reminderType,
                 'sender_name' => $sender->name,
                 'sender_department' => $sender->department?->name,
-                'sent_at' => now()->toDateTimeString(),
+                'sent_at' => system_now()->toDateTimeString(),
             ],
         ]);
 
@@ -528,7 +528,7 @@ class NotificationHelper
     /**
      * Notify previous reviewer when transaction is returned to them
      */
-    public static function notifyTransactionReturned(Transaction $transaction, User $previousReviewer, User $returner, string $reason = null)
+    public static function notifyTransactionReturnedToPrevious(Transaction $transaction, User $previousReviewer, User $returner, string $reason = null)
     {
         // Notify the previous reviewer
         Notification::create([
@@ -548,7 +548,7 @@ class NotificationHelper
                 'returner_name' => $returner->name,
                 'returner_department' => $returner->department?->name,
                 'reason' => $reason,
-                'returned_at' => now()->toDateTimeString(),
+                'returned_at' => system_now()->toDateTimeString(),
             ],
         ]);
 

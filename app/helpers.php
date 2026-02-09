@@ -44,7 +44,7 @@ if (!function_exists('isNonWorkingDay')) {
      */
     function isNonWorkingDay($date = null)
     {
-        $date = $date ?? now();
+        $date = $date ?? system_now();
 
         // Check if weekend (Saturday or Sunday)
         if ($date->isWeekend()) {

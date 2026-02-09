@@ -34,7 +34,7 @@ class TransactionReminderController extends Controller
             $reminderType = '';
 
             // Check if beyond processing time
-            $isBeyondProcessing = $transaction->due_date && $transaction->due_date->isPast();
+            $isBeyondProcessing = $transaction->due_date && is_past($transaction->due_date);
 
             // Check if not received by origin department (completed transaction)
             $isNotReceivedByOrigin = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';

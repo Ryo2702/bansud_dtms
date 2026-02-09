@@ -29,29 +29,29 @@ class SkipReviewStepAction
         // Update reviewer record
         $reviewer->update([
             'status' => 'skipped',
-            'reviewed_at' => now(),
+            'reviewed_at' => system_now(),
             'skip_reason' => $data['skip_reason'],
             'skip_category' => $data['skip_category'],
+            'reviewed_by' => $user->id,
         ]);
 
         // Update transaction processing time
         $this->processingTimeService->updateTransactionProcessingTime($transaction);
 
-        // Execute workflow skip action
-        $this->workflowEngine->executeAction(
-            $transaction,
-            'skip',
-            $user,
-            $data['skip_reason']
-        );
+        // Log the skip action in transaction logs
+        \App\Models\TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $transaction->current_state,
+            'to_state' => $transaction->current_state, // State doesn't change, just step progresses
+            'action' => 'skip',
+            'action_by' => $user->id,
+            'remarks' => "Step skipped: {$data['skip_category']} - {$data['skip_reason']}",
+        ]);
 
-        // Refresh transaction
-        $transaction->refresh();
+        // Progress to next step
+        $this->progressToNextStep($transaction, $reviewer);
 
-        // Assign next reviewer
-        $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
-
-        // Send notification
+        // Send notification to next reviewer
         $transaction->refresh();
         $nextReviewer = $transaction->currentReviewer;
         if ($nextReviewer && $nextReviewer->reviewer) {
@@ -59,31 +59,60 @@ class SkipReviewStepAction
         }
     }
 
-    protected function assignNextReviewer(Transaction $transaction, TransactionReviewer $currentReviewer, int $iterationNumber = 1): void
+    protected function progressToNextStep(Transaction $transaction, TransactionReviewer $currentReviewer): void
     {
         $workflow = $transaction->workflow;
         $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
         $currentStep = $transaction->current_workflow_step;
-        $nextStepIndex = $currentStep - 1;
 
-        if (!isset($steps[$nextStepIndex])) {
+        // Increment to next step
+        $nextStepNumber = $currentStep + 1;
+
+        // Check if we've reached the end
+        if ($nextStepNumber > count($steps)) {
+            // Last step - mark as completed
+            $transaction->update([
+                'current_state' => 'completed',
+                'transaction_status' => 'completed',
+                'completed_at' => system_now(),
+                'current_workflow_step' => $nextStepNumber,
+            ]);
             return;
         }
 
+        // Get next step (steps are 0-indexed, but step numbers are 1-indexed)
+        $nextStepIndex = $nextStepNumber - 1;
         $nextStep = $steps[$nextStepIndex];
         $nextDepartmentId = $nextStep['department_id'];
+        $nextDepartment = \App\Models\Department::find($nextDepartmentId);
 
-        $processTimeValue = $nextStep['process_time_value'] ?? 3;
-        $processTimeUnit = $nextStep['process_time_unit'] ?? 'days';
-        $dueDate = $this->calculateDueDate($processTimeValue, $processTimeUnit);
-        $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
+        // Update transaction state and step
+        $departmentName = strtolower(str_replace(' ', '_', $nextDepartment->name));
+        $nextState = "pending_{$departmentName}_review";
+
+        $transaction->update([
+            'current_state' => $nextState,
+            'current_workflow_step' => $nextStepNumber,
+            'department_id' => $nextDepartmentId,
+        ]);
+
+        // Create next reviewer record
+        $this->assignNextReviewer($transaction, $currentReviewer, $nextStep, $nextDepartmentId);
+    }
+
+    protected function assignNextReviewer(Transaction $transaction, TransactionReviewer $currentReviewer, array $nextStep, int $nextDepartmentId): void
+    {
+        $expectedProcessingMinutes = $nextStep['expected_processing_minutes'] ?? 30;
+        $dueDate = $this->calculateDueDateFromMinutes($expectedProcessingMinutes);
 
         $nextReviewerUser = User::where('department_id', $nextDepartmentId)
             ->where('type', 'Head')
             ->first();
 
         if ($nextReviewerUser) {
-            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : $transaction->revision_number;
+            $nextIterationNumber = $currentReviewer->iteration_number > 1
+                ? $currentReviewer->iteration_number
+                : $transaction->revision_number;
 
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
@@ -98,34 +127,12 @@ class SkipReviewStepAction
                 'iteration_number' => $nextIterationNumber,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,
             ]);
-
-            $transaction->update([
-                'department_id' => $nextDepartmentId,
-            ]);
         }
     }
 
-    protected function calculateDueDate(int $value, string $unit, ?\Carbon\Carbon $startDate = null): \Carbon\Carbon
+    protected function calculateDueDateFromMinutes(int $minutes, ?\Carbon\Carbon $startDate = null): \Carbon\Carbon
     {
-        $date = $startDate ?? now();
-
-        return match($unit) {
-            'minutes' => $date->copy()->addMinutes($value),
-            'hours' => $date->copy()->addHours($value),
-            'days' => $date->copy()->addDays($value),
-            'weeks' => $date->copy()->addWeeks($value),
-            default => $date->copy()->addDays($value),
-        };
-    }
-
-    protected function calculateExpectedProcessingMinutes(int $value, string $unit): int
-    {
-        return match ($unit) {
-            'minutes' => $value,
-            'hours' => $value * 60,
-            'days' => $value * 1440,
-            'weeks' => $value * 10080,
-            default => $value * 1440,
-        };
+        $date = $startDate ?? system_now();
+        return $date->copy()->addMinutes($minutes);
     }
 }

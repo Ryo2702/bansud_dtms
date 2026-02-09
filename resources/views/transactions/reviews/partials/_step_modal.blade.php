@@ -9,6 +9,11 @@
                         <i data-lucide="home" class="w-4 h-4 mr-2"></i>
                         Origin Department
                     </span>
+                @elseif($isSkipped ?? false)
+                    <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-yellow-100 text-yellow-800 border-2 border-yellow-300">
+                        <i data-lucide="fast-forward" class="w-4 h-4 mr-2"></i>
+                        Skipped
+                    </span>
                 @elseif($isCompleted)
                     <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-green-100 text-green-800 border-2 border-green-300">
                         <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
@@ -69,10 +74,10 @@
                         <dd class="font-medium text-gray-800">{{ $step['action'] }}</dd>
                     </div>
                 @endif
-                @if (!$isOrigin && isset($step['process_time_value']) && isset($step['process_time_unit']))
+                @if (!$isOrigin && isset($step['expected_processing_minutes']))
                     <div>
                         <dt class="text-gray-600 text-xs">Expected Processing Time</dt>
-                        <dd class="font-semibold text-blue-600">{{ $step['process_time_value'] }} {{ $step['process_time_unit'] }}</dd>
+                        <dd class="font-semibold text-blue-600">{{ \App\Services\TimeCalculationService::formatMinutes($step['expected_processing_minutes']) }}</dd>
                     </div>
                 @endif
                 @if (isset($step['started_at']))
@@ -113,12 +118,12 @@
                     @if (isset($step['started_at']))
                         @php
                             $stepStartTime = \Carbon\Carbon::parse($step['started_at']);
-                            $processingMinutes = $step['processing_time'] ?? 0;
+                            $processingMinutes = $step['expected_processing_time'] ?? 0;
                             $expectedEndTime = $stepStartTime->copy()->addMinutes($processingMinutes);
                             $actualEndTime = $isCompleted && isset($step['completed_at'])
                                 ? \Carbon\Carbon::parse($step['completed_at'])
                                 : now();
-                            $actualDuration = $stepStartTime->diffInMinutes($actualEndTime);
+                            $actualDuration = (int) $stepStartTime->diffInMinutes($actualEndTime);
                         @endphp
                         <div class="grid grid-cols-2 gap-3 text-sm">
                             <div>
@@ -181,7 +186,7 @@
                     </div>
                 @endif
                 <div>
-                    <dt class="text-gray-600 text-xs">Transaction Code</dt>
+                    <dt class="text-gray-600 text-xs">Document Tracking Number</dt>
                     <dd class="font-mono font-semibold text-primary">{{ $reviewer->transaction->transaction_code }}</dd>
                 </div>
                 <div>
@@ -192,12 +197,35 @@
         </div>
 
         {{-- Additional Details --}}
-        @if (!$isOrigin && (isset($step['remarks']) || $stepRejection))
+        @if (!$isOrigin && ($isReturned || isset($step['remarks']) || $stepRejection))
             <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
                 <h4 class="font-semibold text-gray-900 mb-2">Additional Information</h4>
-                @if (isset($step['remarks']))
+
+                {{-- Return Details for Return to Previous Step --}}
+                @if ($isReturned && isset($step['return_type']) && $step['return_type'] === 'return_to_previous')
+                    <div class="mb-3 p-3 bg-red-100 border border-red-300 rounded">
+                        <p class="text-sm text-red-800 font-semibold mb-1 flex items-center gap-2">
+                            <i data-lucide="arrow-left-circle" class="w-4 h-4"></i>
+                            Returned to Previous Step
+                        </p>
+                        @if (isset($step['remarks']))
+                            <p class="text-sm text-red-700 mb-2"><strong>Reason:</strong> {{ $step['remarks'] }}</p>
+                        @endif
+                        @if (isset($step['return_category']))
+                            <p class="text-xs text-red-600"><strong>Category:</strong> {{ $step['return_category'] }}</p>
+                        @endif
+                        @if (isset($step['reviewer_name']) && isset($step['completed_at']))
+                            <p class="text-xs text-red-600 mt-1">
+                                Returned by {{ $step['reviewer_name'] }} on {{ \Carbon\Carbon::parse($step['completed_at'])->format('M d, Y h:i A') }}
+                            </p>
+                        @endif
+                    </div>
+                @endif
+
+                @if (isset($step['remarks']) && !$isReturned)
                     <p class="text-sm text-gray-700 mb-2"><strong>Remarks:</strong> {{ $step['remarks'] }}</p>
                 @endif
+
                 @if ($stepRejection)
                     <div class="mt-2 p-3 bg-red-100 border border-red-300 rounded">
                         <p class="text-sm text-red-800 font-semibold mb-1">Rejection Details:</p>

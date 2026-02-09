@@ -20,7 +20,7 @@ class SkipReviewStepRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'skip_reason' => 'required|string|max:1000',
+            'skip_reason' => 'nullable|string|max:1000',
             'skip_category' => 'required|in:urgent_priority,reviewer_unavailable,not_applicable,emergency_bypass,delegated_authority,technical_issue,pre_approved,duplicate_review,temporary_skip,other',
         ];
     }

@@ -201,9 +201,9 @@
 
         <div class="transaction-details">
             <h3 style="margin-top: 0; color: #667eea;">Transaction Details</h3>
-            
+
             <div class="detail-row">
-                <div class="detail-label">Transaction Code:</div>
+                <div class="detail-label">Document Tracking Number:</div>
                 <div class="detail-value"><strong>{{ $transaction->transaction_code }}</strong></div>
             </div>
 

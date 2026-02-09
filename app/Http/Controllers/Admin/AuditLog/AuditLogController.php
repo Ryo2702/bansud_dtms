@@ -57,7 +57,7 @@ class AuditLogController extends Controller
     {
         $totalLogs = AuditLog::count();
         $todayLogs = AuditLog::whereDate('created_at', today())->count();
-        $weeklyLogs = AuditLog::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
+        $weeklyLogs = AuditLog::whereBetween('created_at', [system_now()->startOfWeek(), system_now()->endOfWeek()])->count();
 
         // Get top actions
         $topActions = AuditLog::select('action', DB::raw('count(*) as count'))
@@ -102,7 +102,7 @@ class AuditLogController extends Controller
 
     //Export as Excel
     private function exportExcel(Request $request)  {
-        $filename = 'audit_logs_'.now()->format('Y_m_d_H_i_s').'.xlsx';
+        $filename = 'audit_logs_'.system_now()->format('Y_m_d_H_i_s').'.xlsx';
 
         return Excel::download(new AuditLogsExport($request), $filename);
     }
@@ -134,7 +134,7 @@ class AuditLogController extends Controller
 
         $logs = $query->get();
 
-        $filename = 'audit_logs_'.now()->format('Y_m_d_H_i_s').'.csv';
+        $filename = 'audit_logs_'.system_now()->format('Y_m_d_H_i_s').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv',

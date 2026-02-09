@@ -66,7 +66,15 @@ import {
     Zap,
     Info,
     CalendarOff,
-    Briefcase
+    Briefcase,
+    Play,
+    CalendarDays,
+    CalendarClock,
+    CalendarPlus,
+    FastForward,
+    RotateCcw,
+    RefreshCw,
+    AlertTriangle
 } from "lucide";
 
 createIcons({
@@ -134,7 +142,15 @@ createIcons({
         Zap,
         Info,
         CalendarOff,
-        Briefcase
+        Briefcase,
+        Play,
+        CalendarDays,
+        CalendarClock,
+        CalendarPlus,
+        FastForward,
+        RotateCcw,
+        RefreshCw,
+        AlertTriangle
     },
 });
 

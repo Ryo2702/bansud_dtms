@@ -126,15 +126,8 @@
                     </label>
                     <select name="skip_category" class="select select-bordered select-purple" required>
                         <option value="">Select category...</option>
-                        <option value="urgent_priority">Urgent Priority</option>
                         <option value="reviewer_unavailable">Reviewer Unavailable</option>
-                        <option value="not_applicable">Not Applicable</option>
                         <option value="emergency_bypass">Emergency Bypass</option>
-                        <option value="delegated_authority">Delegated Authority</option>
-                        <option value="technical_issue">Technical Issue</option>
-                        <option value="pre_approved">Pre-Approved</option>
-                        <option value="duplicate_review">Duplicate Review</option>
-                        <option value="temporary_skip">Temporary Skip</option>
                         <option value="other">Other</option>
                     </select>
                 </div>
@@ -142,11 +135,10 @@
                 {{-- Skip Reason --}}
                 <div class="form-control mb-4">
                     <label class="label">
-                        <span class="label-text font-medium">Reason for Skipping <span
-                                class="text-error">*</span></span>
+                        <span class="label-text font-medium">Reason for Skipping</span>
                     </label>
                     <textarea name="skip_reason" class="textarea textarea-bordered" rows="3"
-                        placeholder="Please provide a detailed explanation for skipping this step..." required></textarea>
+                        placeholder="Please provide a detailed explanation for skipping this step..."></textarea>
                 </div>
 
                 <button type="submit"
@@ -219,13 +211,6 @@
                         <option value="incorrect_documents">Incorrect Documents</option>
                         <option value="needs_correction">Needs Correction</option>
                         <option value="additional_review_needed">Additional Review Needed</option>
-                        <option value="incomplete_documents">Incomplete Documents</option>
-                        <option value="incorrect_information">Incorrect Information</option>
-                        <option value="missing_signatures">Missing Signatures</option>
-                        <option value="compliance_issues">Compliance Issues</option>
-                        <option value="budget_concerns">Budget Concerns</option>
-                        <option value="policy_violation">Policy Violation</option>
-                        <option value="technical_errors">Technical Errors</option>
                         <option value="other">Other</option>
                     </select>
                 </div>

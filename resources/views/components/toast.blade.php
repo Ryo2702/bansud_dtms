@@ -25,7 +25,7 @@
 @endphp
 
 @if ($hasMessages)
-    <div class="{{ $positions[$position] ?? $positions['top-right'] }} z-50"
+    <div class="{{ $positions[$position] ?? $positions['top-right'] }} z-[10000] transition-all duration-300 ease-out transform translate-x-full opacity-0"
         id="{{ $toastId }}" data-timeout="{{ $timeout }}">
         <div class="space-y-2">
             <div class="max-w-sm w-full {{ $bg }} rounded-lg shadow-lg p-4 flex items-start gap-3"
@@ -60,10 +60,26 @@
         (function() {
             const container = document.getElementById('{{ $toastId }}');
             if (!container) return;
+
+            // Slide in after a brief delay
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    container.classList.remove('translate-x-full', 'opacity-0');
+                    container.classList.add('translate-x-0', 'opacity-100');
+                });
+            });
+
             const timeout = parseInt(container.getAttribute('data-timeout') || {{ $timeout }});
-            setTimeout(() => container.remove(), timeout);
+
+            function dismissToast() {
+                container.classList.remove('translate-x-0', 'opacity-100');
+                container.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => container.remove(), 300);
+            }
+
+            setTimeout(dismissToast, timeout);
             container.addEventListener('click', function(e) {
-                if (e.target.matches('[data-blade-toast-close]')) container.remove();
+                if (e.target.matches('[data-blade-toast-close]')) dismissToast();
             });
         })();
     </script>

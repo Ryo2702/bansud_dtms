@@ -21,8 +21,8 @@ class StatController extends Controller
             $to = $r->input('to').' 23:59:59';
         } else {
             $days = (int) $r->input('range', 30);
-            $to = now()->endOfDay();
-            $from = now()->subDays($days - 1)->startOfDay();
+            $to = system_now()->endOfDay();
+            $from = system_now()->subDays($days - 1)->startOfDay();
         }
         return [$from, $to];
     }
@@ -119,7 +119,7 @@ class StatController extends Controller
             fclose($handle);
         }, 200);
 
-        $filename = 'transaction-types-usage-'.now()->format('Ymd-His').'.csv';
+        $filename = 'transaction-types-usage-'.system_now()->format('Ymd-His').'.csv';
         $response->headers->set('Content-Type','text/csv');
         $response->headers->set('Content-Disposition',"attachment; filename=\"{$filename}\"");
         return $response;
@@ -204,7 +204,7 @@ class StatController extends Controller
         $cacheKey = "stats:transaction-trends:{$days}";
 
         $resp = Cache::remember($cacheKey, 300, function () use ($days) {
-            $startDate = now()->subDays($days - 1)->startOfDay();
+            $startDate = system_now()->subDays($days - 1)->startOfDay();
 
             // Get transaction counts per day
             $rows = DB::table('transactions')
@@ -220,7 +220,7 @@ class StatController extends Controller
             // Fill in missing dates with zero counts
             $data = [];
             for ($i = $days - 1; $i >= 0; $i--) {
-                $date = now()->subDays($i)->format('Y-m-d');
+                $date = system_now()->subDays($i)->format('Y-m-d');
                 $row = $rows->firstWhere('date', $date);
                 $data[] = [
                     'date' => \Carbon\Carbon::parse($date)->format('M d'),
@@ -284,7 +284,7 @@ class StatController extends Controller
                     DB::raw('count(*) as review_count')
                 )
                 ->whereNotNull('transaction_reviewers.action')
-                ->where('transaction_reviewers.updated_at', '>=', now()->subDays(30))
+                ->where('transaction_reviewers.updated_at', '>=', system_now()->subDays(30))
                 ->groupBy('transaction_reviewers.reviewer_id', 'users.name')
                 ->orderBy('review_count', 'desc')
                 ->limit(10)

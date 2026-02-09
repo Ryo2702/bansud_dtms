@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\TransactionReportExport;
 use App\Exports\TransactionReportPdfExport;
+use App\Services\TimeCalculationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class ReportController extends Controller
@@ -40,6 +41,7 @@ class ReportController extends Controller
             'year' => $request->input('year'),
             'period' => $request->input('period'),
             'process_status' => $request->input('process_status'), // Filter for on_time, beyond_process, overdue
+            'time_method' => 'office_days', // Always use office_days
         ];
 
         // Get all transaction types for filter dropdown
@@ -49,15 +51,16 @@ class ReportController extends Controller
         $departments = Department::orderBy('name')->get();
 
         // Get all users who have created transactions (Global - for Admin)
-        $userRequesters = User::whereHas('transactionsCreated')->orderBy('name')->get();
+        $userRequesters = User::whereHas('transactionsCreated')->orderBy('first_name')->orderBy('last_name')->get();
         $staffRequesters = AssignStaff::whereHas('transactionsRequested')
             ->where('is_active', true)
-            ->orderBy('full_name')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
             ->get();
 
         // Combine both into a single collection for the dropdown
         $requesters = collect([
-            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
+            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->full_name])],
             ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
         ]);
 
@@ -105,10 +108,12 @@ class ReportController extends Controller
             // Apply filters
             $query = $this->applyFilters($query, $filters, false);
 
+            $timeMethod = $filters['time_method'] ?? 'office_days';
+
             $transactions = $query->orderBy('created_at', 'desc')
                 ->limit(100)
                 ->get()
-                ->map(function ($tx) {
+                ->map(function ($tx) use ($timeMethod) {
                     // Check if any review was beyond time
                     $isBeyondTime = $tx->reviewers
                         ->filter(function ($review) {
@@ -131,8 +136,8 @@ class ReportController extends Controller
                     // Calculate process status
                     $processStatus = $this->calculateProcessStatus($tx);
 
-                    // Calculate processing time
-                    $processingTime = $this->calculateOverallProcessingTime($tx);
+                    // Calculate processing time using selected method
+                    $processingTime = $this->calculateOverallProcessingTimeWithMethod($tx, $timeMethod);
 
                     return [
                         'id' => $tx->id,
@@ -151,13 +156,21 @@ class ReportController extends Controller
                     ];
                 });
 
+            // Calculate stats with process status breakdown
+            $statsOnTime = $transactions->where('process_status', 'on_time')->count();
+            $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
+            $statsOverdue = $transactions->where('process_status', 'overdue')->count();
+
             // Collect transaction objects for processing time calculation
             $txObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
             $processingTime = $this->getProcessingTimeData($txObjects);
 
             return response()->json([
                 'stats' => [
-                    'total' => $transactions->count()
+                    'total' => $transactions->count(),
+                    'on_time' => $statsOnTime,
+                    'beyond_process' => $statsBeyond,
+                    'overdue' => $statsOverdue,
                 ],
                 'transactions' => $transactions,
                 'processing_time' => $processingTime
@@ -214,10 +227,12 @@ class ReportController extends Controller
                 }
             }
 
+            $timeMethod = $filters['time_method'] ?? 'office_days';
+
             $reviews = $query->orderBy('transaction_reviewers.created_at', 'desc')
                 ->limit(100)
                 ->get()
-                ->map(function ($review) {
+                ->map(function ($review) use ($timeMethod) {
                     $statusLabels = [
                         'pending' => 'Pending',
                         're_submit' => 'Returned',
@@ -242,11 +257,11 @@ class ReportController extends Controller
                         $officesInvolved = array_unique($officesInvolved);
                     }
 
-                    // Calculate process status
-                    $processStatus = $this->calculateProcessStatus($review->transaction);
+                    // Use the review's processing_time_status if available, otherwise calculate from transaction
+                    $processStatus = $review->processing_time_status ?? $this->calculateProcessStatus($review->transaction);
 
-                    // Calculate processing time
-                    $processingTime = $this->calculateOverallProcessingTime($review->transaction);
+                    // Calculate processing time using selected method
+                    $processingTime = $this->calculateOverallProcessingTimeWithMethod($review->transaction, $timeMethod);
 
                     return [
                         'id' => $review->id,
@@ -255,7 +270,7 @@ class ReportController extends Controller
                         'reviewer' => $review->reviewer?->full_name,
                         'department' => $review->department?->name,
                         'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
-                        'offices_involved' => $officesInvolved,
+                        'offices_involved' => array_values($officesInvolved),
                         'status' => $review->status,
                         'status_label' => $statusLabels[$review->status] ?? $review->status,
                         'process_status' => $processStatus,
@@ -269,13 +284,21 @@ class ReportController extends Controller
                     ];
                 });
 
+            // Calculate stats with process status breakdown
+            $statsOnTime = $reviews->where('process_status', 'on_time')->count();
+            $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
+            $statsOverdue = $reviews->where('process_status', 'overdue')->count();
+
             // Get transactions for processing time calculation
             $reviewObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
             $processingTime = $this->getProcessingTimeData($reviewObjects->pluck('transaction')->filter());
 
             return response()->json([
                 'stats' => [
-                    'total' => $reviews->count()
+                    'total' => $reviews->count(),
+                    'on_time' => $statsOnTime,
+                    'beyond_process' => $statsBeyond,
+                    'overdue' => $statsOverdue,
                 ],
                 'reviews' => $reviews,
                 'processing_time' => $processingTime
@@ -313,6 +336,7 @@ class ReportController extends Controller
             'year' => $request->input('year'),
             'period' => $request->input('period'),
             'process_status' => $request->input('process_status'), // Filter for on_time, beyond_process, overdue
+            'time_method' => 'office_days', // Always use office_days
         ];
 
         // Get all transaction types for filter dropdown
@@ -324,18 +348,20 @@ class ReportController extends Controller
                 $q->where('department_id', $user->department_id)
                   ->orWhere('id', $user->id);
             })
-            ->orderBy('name')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
             ->get();
 
         $staffRequesters = AssignStaff::whereHas('transactionsRequested')
             ->where('is_active', true)
             ->where('department_id', $user->department_id)
-            ->orderBy('full_name')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
             ->get();
 
         // Combine both into a single collection for the dropdown
         $requesters = collect([
-            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->name])],
+            ['label' => 'Users', 'options' => $userRequesters->map(fn($u) => ['type' => 'user', 'id' => $u->id, 'name' => $u->full_name])],
             ['label' => 'Staff', 'options' => $staffRequesters->map(fn($s) => ['type' => 'staff', 'id' => $s->id, 'name' => $s->full_name])]
         ]);
 
@@ -377,16 +403,18 @@ class ReportController extends Controller
         if ($reportType === 'created') {
             // Get created transactions from this department
             $query = Transaction::query()
-                ->with(['creator', 'workflow.transactionType', 'department', 'requestedByStaff', 'reviewers'])
+                ->with(['creator', 'workflow.transactionType', 'department', 'originDepartment', 'requestedByStaff', 'reviewers'])
                 ->where('origin_department_id', $departmentId);
 
             // Apply filters
             $query = $this->applyFilters($query, $filters, true);
 
+            $timeMethod = $filters['time_method'] ?? 'office_days';
+
             $transactions = $query->orderBy('created_at', 'desc')
                 ->limit(100)
                 ->get()
-                ->map(function ($tx) {
+                ->map(function ($tx) use ($timeMethod) {
                     // Check if any review was beyond time
                     $isBeyondTime = $tx->reviewers
                         ->filter(function ($review) {
@@ -394,29 +422,58 @@ class ReportController extends Controller
                         })
                         ->isNotEmpty();
 
+                    // Get offices involved from workflow steps
+                    $officesInvolved = [];
+                    if ($tx->workflow && $tx->workflow->workflow_config && isset($tx->workflow->workflow_config['steps'])) {
+                        foreach ($tx->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+
+                    // Calculate process status
+                    $processStatus = $this->calculateProcessStatus($tx);
+
+                    // Calculate processing time using selected method
+                    $processingTime = $this->calculateOverallProcessingTimeWithMethod($tx, $timeMethod);
+
                     return [
                         'id' => $tx->id,
                         'transaction_code' => $tx->transaction_code,
                         'type' => $tx->workflow?->transactionType?->name,
                         'department' => $tx->department?->name,
+                        'origin_department' => $tx->originDepartment?->name ?? $tx->department?->name,
+                        'offices_involved' => array_values($officesInvolved),
                         'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
                         'status' => $tx->transaction_status,
+                        'process_status' => $processStatus,
+                        'processing_time' => $processingTime,
                         'is_beyond_time' => $isBeyondTime,
                         'created_at' => $tx->created_at?->format('M d, Y H:i'),
                         'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
                     ];
                 });
 
+            // Calculate stats with process status breakdown
+            $statsOnTime = $transactions->where('process_status', 'on_time')->count();
+            $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
+            $statsOverdue = $transactions->where('process_status', 'overdue')->count();
+
             return response()->json([
                 'stats' => [
-                    'total' => $transactions->count()
+                    'total' => $transactions->count(),
+                    'on_time' => $statsOnTime,
+                    'beyond_process' => $statsBeyond,
+                    'overdue' => $statsOverdue,
                 ],
                 'transactions' => $transactions
             ]);
         } elseif ($reportType === 'reviewed') {
             // Get reviewed transactions from this department
             $query = TransactionReviewer::query()
-                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.requestedByStaff', 'reviewer', 'department'])
+                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department'])
                 ->where('department_id', $departmentId);
 
             // Apply review status filter
@@ -462,10 +519,12 @@ class ReportController extends Controller
                 }
             }
 
+            $timeMethod = $filters['time_method'] ?? 'office_days';
+
             $reviews = $query->orderBy('transaction_reviewers.created_at', 'desc')
                 ->limit(100)
                 ->get()
-                ->map(function ($review) {
+                ->map(function ($review) use ($timeMethod) {
                     $statusLabels = [
                         'pending' => 'Pending',
                         're_submit' => 'Returned',
@@ -478,14 +537,35 @@ class ReportController extends Controller
                         $isBeyondTime = $review->reviewed_at > $review->due_date;
                     }
 
+                    // Get offices involved from workflow steps
+                    $officesInvolved = [];
+                    if ($review->transaction && $review->transaction->workflow && $review->transaction->workflow->workflow_config && isset($review->transaction->workflow->workflow_config['steps'])) {
+                        foreach ($review->transaction->workflow->workflow_config['steps'] as $step) {
+                            if (isset($step['department_name'])) {
+                                $officesInvolved[] = $step['department_name'];
+                            }
+                        }
+                        $officesInvolved = array_unique($officesInvolved);
+                    }
+
+                    // Use the review's processing_time_status if available, otherwise calculate from transaction
+                    $processStatus = $review->processing_time_status ?? $this->calculateProcessStatus($review->transaction);
+
+                    // Calculate processing time using selected method
+                    $processingTime = $this->calculateOverallProcessingTimeWithMethod($review->transaction, $timeMethod);
+
                     return [
                         'id' => $review->id,
                         'transaction_code' => $review->transaction?->transaction_code,
                         'type' => $review->transaction?->workflow?->transactionType?->name,
                         'reviewer' => $review->reviewer?->full_name,
                         'department' => $review->department?->name,
+                        'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
+                        'offices_involved' => array_values($officesInvolved),
                         'status' => $review->status,
                         'status_label' => $statusLabels[$review->status] ?? $review->status,
+                        'process_status' => $processStatus,
+                        'processing_time' => $processingTime,
                         'is_beyond_time' => $isBeyondTime,
                         'requested_by' => $review->transaction?->requestedByStaff
                             ? $review->transaction->requestedByStaff->full_name
@@ -495,9 +575,17 @@ class ReportController extends Controller
                     ];
                 });
 
+            // Calculate stats with process status breakdown
+            $statsOnTime = $reviews->where('process_status', 'on_time')->count();
+            $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
+            $statsOverdue = $reviews->where('process_status', 'overdue')->count();
+
             return response()->json([
                 'stats' => [
-                    'total' => $reviews->count()
+                    'total' => $reviews->count(),
+                    'on_time' => $statsOnTime,
+                    'beyond_process' => $statsBeyond,
+                    'overdue' => $statsOverdue,
                 ],
                 'reviews' => $reviews
             ]);
@@ -868,7 +956,7 @@ class ReportController extends Controller
         // Filter by process status (on_time, beyond_process, overdue)
         if (!empty($filters['process_status'])) {
             $processStatus = $filters['process_status'];
-            $now = now();
+            $now = system_now();
 
             $query->where(function ($q) use ($processStatus, $now) {
                 if ($processStatus === 'on_time') {
@@ -927,6 +1015,7 @@ class ReportController extends Controller
             'year' => $request->input('year'),
             'period' => $request->input('period'),
             'process_status' => $request->input('process_status'),
+            'time_method' => 'office_days', // Always use office_days
         ];
 
         // Log filters for debugging
@@ -1109,7 +1198,8 @@ class ReportController extends Controller
         }
 
         // Generate PDF document
-        $export = new TransactionReportPdfExport($transactions);
+        $timeMethod = $filters['time_method'] ?? 'office_days';
+        $export = new TransactionReportPdfExport($transactions, $timeMethod);
         $html = $export->generateHtml();
 
         // Generate PDF using DomPDF
@@ -1117,7 +1207,7 @@ class ReportController extends Controller
         $pdf->setPaper('A4', 'landscape');
 
         // Save the document
-        $filename = 'transaction-report-' . now()->format('Y-m-d') . '.pdf';
+        $filename = 'transaction-report-' . system_now()->format('Y-m-d') . '.pdf';
 
         // Return download response
         return $pdf->download($filename);
@@ -1256,17 +1346,20 @@ class ReportController extends Controller
             return null;
         }
 
-        $now = now();
+        $now = system_now();
         $dueDate = $transaction->due_date;
 
-        // If transaction is completed
+        // If transaction is completed or cancelled
         if ($transaction->transaction_status === 'completed' || $transaction->transaction_status === 'cancelled') {
-            if ($transaction->completed_at) {
-                if ($transaction->completed_at <= $dueDate) {
-                    return 'on_time';
-                } else {
-                    return 'overdue';
-                }
+            // Use completed_at if available, otherwise use updated_at or current time
+            $completedTime = $transaction->completed_at ?? $transaction->updated_at ?? $now;
+
+            if ($completedTime <= $dueDate) {
+                return 'on_time';
+            } elseif ($completedTime > $dueDate && $completedTime <= $dueDate->copy()->addDays(2)) {
+                return 'beyond_process';
+            } else {
+                return 'overdue';
             }
         }
 
@@ -1311,7 +1404,7 @@ class ReportController extends Controller
                 }
             } else {
                 // In progress
-                $totalHours = (int) $startedAt->diffInHours(now());
+                $totalHours = (int) $startedAt->diffInHours(system_now());
                 $days = (int) floor($totalHours / 24);
                 $hours = $totalHours % 24;
 
@@ -1321,6 +1414,70 @@ class ReportController extends Controller
                     return "{$totalHours} hour(s) (In Progress)";
                 }
             }
+        } catch (\Exception $e) {
+            return 'N/A';
+        }
+    }
+
+    /**
+     * Calculate overall processing time using the specified time method
+     *
+     * @param mixed $transaction
+     * @param string $method 'office_days' or 'calendar_days'
+     * @return string
+     */
+    protected function calculateOverallProcessingTimeWithMethod($transaction, string $method = 'office_days')
+    {
+        if (!$transaction) {
+            return 'N/A';
+        }
+
+        try {
+            $startedAt = $transaction->submitted_at ?? $transaction->created_at;
+            $completedAt = $transaction->completed_at;
+
+            // Ensure dates are Carbon instances
+            if (!$startedAt instanceof \Carbon\Carbon) {
+                return 'N/A';
+            }
+
+            $endTime = ($completedAt && $completedAt instanceof \Carbon\Carbon)
+                ? $completedAt
+                : system_now();
+
+            $isInProgress = !$completedAt || !($completedAt instanceof \Carbon\Carbon);
+
+            if ($method === 'office_days') {
+                // Use TimeCalculationService for office days calculation
+                $holidays = TimeCalculationService::getDefaultHolidays($startedAt->year);
+                if ($endTime->year !== $startedAt->year) {
+                    $holidays = array_merge($holidays, TimeCalculationService::getDefaultHolidays($endTime->year));
+                }
+
+                $totalMinutes = TimeCalculationService::calculateMinutes(
+                    $startedAt,
+                    $endTime,
+                    'office_days',
+                    $holidays,
+                    '08:00',
+                    '17:00'
+                );
+
+                $formatted = TimeCalculationService::formatMinutes($totalMinutes);
+            } else {
+                // Calendar days - simple diff
+                $totalHours = (int) $startedAt->diffInHours($endTime);
+                $days = (int) floor($totalHours / 24);
+                $hours = $totalHours % 24;
+
+                if ($days > 0) {
+                    $formatted = "{$days}d {$hours}h";
+                } else {
+                    $formatted = "{$totalHours}h";
+                }
+            }
+
+            return $isInProgress ? "{$formatted} (In Progress)" : $formatted;
         } catch (\Exception $e) {
             return 'N/A';
         }
@@ -1353,8 +1510,8 @@ class ReportController extends Controller
                     $processingTime = "{$hours} hour(s)";
                 }
             } elseif ($startedAt) {
-                $hours = $startedAt->diffInHours(now());
-                $days = $startedAt->diffInDays(now());
+                $hours = $startedAt->diffInHours(system_now());
+                $days = $startedAt->diffInDays(system_now());
 
                 if ($days > 0) {
                     $processingTime = "{$days} day(s), " . ($hours % 24) . " hour(s) (In Progress)";

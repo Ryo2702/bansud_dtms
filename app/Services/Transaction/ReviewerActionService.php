@@ -27,7 +27,7 @@ class ReviewerActionService
                 'received_status' => 'received',
                 'received_by' => $user->id,
                 'received_by_staff_id' => $user->assign_staff_id ?? null,
-                'received_at' => now(),
+                'received_at' => system_now(),
             ]);
 
             // Automatically start processing timer when received
@@ -53,7 +53,7 @@ class ReviewerActionService
                 'received_status' => 'not_received',
                 'received_by' => $user->id,
                 'received_by_staff_id' => $user->assign_staff_id ?? null,
-                'received_at' => now(),
+                'received_at' => system_now(),
                 'remarks' => $reason,
             ]);
 
@@ -106,7 +106,7 @@ class ReviewerActionService
                 $reviewer->update([
                     'status' => 'pending',
                     'reviewed_at' => null,
-                    'rejection_reason' => null,
+                    'review_return_reason' => null,
                 ]);
             }
 
@@ -134,7 +134,7 @@ class ReviewerActionService
                 'status' => 'skipped',
                 'was_skipped' => true,
                 'skipped_by' => $skippedBy->id,
-                'skipped_at' => now(),
+                'skipped_at' => system_now(),
                 'skip_category' => $skipCategory,
                 'skip_reason' => $reason,
             ]);
@@ -167,7 +167,7 @@ class ReviewerActionService
             $skippedReviewer->update([
                 'status' => 'pending',
                 'returned_after_skip' => true,
-                'returned_at' => now(),
+                'returned_at' => system_now(),
                 'return_source' => $returnSource,
                 'return_reason' => $reason,
             ]);
@@ -203,11 +203,11 @@ class ReviewerActionService
             $skippedReviewer->update([
                 'status' => 'pending',
                 'returned_after_skip' => true,
-                'returned_at' => now(),
+                'returned_at' => system_now(),
                 'return_source' => 'from_completed_workflow',
                 'is_post_completion_return' => true,
                 'post_completion_requested_by' => $originUser->id,
-                'post_completion_requested_at' => now(),
+                'post_completion_requested_at' => system_now(),
                 'post_completion_reason' => $reason,
             ]);
 

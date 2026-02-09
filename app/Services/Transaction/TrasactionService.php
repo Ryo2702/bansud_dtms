@@ -9,6 +9,7 @@ use App\Models\Workflow;
 use App\Helpers\NotificationHelper;
 use App\Services\ProcessingTimeService;
 use App\Services\TimeCalculationService;
+use App\Services\TimeController;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -142,7 +143,7 @@ class TrasactionService
                 'requested_by' => $requestedByUserId,
                 'requested_by_staff_id' => $requestedByStaffId,
                 'current_workflow_step' => 1,
-                'submitted_at' => Carbon::now(),
+                'submitted_at' => TimeController::now(),
                 'due_date' => $this->calculateTransactionDueDate($workflow, $workflowSteps),
                 'custom_document_tags' => $customDocumentTags,
                 'overall_processing_status' => 'on_time',
@@ -195,8 +196,7 @@ class TrasactionService
     {
         return array_values(array_map(function ($step, $index) {
             $step['order'] = $index + 1;
-            $step['process_time_value'] = (int) ($step['process_time_value'] ?? 1);
-            $step['process_time_unit'] = $step['process_time_unit'] ?? 'days';
+            $step['expected_processing_minutes'] = (int) ($step['expected_processing_minutes'] ?? 30);
             return $step;
         }, $steps, array_keys($steps)));
     }
@@ -375,7 +375,7 @@ class TrasactionService
 
         $statusMap = [
             'approve' => 'approved',
-            'reject' => 'return_to_orginating',
+            'return_to_previous' => 'return_to_orginating',
             'resubmit' => 're_submit',
             'cancel' => 'cancelled',
         ];
@@ -385,12 +385,12 @@ class TrasactionService
 
         $currentReviewer->update([
             'status' => $statusMap[$action] ?? 'pending',
-            'reviewed_at' => Carbon::now(),
-            'rejection_reason' => $action === 'reject' ? $remarks : null,
+            'reviewed_at' => TimeController::now(),
+            'return_reason' => $action === 'return_to_previous' ? $remarks : null,
         ]);
 
-        // If rejecting/returning, pause the processing time
-        if (in_array($action, ['reject', 'resubmit'])) {
+        // If returning/resubmitting, pause the processing time
+        if (in_array($action, ['return_to_previous', 'resubmit'])) {
             $this->processingTimeService->pauseProcessing($currentReviewer, 'returned_for_revision');
         }
 
@@ -404,15 +404,14 @@ class TrasactionService
     protected function calculateTransactionDueDate(Workflow $workflow, array $workflowSteps)
     {
         $timeMethod = $workflow->time_calculation_method ?? 'office_days';
-        $totalDays = $workflow->getTotalEstimatedDays();
+
+        // Calculate total expected minutes for all steps
+        $totalMinutes = 0;
+        foreach ($workflowSteps as $step) {
+            $totalMinutes += $this->calculateExpectedProcessingMinutes($step);
+        }
 
         if ($timeMethod === 'office_days') {
-            // Calculate total expected minutes for all steps
-            $totalMinutes = 0;
-            foreach ($workflowSteps as $step) {
-                $totalMinutes += $this->calculateExpectedProcessingMinutes($step);
-            }
-
             $holidays = TimeCalculationService::getDefaultHolidays();
 
             return TimeCalculationService::calculateExpectedCompletionTime(
@@ -424,23 +423,14 @@ class TrasactionService
             );
         } else {
             // Calendar days calculation (default)
-            return Carbon::now()->addDays($totalDays);
+            return TimeController::now()->addMinutes($totalMinutes);
         }
     }
 
     protected function calculateDueDate(array $step, ?Workflow $workflow = null)
     {
-        $value = $step['process_time_value'] ?? 3;
-        $unit = $step['process_time_unit'] ?? 'minutes';
+        $expectedMinutes = $step['expected_processing_minutes'] ?? 30;
         $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-
-        // Calculate expected minutes based on unit
-        $expectedMinutes = match ($unit) {
-            'days' => $value * 24 * 60,
-            'hours' => $value * 60,
-            'weeks' => $value * 7 * 24 * 60,
-            default => $value
-        };
 
         // Use office days or calendar days based on workflow configuration
         if ($timeMethod === 'office_days') {
@@ -454,27 +444,13 @@ class TrasactionService
                 '17:00'
             );
         } else {
-            // Calendar days calculation (default)
-            return match ($unit) {
-                'days' => Carbon::now()->addDays($value),
-                'hours' => Carbon::now()->addHours($value),
-                'weeks' => Carbon::now()->addWeeks($value),
-                default => Carbon::now()->addMinutes($value)
-            };
+            return TimeController::now()->addMinutes($expectedMinutes);
         }
     }
 
     protected function calculateExpectedProcessingMinutes(array $step): int
     {
-        $value = $step['process_time_value'] ?? 3;
-        $unit = $step['process_time_unit'] ?? 'minutes';
-
-        return match ($unit) {
-            'days' => $value * 24 * 60,
-            'hours' => $value * 60,
-            'weeks' => $value * 7 * 24 * 60,
-            default => $value
-        };
+        return (int) ($step['expected_processing_minutes'] ?? 30);
     }
 
     protected function getReviewerForDepartment(int $departmentId)

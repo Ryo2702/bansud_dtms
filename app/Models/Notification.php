@@ -89,7 +89,7 @@ class Notification extends Model
     {
         $this->update([
             'is_read' => true,
-            'read_at' => now(),
+            'read_at' => system_now(),
         ]);
     }
 

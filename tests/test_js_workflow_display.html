@@ -20,16 +20,14 @@
                             order: 1,
                             department_id: 10,
                             department_name: 'Human Resources Management Office',
-                            process_time_value: 1,
-                            process_time_unit: 'hours',
+                            expected_processing_minutes: 60,
                             notes: 'Fill-up application'
                         },
                         {
                             order: 2,
                             department_id: 6,
                             department_name: 'Office of the Municipal Mayor',
-                            process_time_value: 1,
-                            process_time_unit: 'hours',
+                            expected_processing_minutes: 60,
                             notes: 'Be sure that there is an approval'
                         }
                     ],
@@ -38,13 +36,11 @@
                 steps: [
                     {
                         department_name: 'Human Resources Management Office',
-                        process_time_value: 1,
-                        process_time_unit: 'hours'
+                        expected_processing_minutes: 60
                     },
                     {
                         department_name: 'Office of the Municipal Mayor',
-                        process_time_value: 1,
-                        process_time_unit: 'hours'
+                        expected_processing_minutes: 60
                     }
                 ],
                 document_tags: []

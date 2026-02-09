@@ -2,7 +2,7 @@
 
 /**
  * Manual Test Script for Workflow Route Changes
- * 
+ *
  * Run: php artisan tinker
  * Then copy-paste this code
  */
@@ -14,14 +14,12 @@ $workflowConfig = [
         [
             'department_id' => 1,
             'department_name' => 'Department A',
-            'process_time_value' => 2,
-            'process_time_unit' => 'days',
+            'expected_processing_minutes' => 2880,
         ],
         [
             'department_id' => 2,
             'department_name' => 'Department B',
-            'process_time_value' => 3,
-            'process_time_unit' => 'hours',
+            'expected_processing_minutes' => 180,
         ],
     ],
 ];
@@ -55,15 +53,14 @@ $testSteps = [
     [
         'department_id' => 5,
         'department_name' => 'Test Dept',
-        'process_time_value' => '7',
-        'process_time_unit' => 'days',
+        'expected_processing_minutes' => 10080,
     ],
 ];
 
 $normalized = $method->invoke($service, $testSteps);
 echo "Normalized step order: " . $normalized[0]['order'] . "\n";
-echo "Process time is int: " . (is_int($normalized[0]['process_time_value']) ? 'Yes' : 'No') . "\n";
-echo "Process time value: " . $normalized[0]['process_time_value'] . "\n\n";
+echo "Expected processing minutes is int: " . (is_int($normalized[0]['expected_processing_minutes']) ? 'Yes' : 'No') . "\n";
+echo "Expected processing minutes value: " . $normalized[0]['expected_processing_minutes'] . "\n\n";
 
 // Test 5: Verify validation rules
 echo "Test 5: Validation Rules\n";

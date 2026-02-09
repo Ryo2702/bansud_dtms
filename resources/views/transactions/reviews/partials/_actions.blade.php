@@ -5,38 +5,30 @@
     @endphp
 
     @if ($review->status === 'pending' && $review->received_status === 'pending')
-        @if (!$usesOfficeDays)
-            @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
-                {{-- Always show Receive/Not Received first, even for resubmissions --}}
-                <button type="button"
-                    onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                    class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded"
-                    title="Mark as Received">
-                    <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                    Receive
-                </button>
-                <button type="button"
-                    onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                    class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded"
-                    title="Mark as Not Received">
-                    <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                    Not Received
-                </button>
-            @else
-                <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
-                    <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
-                    Awaiting Receive by Head/Staff
-                </span>
-            @endif
+        @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
+            {{-- Show Receive/Not Received buttons for all workflows including office_days --}}
+            <button type="button"
+                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
+                class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded"
+                title="Mark as Received">
+                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                Receive
+            </button>
+            <button type="button"
+                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
+                class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded"
+                title="Mark as Not Received">
+                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
+                Not Received
+            </button>
         @else
-            {{-- For office_days workflows, auto-mark as received and show appropriate message --}}
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">
-                <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
-                Office Days Mode
+            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
+                <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
+                Awaiting Receive by Head/Staff
             </span>
         @endif
     @elseif($review->status === 'pending' && $review->received_status === 'not_received')
-        @if (!$usesOfficeDays && (auth()->user()->isHead() || auth()->user()->type === 'Staff'))
+        @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             <button type="button"
                 onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
                 class="btn btn-sm btn-success" title="Mark as Received (Arrived Late)">
@@ -45,6 +37,33 @@
             </button>
         @endif
     @elseif($review->status === 'pending' && $review->received_status === 'received')
+        {{-- Show review button for received transactions (hidden for admin) --}}
+        @if(!auth()->user()->isAdmin())
+            <a href="{{ route('transactions.reviews.review', $review) }}"
+                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                title="Review Transaction">
+                <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
+                Review
+            </a>
+        @else
+            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-gray-500 bg-gray-100 rounded">
+                <i data-lucide="eye-off" class="w-3 h-3 mr-1"></i>
+                Admin View Only
+            </span>
+        @endif
+
+        {{-- Return to Previous Step button (only for heads/admins and if not the first step) --}}
+        @if((auth()->user()->isHead() || auth()->user()->isAdmin()) &&
+            $review->transaction->current_workflow_step > 1)
+            <button type="button"
+                onclick="showReturnModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', {{ $review->transaction->current_workflow_step }})"
+                class="inline-flex items-center px-2 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium rounded"
+                title="Return to Previous Step">
+                <i data-lucide="corner-up-left" class="w-4 h-4 mr-1"></i>
+                Return
+            </button>
+        @endif
+
         {{-- Skip button (only for heads/admins if workflow allows) --}}
         @if((auth()->user()->isHead() || auth()->user()->isAdmin()) &&
             $review->transaction->workflow->allowsSkipping() &&

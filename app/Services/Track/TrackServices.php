@@ -86,7 +86,7 @@ class TrackServices{
             ->count(),
         'overdue_documents' => (clone $baseQuery)
             ->where('status', 'pending')
-            ->where('due_at', '<', now())
+            ->where('due_at', '<', system_now())
             ->count(),
         'avg_processing_time' => (clone $baseQuery)
             ->where('status', 'approved')
@@ -94,7 +94,7 @@ class TrackServices{
             ->whereNotNull('submitted_at')
             ->get()
             ->avg(function ($doc) {
-                return $doc->submitted_at->diffInMinutes($doc->downloaded_at);
+                return (int) $doc->submitted_at->diffInMinutes($doc->downloaded_at);
             })
       ];
     }

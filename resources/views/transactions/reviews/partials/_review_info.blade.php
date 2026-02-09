@@ -41,7 +41,7 @@
 
     {{-- Additional Details --}}
     <div>
-        <dt class="text-sm text-gray-500">Transaction Code</dt>
+        <dt class="text-sm text-gray-500">Document Tracking Number</dt>
         <dd>
             <a href="{{ route('transactions.show', $review->transaction) }}" class="font-mono font-bold text-primary hover:underline">
                 {{ $review->transaction->transaction_code }}
@@ -109,14 +109,7 @@
                     $totalProcessingMinutes = 0;
                     $workflowSteps = $review->transaction->workflow_snapshot['steps'] ?? $review->transaction->workflow->getWorkflowSteps();
                     foreach ($workflowSteps as $step) {
-                        $processTimeValue = $step['process_time_value'] ?? 0;
-                        $processTimeUnit = $step['process_time_unit'] ?? 'days';
-                        switch ($processTimeUnit) {
-                            case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
-                            case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
-                            case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
-                            case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
-                        }
+                        $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;
                     }
                     $expectedRelease = $review->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
                 }

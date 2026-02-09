@@ -13,7 +13,7 @@ class ProcessingTimeService
      */
     public function startProcessing(TransactionReviewer $reviewer): void
     {
-        $now = now();
+        $now = system_now();
 
         // Set original start time only if this is the first time
         if (!$reviewer->original_started_processing_at) {
@@ -39,7 +39,7 @@ class ProcessingTimeService
      */
     public function recordActionTaken(TransactionReviewer $reviewer, string $action): void
     {
-        $now = now();
+        $now = system_now();
 
         // If not started, start now
         if (!$reviewer->started_processing_at) {
@@ -47,7 +47,7 @@ class ProcessingTimeService
         }
 
         // Calculate time spent in this session
-        $sessionMinutes = $reviewer->started_processing_at->diffInMinutes($now);
+        $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
 
         // Accumulate the time (add to previous accumulated time)
         $reviewer->accumulated_processing_minutes += $sessionMinutes;
@@ -76,11 +76,11 @@ class ProcessingTimeService
             return; // Already paused
         }
 
-        $now = now();
+        $now = system_now();
 
         // If processing has started, accumulate the time before pausing
         if ($reviewer->started_processing_at) {
-            $sessionMinutes = $reviewer->started_processing_at->diffInMinutes($now);
+            $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
             $reviewer->accumulated_processing_minutes += $sessionMinutes;
         }
 
@@ -112,12 +112,12 @@ class ProcessingTimeService
             return; // Not paused
         }
 
-        $now = now();
+        $now = system_now();
         $pausedMinutes = 0;
 
         // Calculate pause duration
         if ($reviewer->processing_paused_at) {
-            $pausedMinutes = $reviewer->processing_paused_at->diffInMinutes($now);
+            $pausedMinutes = (int) $reviewer->processing_paused_at->diffInMinutes($now);
         }
 
         // Update pause history
@@ -148,7 +148,7 @@ class ProcessingTimeService
     {
         // Calculate and save any time spent before reset
         if ($reviewer->started_processing_at && !$reviewer->action_taken_at) {
-            $sessionMinutes = $reviewer->started_processing_at->diffInMinutes(now());
+            $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes(system_now());
             $reviewer->accumulated_processing_minutes += $sessionMinutes;
         }
 
@@ -156,7 +156,7 @@ class ProcessingTimeService
             'started_processing_at' => null,
             'action_taken_at' => null,
             'is_processing_paused' => true,
-            'processing_paused_at' => now(),
+            'processing_paused_at' => system_now(),
             'has_been_returned' => true,
             // Keep accumulated_processing_minutes
             // Keep original_started_processing_at
@@ -176,7 +176,7 @@ class ProcessingTimeService
 
         // If currently processing, calculate current effective time
         if ($reviewer->started_processing_at) {
-            $currentSessionMinutes = $reviewer->started_processing_at->diffInMinutes(now());
+            $currentSessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes(system_now());
             $totalMinutes = $reviewer->accumulated_processing_minutes + $currentSessionMinutes;
             return max(0, $totalMinutes - $reviewer->total_paused_minutes);
         }
@@ -219,7 +219,7 @@ class ProcessingTimeService
 
         // Add current session time if processing
         if ($reviewer->started_processing_at && !$reviewer->action_taken_at && !$reviewer->is_processing_paused) {
-            $total += $reviewer->started_processing_at->diffInMinutes(now());
+            $total += (int) $reviewer->started_processing_at->diffInMinutes(system_now());
         }
 
         return $total;

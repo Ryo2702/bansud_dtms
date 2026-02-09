@@ -62,7 +62,7 @@ class HeadDashboardController extends Controller
                 ->select('action', DB::raw('count(*) as total'))
                 ->where('reviewer_id', $userId)
                 ->whereNotNull('action')
-                ->where('updated_at', '>=', now()->subDays(30))
+                ->where('updated_at', '>=', system_now()->subDays(30))
                 ->groupBy('action')
                 ->orderByDesc('total')
                 ->get();
@@ -98,7 +98,7 @@ class HeadDashboardController extends Controller
         $cacheKey = "head:transaction-trends:{$userId}:{$days}";
 
         $resp = Cache::remember($cacheKey, 300, function () use ($userId, $days) {
-            $startDate = now()->subDays($days - 1)->startOfDay();
+            $startDate = system_now()->subDays($days - 1)->startOfDay();
 
             $rows = DB::table('transactions')
                 ->select(
@@ -114,7 +114,7 @@ class HeadDashboardController extends Controller
             // Fill in missing dates with zero counts
             $data = [];
             for ($i = $days - 1; $i >= 0; $i--) {
-                $date = now()->subDays($i)->format('Y-m-d');
+                $date = system_now()->subDays($i)->format('Y-m-d');
                 $row = $rows->firstWhere('date', $date);
                 $data[] = [
                     'date' => \Carbon\Carbon::parse($date)->format('M d'),

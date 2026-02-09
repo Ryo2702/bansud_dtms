@@ -67,9 +67,9 @@ class TransactionLogController extends Controller
         $stats = [
             'totalLogs' => TransactionLog::count(),
             'todayLogs' => TransactionLog::whereDate('created_at', today())->count(),
-            'weeklyLogs' => TransactionLog::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
-            'monthlyLogs' => TransactionLog::whereMonth('created_at', now()->month)
-                ->whereYear('created_at', now()->year)
+            'weeklyLogs' => TransactionLog::whereBetween('created_at', [system_now()->startOfWeek(), system_now()->endOfWeek()])->count(),
+            'monthlyLogs' => TransactionLog::whereMonth('created_at', system_now()->month)
+                ->whereYear('created_at', system_now()->year)
                 ->count(),
             'topActions' => TransactionLog::select('action', DB::raw('count(*) as count'))
                 ->groupBy('action')

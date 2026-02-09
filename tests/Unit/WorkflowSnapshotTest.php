@@ -24,14 +24,12 @@ class WorkflowSnapshotTest extends TestCase
             [
                 'department_id' => 1,
                 'department_name' => 'Dept A',
-                'process_time_value' => '2',
-                'process_time_unit' => 'days',
+                'expected_processing_minutes' => 2880,
             ],
             [
                 'department_id' => 2,
                 'department_name' => 'Dept B',
-                'process_time_value' => '3',
-                'process_time_unit' => 'hours',
+                'expected_processing_minutes' => 180,
             ],
         ];
 
@@ -45,15 +43,11 @@ class WorkflowSnapshotTest extends TestCase
         $this->assertEquals(1, $normalized[0]['order']);
         $this->assertEquals(2, $normalized[1]['order']);
 
-        // Assert process_time_value is cast to int
-        $this->assertIsInt($normalized[0]['process_time_value']);
-        $this->assertEquals(2, $normalized[0]['process_time_value']);
-        $this->assertIsInt($normalized[1]['process_time_value']);
-        $this->assertEquals(3, $normalized[1]['process_time_value']);
-
-        // Assert process_time_unit is preserved
-        $this->assertEquals('days', $normalized[0]['process_time_unit']);
-        $this->assertEquals('hours', $normalized[1]['process_time_unit']);
+        // Assert expected_processing_minutes is cast to int
+        $this->assertIsInt($normalized[0]['expected_processing_minutes']);
+        $this->assertEquals(2880, $normalized[0]['expected_processing_minutes']);
+        $this->assertIsInt($normalized[1]['expected_processing_minutes']);
+        $this->assertEquals(180, $normalized[1]['expected_processing_minutes']);
     }
 
     /** @test */
@@ -108,8 +102,7 @@ class WorkflowSnapshotTest extends TestCase
                 [
                     'department_id' => 1,
                     'department_name' => 'Department A',
-                    'process_time_value' => 2,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 2880,
                 ],
             ],
         ];

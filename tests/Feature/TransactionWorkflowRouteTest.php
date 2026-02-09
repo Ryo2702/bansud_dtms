@@ -48,15 +48,13 @@ class TransactionWorkflowRouteTest extends TestCase
                         'order' => 1,
                         'department_id' => $this->department1->id,
                         'department_name' => 'Department A',
-                        'process_time_value' => 2,
-                        'process_time_unit' => 'days',
+                        'expected_processing_minutes' => 2880,
                     ],
                     [
                         'order' => 2,
                         'department_id' => $this->department2->id,
                         'department_name' => 'Department B',
-                        'process_time_value' => 3,
-                        'process_time_unit' => 'days',
+                        'expected_processing_minutes' => 4320,
                     ],
                 ],
                 'transitions' => [],
@@ -103,20 +101,17 @@ class TransactionWorkflowRouteTest extends TestCase
                 [
                     'department_id' => $this->department1->id,
                     'department_name' => 'Department A',
-                    'process_time_value' => 1,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 1440,
                 ],
                 [
                     'department_id' => $this->department3->id,
                     'department_name' => 'Department C',
-                    'process_time_value' => 2,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 2880,
                 ],
                 [
                     'department_id' => $this->department2->id,
                     'department_name' => 'Department B',
-                    'process_time_value' => 3,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 4320,
                 ],
             ],
             'transitions' => [],
@@ -133,21 +128,21 @@ class TransactionWorkflowRouteTest extends TestCase
         $response->assertSessionHas('success');
 
         $transaction = Transaction::latest()->first();
-        
+
         // Verify custom workflow is stored
         $this->assertNotNull($transaction->workflow_snapshot);
         $this->assertEquals(3, count($transaction->workflow_snapshot['steps']));
         $this->assertEquals(3, $transaction->total_workflow_steps);
-        
+
         // Verify step order and departments
         $this->assertEquals($this->department1->id, $transaction->workflow_snapshot['steps'][0]['department_id']);
         $this->assertEquals($this->department3->id, $transaction->workflow_snapshot['steps'][1]['department_id']);
         $this->assertEquals($this->department2->id, $transaction->workflow_snapshot['steps'][2]['department_id']);
-        
-        // Verify process times are saved
-        $this->assertEquals(1, $transaction->workflow_snapshot['steps'][0]['process_time_value']);
-        $this->assertEquals(2, $transaction->workflow_snapshot['steps'][1]['process_time_value']);
-        $this->assertEquals(3, $transaction->workflow_snapshot['steps'][2]['process_time_value']);
+
+        // Verify expected processing minutes are saved
+        $this->assertEquals(1440, $transaction->workflow_snapshot['steps'][0]['expected_processing_minutes']);
+        $this->assertEquals(2880, $transaction->workflow_snapshot['steps'][1]['expected_processing_minutes']);
+        $this->assertEquals(4320, $transaction->workflow_snapshot['steps'][2]['expected_processing_minutes']);
     }
 
     /** @test */
@@ -161,14 +156,12 @@ class TransactionWorkflowRouteTest extends TestCase
                 [
                     'department_id' => $this->department2->id,
                     'department_name' => 'Department B',
-                    'process_time_value' => 2,
-                    'process_time_unit' => 'hours',
+                    'expected_processing_minutes' => 120,
                 ],
                 [
                     'department_id' => $this->department1->id,
                     'department_name' => 'Department A',
-                    'process_time_value' => 5,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 7200,
                 ],
             ],
         ];
@@ -181,9 +174,9 @@ class TransactionWorkflowRouteTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        
+
         $transaction = Transaction::latest()->first();
-        
+
         // Verify steps have been normalized with order field
         $this->assertEquals(1, $transaction->workflow_snapshot['steps'][0]['order']);
         $this->assertEquals(2, $transaction->workflow_snapshot['steps'][1]['order']);
@@ -200,8 +193,7 @@ class TransactionWorkflowRouteTest extends TestCase
                 [
                     'department_id' => $this->department3->id,
                     'department_name' => 'Department C',
-                    'process_time_value' => 1,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 1440,
                 ],
             ],
         ];

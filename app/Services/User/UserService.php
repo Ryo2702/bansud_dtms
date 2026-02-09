@@ -22,7 +22,7 @@ class UserService
         // Get type initial (first letter of type)
         $typeInitial = strtoupper(substr($type, 0, 1));
 
-        $year = now()->year;
+        $year = system_now()->year;
 
         // Generate random 3-digit number (100-999)
         $randomNumber = rand(100, 999);

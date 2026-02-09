@@ -852,12 +852,12 @@
                     if (noStepsMsg) noStepsMsg.remove();
 
                     currentConfig.steps.forEach((step, index) => {
-                        // Convert old format to new DD:HH:MM:SS format if needed
+                        // Convert to DD:HH:MM:SS format
                         let processTime;
                         if (step.process_time) {
                             processTime = step.process_time;
-                        } else if (step.process_time_value && step.process_time_unit) {
-                            processTime = convertOldFormatToNew(step.process_time_value, step.process_time_unit);
+                        } else if (step.expected_processing_minutes) {
+                            processTime = minutesToDDHHMMSS(step.expected_processing_minutes);
                         } else {
                             processTime = '00:00:30:00';
                         }
@@ -1160,31 +1160,13 @@
                 return timeParts.length > 0 ? timeParts.join(' ') : '0m';
             }
 
-            function convertOldFormatToNew(value, unit) {
-                let totalMinutes = 0;
-                const val = parseInt(value) || 0;
-
-                switch(unit) {
-                    case 'minutes':
-                        totalMinutes = val;
-                        break;
-                    case 'hours':
-                        totalMinutes = val * 60;
-                        break;
-                    case 'days':
-                        totalMinutes = val * 24 * 60;
-                        break;
-                    case 'weeks':
-                        totalMinutes = val * 7 * 24 * 60;
-                        break;
-                }
-
+            function minutesToDDHHMMSS(totalMinutes) {
+                totalMinutes = parseInt(totalMinutes) || 0;
                 const days = Math.floor(totalMinutes / (24 * 60));
-                totalMinutes %= (24 * 60);
-                const hours = Math.floor(totalMinutes / 60);
-                totalMinutes %= 60;
-                const minutes = totalMinutes;
-
+                let remaining = totalMinutes % (24 * 60);
+                const hours = Math.floor(remaining / 60);
+                remaining = remaining % 60;
+                const minutes = remaining;
                 return `${String(days).padStart(2, '0')}:${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
             }
 

@@ -72,7 +72,6 @@ class TransactionController extends Controller
         // Time calculation method labels
         $timeCalculationLabels = [
             'office_days' => 'Office Days',
-            'calendar_days' => 'Calendar Days',
             'working_hours' => 'Working Hours',
         ];
 
@@ -102,7 +101,6 @@ class TransactionController extends Controller
         // Time calculation method labels
         $timeCalculationLabels = [
             'office_days' => 'Office Days',
-            'calendar_days' => 'Calendar Days',
             'working_hours' => 'Working Hours',
         ];
 

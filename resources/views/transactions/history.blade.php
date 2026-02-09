@@ -33,7 +33,7 @@
                 <x-card title="Summary">
                     <dl class="space-y-3">
                         <div>
-                            <dt class="text-sm text-gray-500">Transaction Code</dt>
+                            <dt class="text-sm text-gray-500">Document Tracking Number</dt>
                             <dd class="font-mono font-bold text-primary">{{ $transaction->transaction_code }}</dd>
                         </div>
                         <div>

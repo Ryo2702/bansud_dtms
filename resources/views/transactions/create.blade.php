@@ -414,29 +414,14 @@
 
                 // Add workflow steps (starting from step 2)
                 workflow.steps.forEach((step, index) => {
-                    console.log(`Step ${index + 2}:`, step);
-                    console.log(`- Time Value: ${step.process_time_value} (${typeof step.process_time_value})`);
-                    console.log(`- Time Unit: ${step.process_time_unit}`);
-
                     const stepNumber = index + 2; // Origin is step 1
                     const isLast = index === workflow.steps.length - 1;
 
-                    // Calculate time
-                    const timeValue = parseInt(step.process_time_value) || 0;
-                    const timeUnit = step.process_time_unit || 'days';
-                    let stepHours = 0;
+                    // Calculate time from expected_processing_minutes
+                    const expectedMinutes = parseInt(step.expected_processing_minutes) || 0;
+                    let stepHours = expectedMinutes / 60;
 
-                    console.log(`- Parsed Time Value: ${timeValue}`);
-                    console.log(`- Final Time Unit: ${timeUnit}`);
-
-                    switch(timeUnit) {
-                        case 'minutes': stepHours = timeValue / 60; break;
-                        case 'hours': stepHours = timeValue; break;
-                        case 'days': stepHours = timeValue * 24; break;
-                        case 'weeks': stepHours = timeValue * 24 * 7; break;
-                    }
                     totalHours += stepHours;
-                    console.log(`- Step Hours: ${stepHours}, Total Hours: ${totalHours}`);
 
                     // Track unique departments
                     if (step.department_name) {
@@ -454,15 +439,8 @@
                     const departmentName = step.department_name || 'Unknown Department';
                     const departmentHead = step.department_head || 'No head assigned';
 
-                    // Format time display with minutes:seconds for values less than 1 day
-                    let timeDisplay = '';
-                    if (timeUnit === 'minutes') {
-                        const mins = Math.floor(timeValue);
-                        const secs = Math.round((timeValue - mins) * 60);
-                        timeDisplay = `${mins}m ${secs}s`;
-                    } else {
-                        timeDisplay = `${timeValue} ${timeUnit}`;
-                    }
+                    // Format time display from expected_processing_minutes
+                    let timeDisplay = formatMinutesDisplay(expectedMinutes);
 
                     // Build document tags HTML
                     let tagsHTML = '';
@@ -596,14 +574,8 @@
                 let totalHours = 0;
                 if (workflow.steps) {
                     workflow.steps.forEach(step => {
-                        const value = parseInt(step.process_time_value) || 0;
-                        const unit = step.process_time_unit || 'days';
-                        switch(unit) {
-                            case 'minutes': totalHours += value / 60; break;
-                            case 'hours': totalHours += value; break;
-                            case 'days': totalHours += value * 24; break;
-                            case 'weeks': totalHours += value * 24 * 7; break;
-                        }
+                        const minutes = parseInt(step.expected_processing_minutes) || 0;
+                        totalHours += minutes / 60;
                     });
                 }
                 document.getElementById('estimatedTime').textContent = formatTime(totalHours);
@@ -612,6 +584,20 @@
                 if (typeof lucide !== 'undefined') {
                     lucide.createIcons();
                 }
+            }
+
+            function formatMinutesDisplay(totalMinutes) {
+                if (totalMinutes === 0) return '0m';
+                const weeks = Math.floor(totalMinutes / 10080);
+                const days = Math.floor((totalMinutes % 10080) / 1440);
+                const hours = Math.floor((totalMinutes % 1440) / 60);
+                const mins = totalMinutes % 60;
+                const parts = [];
+                if (weeks > 0) parts.push(`${weeks}w`);
+                if (days > 0) parts.push(`${days}d`);
+                if (hours > 0) parts.push(`${hours}h`);
+                if (mins > 0) parts.push(`${mins}m`);
+                return parts.join(' ') || '0m';
             }
 
             function formatTime(hours) {

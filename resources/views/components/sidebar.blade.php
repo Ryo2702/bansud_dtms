@@ -62,8 +62,21 @@
                     </li>
 
                     <li class="mb-1">
+                        <a href="{{ route('admin.time-control.index') }}"
+                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.time-control') ? 'active' : '' }} bg-white shadow-md">
+                            <i data-lucide="clock" class="w-5 h-5"></i>
+                            <span>Time Control</span>
+                            @if (\App\Services\TimeController::isOverridden())
+                                <span class="inline-flex items-center justify-center px-2 py-1 text-xs font-extrabold bg-orange-600 text-white rounded-full shadow-md">
+                                    TEST
+                                </span>
+                            @endif
+                        </a>
+                    </li>
+
+                    <li class="mb-1">
                         <a href="{{ route('admin.workflows.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'transaction-types') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows') && !Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="file-type" class="w-5 h-5"></i>
                             <span>Transaction</span>
                         </a>
@@ -86,7 +99,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.list') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'admin.transactions.list' ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'transactions.list' ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="folder-open" class="w-5 h-5"></i>
                             <span>Document Tracking</span>
                             @php
@@ -101,7 +114,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::contains(request()->route()->getName(), 'admin.reviews') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'transactions.reviews') ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="clipboard-check" class="w-5 h-5"></i>
                             <span>Reviews</span>
                             @php

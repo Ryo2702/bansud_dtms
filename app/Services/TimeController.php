@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Services;
+
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+
+class TimeController
+{
+    private const CACHE_KEY = 'system_time_override';
+    private const OFFICE_DAYS_KEY = 'office_days_config';
+
+    /**
+     * Set a system-wide time override for testing
+     *
+     * @param Carbon|string|null $datetime
+     * @return void
+     */
+    public static function setTime($datetime = null): void
+    {
+        if ($datetime === null) {
+            Cache::forget(self::CACHE_KEY);
+            return;
+        }
+
+        $carbonTime = $datetime instanceof Carbon ? $datetime : Carbon::parse($datetime);
+        Cache::forever(self::CACHE_KEY, $carbonTime->toDateTimeString());
+    }
+
+    /**
+     * Get the current time (or overridden time if set)
+     *
+     * @return Carbon
+     */
+    public static function now(): Carbon
+    {
+        $overrideTime = Cache::get(self::CACHE_KEY);
+
+        if ($overrideTime) {
+            return Carbon::parse($overrideTime);
+        }
+
+        return Carbon::now();
+    }
+
+    /**
+     * Check if time is currently overridden
+     *
+     * @return bool
+     */
+    public static function isOverridden(): bool
+    {
+        return Cache::has(self::CACHE_KEY);
+    }
+
+    /**
+     * Get the override time if set
+     *
+     * @return Carbon|null
+     */
+    public static function getOverrideTime(): ?Carbon
+    {
+        $overrideTime = Cache::get(self::CACHE_KEY);
+        return $overrideTime ? Carbon::parse($overrideTime) : null;
+    }
+
+    /**
+     * Clear the time override
+     *
+     * @return void
+     */
+    public static function clearOverride(): void
+    {
+        self::setTime(null);
+    }
+
+    /**
+     * Get configured office days (0 = Sunday, 6 = Saturday)
+     *
+     * @return array
+     */
+    public static function getOfficeDays(): array
+    {
+        // Default to Monday-Friday (1-5)
+        return config('app.office_days', [1, 2, 3, 4, 5]);
+    }
+
+    /**
+     * Check if the given date is an office day
+     *
+     * @param Carbon|null $date
+     * @return bool
+     */
+    public static function isOfficeDay(?Carbon $date = null): bool
+    {
+        $date = $date ?? self::now();
+        $officeDays = self::getOfficeDays();
+
+        return in_array($date->dayOfWeek, $officeDays);
+    }
+
+    /**
+     * Get the next office day from the given date
+     *
+     * @param Carbon|null $date
+     * @return Carbon
+     */
+    public static function getNextOfficeDay(?Carbon $date = null): Carbon
+    {
+        $date = $date ? $date->copy() : self::now()->copy();
+        $officeDays = self::getOfficeDays();
+
+        do {
+            $date->addDay();
+        } while (!in_array($date->dayOfWeek, $officeDays));
+
+        return $date;
+    }
+
+    /**
+     * Get the previous office day from the given date
+     *
+     * @param Carbon|null $date
+     * @return Carbon
+     */
+    public static function getPreviousOfficeDay(?Carbon $date = null): Carbon
+    {
+        $date = $date ? $date->copy() : self::now()->copy();
+        $officeDays = self::getOfficeDays();
+
+        do {
+            $date->subDay();
+        } while (!in_array($date->dayOfWeek, $officeDays));
+
+        return $date;
+    }
+
+    /**
+     * Add office days to the current time
+     *
+     * @param int $days
+     * @param Carbon|null $startDate
+     * @return Carbon
+     */
+    public static function addOfficeDays(int $days, ?Carbon $startDate = null): Carbon
+    {
+        $date = $startDate ? $startDate->copy() : self::now()->copy();
+        $officeDays = self::getOfficeDays();
+        $addedDays = 0;
+
+        while ($addedDays < $days) {
+            $date->addDay();
+            if (in_array($date->dayOfWeek, $officeDays)) {
+                $addedDays++;
+            }
+        }
+
+        return $date;
+    }
+
+    /**
+     * Calculate office days between two dates
+     *
+     * @param Carbon $startDate
+     * @param Carbon $endDate
+     * @return int
+     */
+    public static function officeDaysBetween(Carbon $startDate, Carbon $endDate): int
+    {
+        $officeDays = self::getOfficeDays();
+        $days = 0;
+        $current = $startDate->copy();
+
+        while ($current->lte($endDate)) {
+            if (in_array($current->dayOfWeek, $officeDays)) {
+                $days++;
+            }
+            $current->addDay();
+        }
+
+        return $days;
+    }
+
+    /**
+     * Get time difference info
+     *
+     * @return array
+     */
+    public static function getTimeInfo(): array
+    {
+        $realTime = Carbon::now();
+        $systemTime = self::now();
+        $isOverridden = self::isOverridden();
+
+        return [
+            'real_time' => $realTime,
+            'system_time' => $systemTime,
+            'is_overridden' => $isOverridden,
+            'difference' => $isOverridden ? $systemTime->diffForHumans($realTime, true) : null,
+            'is_office_day' => self::isOfficeDay(),
+            'office_days' => self::getOfficeDays(),
+            'day_of_week' => $systemTime->dayName,
+        ];
+    }
+}

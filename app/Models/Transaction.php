@@ -291,9 +291,9 @@ class Transaction extends Model
 
     //transactionn tracking number
     public static function generateTransactionCode(string $prefix = 'DTN'){
-        $date = now()->format('Ymd');
+        $date = system_now()->format('Ymd');
         $random = strtoupper(substr(uniqid(), -4));
-        $count = static::whereDate('created_at', today())->count() + 1;
+        $count = static::whereDate('created_at', system_now()->toDateString())->count() + 1;
 
         return sprintf('%s-%s-%04d-%s', $prefix, $date, $count, $random);
     }
@@ -438,8 +438,9 @@ class Transaction extends Model
             return '0m';
         }
 
-        $hours = floor($this->total_processing_minutes / 60);
-        $minutes = $this->total_processing_minutes % 60;
+        $total = (int) $this->total_processing_minutes;
+        $hours = (int) floor($total / 60);
+        $minutes = $total % 60;
 
         if ($hours > 0) {
             return sprintf('%dh %dm', $hours, $minutes);

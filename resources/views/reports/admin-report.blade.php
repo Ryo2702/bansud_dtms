@@ -39,9 +39,9 @@
 
             {{-- Report Status Filter (dynamic based on report type) --}}
             <div>
-                <label for="report_status" class="block text-sm font-medium text-gray-700 mb-1">Report Status <span class="text-red-500">*</span></label>
-                <select name="report_status" id="report_status" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                    <option value="">Select Status</option>
+                <label for="report_status" class="block text-sm font-medium text-gray-700 mb-1">Report Status</label>
+                <select name="report_status" id="report_status" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">All</option>
                     {{-- Options will be populated by JavaScript based on report_type --}}
                 </select>
             </div>
@@ -125,15 +125,6 @@
                 </select>
             </div>
 
-            {{-- Beyond Time Filter --}}
-            <div>
-                <label for="beyond_time" class="block text-sm font-medium text-gray-700 mb-1">Beyond Time Processing</label>
-                <select name="beyond_time" id="beyond_time" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                    <option value="">All Transactions</option>
-                    <option value="yes" {{ request('beyond_time') == 'yes' ? 'selected' : '' }}>Overdue Only</option>
-                </select>
-            </div>
-
             {{-- Process Status Filter --}}
             <div>
                 <label for="process_status" class="block text-sm font-medium text-gray-700 mb-1">Process Status</label>
@@ -189,7 +180,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transaction Code</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Document Tracking Number</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offices Involved</th>
@@ -219,7 +210,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Review ID</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transaction Code</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Document Tracking Number</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
@@ -266,11 +257,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // Status options for different report types
     const statusOptions = {
         created: [
+            { value: '', label: 'All' },
             { value: 'completed', label: 'Completed' },
             { value: 'returned', label: 'Returned' },
             { value: 'cancelled', label: 'Cancelled' }
         ],
         reviewed: [
+            { value: '', label: 'All' },
             { value: 'pending', label: 'Pending' },
             { value: 'returned', label: 'Returned' },
             { value: 'approved', label: 'Approved' }
@@ -282,7 +275,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const reportType = reportTypeSelect.value;
         const currentStatus = reportStatusSelect.value;
 
-        reportStatusSelect.innerHTML = '<option value="">Select Status</option>';
+        reportStatusSelect.innerHTML = '';
 
         if (reportType && statusOptions[reportType]) {
             statusOptions[reportType].forEach(option => {
@@ -311,8 +304,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const reportType = reportTypeSelect.value;
         const reportStatus = reportStatusSelect.value;
 
-        if (!reportType || !reportStatus) {
-            alert('Please select both Report Type and Report Status');
+        if (!reportType) {
+            alert('Please select Report Type');
             return;
         }
 
@@ -399,6 +392,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update summary cards
     function updateSummaryCards(stats) {
         const summaryCards = document.getElementById('summaryCards');
+
         summaryCards.innerHTML = `
             <div class="bg-white rounded-lg shadow-md p-6">
                 <div class="flex items-center justify-between">
@@ -413,7 +407,51 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 </div>
             </div>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">On Time</p>
+                        <p class="text-3xl font-bold text-green-600 mt-2">${stats.on_time || 0}</p>
+                    </div>
+                    <div class="bg-green-100 rounded-full p-3">
+                        <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">Beyond Process</p>
+                        <p class="text-3xl font-bold text-yellow-600 mt-2">${stats.beyond_process || 0}</p>
+                    </div>
+                    <div class="bg-yellow-100 rounded-full p-3">
+                        <svg class="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">Overdue</p>
+                        <p class="text-3xl font-bold text-red-600 mt-2">${stats.overdue || 0}</p>
+                    </div>
+                    <div class="bg-red-100 rounded-full p-3">
+                        <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
         `;
+
+        // Re-initialize lucide icons
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
     }
 
     // Display created transactions

@@ -8,7 +8,7 @@ use App\Models\User;
 trait HandlesOfficeDaysAutoUpdate
 {
     /**
-     * Auto-update received_status for office_days workflows
+     * Auto-update expected processing times for office_days workflows
      * NOTE: This method should only update expected processing times, NOT auto-confirm receipt
      */
     protected function autoUpdateOfficeDaysReview(TransactionReviewer $reviewer, User $user): void
@@ -24,9 +24,7 @@ trait HandlesOfficeDaysAutoUpdate
             $currentStep = $steps[$currentStepIndex] ?? null;
 
             if ($currentStep && !$reviewer->expected_processing_minutes) {
-                $processTimeValue = $currentStep['process_time_value'] ?? 3;
-                $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
-                $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
+                $expectedProcessingMinutes = $currentStep['expected_processing_minutes'] ?? 30;
                 $reviewer->update(['expected_processing_minutes' => $expectedProcessingMinutes]);
             }
         }
@@ -38,7 +36,7 @@ trait HandlesOfficeDaysAutoUpdate
     protected function startProcessingTimerIfNeeded(TransactionReviewer $reviewer): void
     {
         if ($reviewer->received_status === 'received' && !$reviewer->started_processing_at) {
-            $reviewer->update(['started_processing_at' => now()]);
+            $reviewer->update(['started_processing_at' => system_now()]);
         }
     }
 }

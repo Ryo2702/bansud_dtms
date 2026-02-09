@@ -44,7 +44,7 @@ class TestReminderCommand extends Command
         $recipients = [];
         $reminderType = '';
 
-        $isBeyondProcessing = $transaction->due_date && $transaction->due_date->isPast();
+        $isBeyondProcessing = $transaction->due_date && is_past($transaction->due_date);
         $isNotReceived = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';
 
         $this->info("Is Beyond Processing: " . ($isBeyondProcessing ? 'YES' : 'NO'));

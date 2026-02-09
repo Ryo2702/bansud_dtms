@@ -104,15 +104,8 @@ return new class extends Migration
             $table->timestamp('skipped_at')->nullable();
             $table->text('skip_reason')->nullable();
             $table->enum('skip_category', [
-                'urgent_priority',           // Urgent transaction, need to expedite
                 'reviewer_unavailable',      // Assigned reviewer is unavailable
-                'not_applicable',            // Step not applicable for this transaction
                 'emergency_bypass',          // Emergency situation requiring bypass
-                'delegated_authority',       // Authority delegated to next level
-                'technical_issue',           // System/technical issues
-                'pre_approved',              // Already pre-approved by management
-                'duplicate_review',          // Already reviewed in previous step
-                'temporary_skip',            // Will return to this step later
                 'other'
             ])->nullable();
 

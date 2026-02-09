@@ -13,13 +13,32 @@ class ResubmitTransactionAction
      */
     public function execute(TransactionReviewer $reviewer, User $user): void
     {
-        // Mark as received and ready for review
-        $updates = [
-            'received_status' => 'received',
-            'received_at' => now(),
-            'received_by' => $user->id,
-            'started_processing_at' => now(), // Start processing timer
-        ];
+        // For office_days workflows, do NOT auto-receive
+        // Reviewer must manually confirm receipt, especially on non-working days
+        $workflow = $reviewer->transaction->workflow;
+        $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
+
+        if ($isOfficeDays) {
+            // Keep as pending for office_days workflows
+            $updates = [
+                'received_status' => 'pending',
+            ];
+        } else {
+            // Auto-receive for other calculation methods
+            $now = system_now();
+
+            $updates = [
+                'received_status' => 'received',
+                'received_at' => $now,
+                'received_by' => $user->id,
+                'started_processing_at' => $now,
+            ];
+
+            // Set original_started_processing_at only if this is the first time
+            if (!$reviewer->original_started_processing_at) {
+                $updates['original_started_processing_at'] = $now;
+            }
+        }
 
         $reviewer->update($updates);
 

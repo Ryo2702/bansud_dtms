@@ -18,8 +18,8 @@ class TransactionReviewer extends Model
         'is_overdue',
         'reviewed_at',
         'iteration_number',
-        'rejection_reason',
-        'rejection_reason_category',
+        'review_return_reason',
+        'review_return_reason_category',
         'remarks',
         'resubmission_deadline',
         'previous_reviewer_id',
@@ -169,7 +169,12 @@ class TransactionReviewer extends Model
 
     public function isOverdue(): bool
     {
-        return $this->is_overdue || ($this->due_date && $this->due_date->isPast());
+        // Can't be overdue if not received yet
+        if ($this->received_status !== 'received') {
+            return false;
+        }
+
+        return $this->is_overdue || ($this->due_date && is_past($this->due_date));
     }
 
     public function markAsOverdue(): void
@@ -190,6 +195,34 @@ class TransactionReviewer extends Model
     public function isPendingReceive(): bool
     {
         return $this->received_status === 'pending';
+    }
+
+    /**
+     * Check if processing time has been exceeded
+     */
+    public function isProcessingTimeOverdue(): bool
+    {
+        // Can't be overdue if not received yet
+        if ($this->received_status !== 'received') {
+            return false;
+        }
+
+        // Can't be overdue if not started processing
+        if (!$this->started_processing_at) {
+            return false;
+        }
+
+        // If already completed, check the recorded status
+        if ($this->actual_processing_minutes) {
+            $expectedMinutes = $this->expected_processing_minutes ?? 30;
+            return $this->actual_processing_minutes > $expectedMinutes;
+        }
+
+        // For ongoing reviews, calculate current processing time
+        $currentMinutes = (int) $this->started_processing_at->diffInMinutes(system_now());
+        $expectedMinutes = $this->expected_processing_minutes ?? 30;
+
+        return $currentMinutes > $expectedMinutes;
     }
 
     /**
@@ -264,6 +297,11 @@ class TransactionReviewer extends Model
      */
     public function getCurrentProcessingMinutes(): ?int
     {
+        // Don't calculate processing time if not received yet
+        if ($this->received_status !== 'received') {
+            return null;
+        }
+
         if (!$this->started_processing_at) {
             return null;
         }
@@ -272,7 +310,7 @@ class TransactionReviewer extends Model
             return $this->actual_processing_minutes;
         }
 
-        return $this->started_processing_at->diffInMinutes(now());
+        return (int) $this->started_processing_at->diffInMinutes(system_now());
     }
 
     /**
@@ -358,13 +396,13 @@ class TransactionReviewer extends Model
 
         $pauseHistory = $this->pause_history ?? [];
         $pauseHistory[] = [
-            'paused_at' => now()->toDateTimeString(),
+            'paused_at' => system_now()->toDateTimeString(),
             'reason' => 'returned'
         ];
 
         $this->update([
             'is_processing_paused' => true,
-            'processing_paused_at' => now(),
+            'processing_paused_at' => system_now(),
             'pause_count' => $this->pause_count + 1,
             'pause_history' => $pauseHistory,
         ]);
@@ -382,19 +420,19 @@ class TransactionReviewer extends Model
 
         $pausedMinutes = 0;
         if ($this->processing_paused_at) {
-            $pausedMinutes = $this->processing_paused_at->diffInMinutes(now());
+            $pausedMinutes = (int) $this->processing_paused_at->diffInMinutes(system_now());
         }
 
         $pauseHistory = $this->pause_history ?? [];
         $lastPauseIndex = count($pauseHistory) - 1;
         if ($lastPauseIndex >= 0) {
-            $pauseHistory[$lastPauseIndex]['resumed_at'] = now()->toDateTimeString();
+            $pauseHistory[$lastPauseIndex]['resumed_at'] = system_now()->toDateTimeString();
             $pauseHistory[$lastPauseIndex]['duration_minutes'] = $pausedMinutes;
         }
 
         $this->update([
             'is_processing_paused' => false,
-            'processing_resumed_at' => now(),
+            'processing_resumed_at' => system_now(),
             'total_paused_minutes' => $this->total_paused_minutes + $pausedMinutes,
             'pause_history' => $pauseHistory,
         ]);

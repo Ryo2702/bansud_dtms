@@ -23,7 +23,7 @@ class ReceiveTransactionAction
 
         $updates = [
             'received_status' => $receivedStatus,
-            'received_at' => now(),
+            'received_at' => system_now(),
         ];
 
         $receiverName = $user->name;
@@ -41,8 +41,15 @@ class ReceiveTransactionAction
                 $updates['received_by'] = $user->id;
             }
 
+            $now = system_now();
+
+            // Set original_started_processing_at only if this is the first time
+            if (!$reviewer->original_started_processing_at) {
+                $updates['original_started_processing_at'] = $now;
+            }
+
             // Start processing timer when received
-            $updates['started_processing_at'] = now();
+            $updates['started_processing_at'] = $now;
 
             // Get expected processing time from workflow
             $transaction = $reviewer->transaction;
@@ -52,10 +59,7 @@ class ReceiveTransactionAction
             $currentStep = $steps[$currentStepIndex] ?? null;
 
             if ($currentStep) {
-                $processTimeValue = $currentStep['process_time_value'] ?? 3;
-                $processTimeUnit = $currentStep['process_time_unit'] ?? 'days';
-                $expectedProcessingMinutes = $this->calculateExpectedProcessingMinutes($processTimeValue, $processTimeUnit);
-                $updates['expected_processing_minutes'] = $expectedProcessingMinutes;
+                $updates['expected_processing_minutes'] = $currentStep['expected_processing_minutes'] ?? 30;
             }
 
             // Resume processing if it was paused
@@ -76,14 +80,4 @@ class ReceiveTransactionAction
         ];
     }
 
-    protected function calculateExpectedProcessingMinutes(int $value, string $unit): int
-    {
-        return match ($unit) {
-            'minutes' => $value,
-            'hours' => $value * 60,
-            'days' => $value * 1440,
-            'weeks' => $value * 10080,
-            default => $value * 1440,
-        };
-    }
 }

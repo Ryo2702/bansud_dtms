@@ -24,14 +24,12 @@ class TestWorkflowSnapshot extends Command
                 [
                     'department_id' => 1,
                     'department_name' => 'Department A',
-                    'process_time_value' => 2,
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 2880,
                 ],
                 [
                     'department_id' => 2,
                     'department_name' => 'Department B',
-                    'process_time_value' => 3,
-                    'process_time_unit' => 'hours',
+                    'expected_processing_minutes' => 180,
                 ],
             ],
         ];
@@ -81,23 +79,22 @@ class TestWorkflowSnapshot extends Command
                 [
                     'department_id' => 5,
                     'department_name' => 'Test Dept',
-                    'process_time_value' => '7',
-                    'process_time_unit' => 'days',
+                    'expected_processing_minutes' => 10080,
                 ],
             ];
 
             $normalized = $method->invoke($service, $testSteps);
-            
+
             if (isset($normalized[0]['order']) && $normalized[0]['order'] === 1) {
                 $this->line("✓ Step order normalized correctly");
             } else {
                 $this->error("✗ Step order not normalized");
             }
 
-            if (is_int($normalized[0]['process_time_value']) && $normalized[0]['process_time_value'] === 7) {
-                $this->line("✓ Process time cast to integer");
+            if (is_int($normalized[0]['expected_processing_minutes']) && $normalized[0]['expected_processing_minutes'] === 10080) {
+                $this->line("✓ Expected processing minutes cast to integer");
             } else {
-                $this->error("✗ Process time not cast properly");
+                $this->error("✗ Expected processing minutes not cast properly");
             }
         } catch (\Exception $e) {
             $this->error("✗ Service test failed: " . $e->getMessage());
@@ -109,7 +106,7 @@ class TestWorkflowSnapshot extends Command
         try {
             $request = new TransactionRequest();
             $rules = $request->rules();
-            
+
             if (isset($rules['workflow_snapshot']) && $rules['workflow_snapshot'] === 'nullable|json') {
                 $this->line("✓ workflow_snapshot validation rule configured");
             } else {

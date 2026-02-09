@@ -39,22 +39,11 @@
                                 @foreach ($workflows as $workflow)
                                     @php
                                         $steps = $workflow->getWorkflowSteps();
-                                        $totalTime = 0;
-                                        $timeUnit = 'days';
+                                        $totalMinutes = 0;
                                         foreach ($steps as $step) {
-                                            $value = $step['process_time_value'] ?? 0;
-                                            $unit = $step['process_time_unit'] ?? 'minutes';
-                                            if ($unit === 'minutes') {
-                                                $totalTime += $value / 1440; // 1440 minutes in a day
-                                            } elseif ($unit === 'hours') {
-                                                $totalTime += $value / 24;
-                                            } elseif ($unit === 'weeks') {
-                                                $totalTime += $value * 7;
-                                            } else {
-                                                $totalTime += $value;
-                                            }
+                                            $totalMinutes += $step['expected_processing_minutes'] ?? 0;
                                         }
-                                        $totalTime = round($totalTime, 1);
+                                        $totalTime = round($totalMinutes / 1440, 1);
                                     @endphp
                                     <tr>
                                         {{-- TS# Column --}}
@@ -124,8 +113,7 @@
                                                                     <div
                                                                         class="flex items-center gap-1 text-neutral-content/80">
                                                                         <i data-lucide="clock" class="w-3 h-3"></i>
-                                                                        <span>{{ $step['process_time_value'] ?? 0 }}
-                                                                            {{ $step['process_time_unit'] ?? 'days' }}</span>
+                                                                        <span>{{ \App\Services\TimeCalculationService::formatMinutes($step['expected_processing_minutes'] ?? 0) }}</span>
                                                                     </div>
                                                                     @if (!empty($step['notes']))
                                                                         <div

@@ -97,7 +97,7 @@ class Department extends Model
     // get the next user code
     public function generateEmployeeId(string $type): string
     {
-        $year = now()->year;
+        $year = system_now()->year;
         $typeCode = match ($type) {
             'Head' => 'H',
             'Admin' => 'A',

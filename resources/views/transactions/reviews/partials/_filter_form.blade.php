@@ -18,7 +18,7 @@
 
         <div>
             <label for="transaction_code" class="block text-sm font-medium text-gray-700">
-                Transaction Code
+                Document Tracking Number
             </label>
             <input type="text" id="transaction_code" name="transaction_code"
                 value="{{ request('transaction_code') }}" placeholder="Search by code..."

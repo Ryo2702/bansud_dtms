@@ -31,7 +31,7 @@ class DashboardMetricsCache extends Model
      */
     public function scopeActive($query)
     {
-        return $query->where('expires_at', '>', now());
+        return $query->where('expires_at', '>', system_now());
     }
 
     /**
@@ -61,6 +61,6 @@ class DashboardMetricsCache extends Model
      */
     public static function cleanupExpired(): int
     {
-        return static::where('expires_at', '<=', now())->delete();
+        return static::where('expires_at', '<=', system_now())->delete();
     }
 }

@@ -36,8 +36,8 @@ class CreateTransactionAction
             NotificationHelper::notifyTransactionCreatedForRequester($transaction);
         }
 
-        // Print receipt
-        $this->printService->printReceipt($transaction);
+        // Print receipt - Temporarily disabled
+        // $this->printService->printReceipt($transaction);
 
         return $transaction;
     }

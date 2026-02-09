@@ -6,8 +6,13 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
-                'resources/css/app.css', 
+                'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/sidebar.js',
+                'resources/js/notifications.js',
+                'resources/js/messages.js',
+                'resources/js/transactions-list.js',
+                'resources/js/pages/review-transaction.js',
             ],
             refresh: true,
         }),

@@ -43,7 +43,7 @@
                 'department_name' => $originDept->name ?? 'Unknown',
                 'department_id' => $originDept->id ?? null,
                 'status' => 'completed', // Origin is always completed
-                'processing_time' => 0,
+                'expected_processing_time' => 0,
                 'started_at' => $transaction->created_at,
                 'completed_at' => $transaction->submitted_at ?? $transaction->created_at,
                 'is_origin' => true,
@@ -85,7 +85,7 @@
                         @php
                             $overallStartTime = $transaction->created_at;
                             $overallEndTime = $transaction->completed_at ?? now();
-                            $totalActualMinutes = $overallStartTime->diffInMinutes($overallEndTime);
+                            $totalActualMinutes = (int) $overallStartTime->diffInMinutes($overallEndTime);
                             $totalActualDays = (int) floor($totalActualMinutes / (24 * 60));
                             $totalActualHours = (int) floor(($totalActualMinutes % (24 * 60)) / 60);
                             $totalActualMins = (int) ($totalActualMinutes % 60);
@@ -94,7 +94,7 @@
                             $totalExpectedMinutes = 0;
                             foreach ($allSteps as $step) {
                                 if (!($step['is_origin'] ?? false)) {
-                                    $totalExpectedMinutes += $step['processing_time'] ?? 0;
+                                    $totalExpectedMinutes += (int) ($step['expected_processing_time'] ?? 0);
                                 }
                             }
                             $totalExpectedDays = (int) floor($totalExpectedMinutes / (24 * 60));
@@ -197,7 +197,7 @@
                                     continue; // Skip origin department in this list
                                 }
 
-                                $expectedMinutes = $step['processing_time'] ?? 0;
+                                $expectedMinutes = $step['expected_processing_time'] ?? 0;
                                 $expectedDays = (int) floor($expectedMinutes / (24 * 60));
                                 $expectedHours = (int) floor(($expectedMinutes % (24 * 60)) / 60);
                                 $expectedMins = (int) ($expectedMinutes % 60);
@@ -213,7 +213,7 @@
                                         ? \Carbon\Carbon::parse($step['completed_at'])
                                         : now();
 
-                                    $actualMinutes = $stepStart->diffInMinutes($stepEnd);
+                                    $actualMinutes = (int) $stepStart->diffInMinutes($stepEnd);
                                     $actualDays = (int) floor($actualMinutes / (24 * 60));
                                     $actualHours = (int) floor(($actualMinutes % (24 * 60)) / 60);
                                     $actualMins = (int) ($actualMinutes % 60);
@@ -335,7 +335,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {{-- Primary Information --}}
                         <div>
-                            <dt class="text-sm text-gray-500">Transaction Code</dt>
+                            <dt class="text-sm text-gray-500">Document Tracking Number</dt>
                             <dd class="font-mono font-bold text-primary">
                                 {{ is_array($transaction->transaction_code) ? implode(', ', $transaction->transaction_code) : $transaction->transaction_code }}
                             </dd>
@@ -565,14 +565,7 @@
                                         $totalProcessingMinutes = 0;
                                         $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
                                         foreach ($workflowSteps as $step) {
-                                            $processTimeValue = $step['process_time_value'] ?? 0;
-                                            $processTimeUnit = $step['process_time_unit'] ?? 'days';
-                                            switch ($processTimeUnit) {
-                                                case 'minutes': $totalProcessingMinutes += $processTimeValue; break;
-                                                case 'hours': $totalProcessingMinutes += $processTimeValue * 60; break;
-                                                case 'days': $totalProcessingMinutes += $processTimeValue * 1440; break;
-                                                case 'weeks': $totalProcessingMinutes += $processTimeValue * 10080; break;
-                                            }
+                                            $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;
                                         }
                                         $expectedRelease = $transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
                                     }
@@ -594,7 +587,7 @@
                                 foreach ($workflowProgress['steps'] as $step) {
                                     // Find current step (regardless if started or not)
                                     if ($step['status'] === 'current') {
-                                        $processingMinutes = $step['processing_time'] ?? 0;
+                                        $processingMinutes = $step['expected_processing_time'] ?? 0;
 
                                         // Only set step_start if processing has actually started
                                         $stepStart = isset($step['started_at']) && $step['started_at']
@@ -843,18 +836,18 @@
                                 </div>
                                 @if ($approval->expected_processing_minutes)
                                     <div class="text-xs text-gray-500 mb-1">
-                                        Expected: {{ floor($approval->expected_processing_minutes / 60) }}h {{ $approval->expected_processing_minutes % 60 }}m
+                                        Expected: {{ (int) floor($approval->expected_processing_minutes / 60) }}h {{ (int) $approval->expected_processing_minutes % 60 }}m
                                     </div>
                                 @endif
                                 @if ($approval->total_paused_minutes > 0)
                                     <div class="text-xs text-yellow-600 flex items-center gap-1 mt-2 pt-2 border-t border-green-100">
                                         <i data-lucide="pause-circle" class="w-3 h-3"></i>
-                                        <span>Paused: {{ floor($approval->total_paused_minutes / 60) }}h {{ $approval->total_paused_minutes % 60 }}m</span>
+                                        <span>Paused: {{ (int) floor($approval->total_paused_minutes / 60) }}h {{ (int) $approval->total_paused_minutes % 60 }}m</span>
                                         <span class="text-gray-500">({{ $approval->pause_count }} {{ Str::plural('time', $approval->pause_count) }})</span>
                                     </div>
                                     @if ($approval->getEffectiveProcessingMinutes())
                                         <div class="text-xs text-gray-500 mt-1">
-                                            Effective time: {{ floor($approval->getEffectiveProcessingMinutes() / 60) }}h {{ $approval->getEffectiveProcessingMinutes() % 60 }}m
+                                            Effective time: {{ (int) floor($approval->getEffectiveProcessingMinutes() / 60) }}h {{ (int) $approval->getEffectiveProcessingMinutes() % 60 }}m
                                         </div>
                                     @endif
                                 @endif
@@ -967,7 +960,7 @@
                                 </div>
                                 @if ($rejection->expected_processing_minutes)
                                     <div class="text-xs text-gray-500">
-                                        Expected: {{ floor($rejection->expected_processing_minutes / 60) }}h {{ $rejection->expected_processing_minutes % 60 }}m
+                                        Expected: {{ (int) floor($rejection->expected_processing_minutes / 60) }}h {{ (int) $rejection->expected_processing_minutes % 60 }}m
                                     </div>
                                 @endif
                             </div>
