@@ -109,13 +109,22 @@ class ReturnToPreviousStepAction
         $expectedProcessingMinutes = $prevStep['expected_processing_minutes'] ?? 30;
         $dueDate = system_now()->copy()->addMinutes($expectedProcessingMinutes);
 
-        // Find previous reviewer
+        // Find previous reviewer - look for the last approved reviewer from the target department
         $prevReviewerUser = null;
 
-        if ($currentReviewer->previous_reviewer_id) {
-            $prevReviewerUser = User::find($currentReviewer->previous_reviewer_id);
+        // First, try to find the actual reviewer who last processed this step
+        // by looking at the reviewer history for this transaction at the previous department
+        $previousDeptReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+            ->where('department_id', $prevDepartmentId)
+            ->where('status', 'approved')
+            ->latest('reviewed_at')
+            ->first();
+
+        if ($previousDeptReviewer) {
+            $prevReviewerUser = User::find($previousDeptReviewer->reviewer_id);
         }
 
+        // If not found, fall back to department head
         if (!$prevReviewerUser) {
             $prevReviewerUser = User::where('department_id', $prevDepartmentId)
                 ->where('type', 'Head')
@@ -123,6 +132,21 @@ class ReturnToPreviousStepAction
         }
 
         if ($prevReviewerUser) {
+            // Find who the previous reviewer should reference (the one before them in the workflow)
+            // This should be whoever approved before the previous step
+            $evenEarlierReviewer = null;
+            if ($prevStepIndex > 0) {
+                $evenEarlierStepIndex = $prevStepIndex - 1;
+                if (isset($steps[$evenEarlierStepIndex])) {
+                    $evenEarlierDeptId = $steps[$evenEarlierStepIndex]['department_id'];
+                    $evenEarlierReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+                        ->where('department_id', $evenEarlierDeptId)
+                        ->where('status', 'approved')
+                        ->latest('reviewed_at')
+                        ->first();
+                }
+            }
+
             $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $prevReviewerUser->id,
@@ -134,7 +158,7 @@ class ReturnToPreviousStepAction
                 'due_date' => $dueDate,
                 'expected_processing_minutes' => $expectedProcessingMinutes,
                 'iteration_number' => $transaction->revision_number ?: 1, // Use transaction's revision number
-                'previous_reviewer_id' => $currentReviewer->reviewer_id,
+                'previous_reviewer_id' => $evenEarlierReviewer ? $evenEarlierReviewer->reviewer_id : null,
                 'return_source' => 'from_next_step',
             ]);
 

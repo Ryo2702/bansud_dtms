@@ -4,7 +4,6 @@
     $isCompleted = $step['status'] === 'completed';
     $isCurrent = $step['status'] === 'current';
     $isReturned = $step['status'] === 'returned';
-    $isSkipped = $step['status'] === 'skipped';
 
     // Check if this step has a rejection from current iteration
     $stepRejection = null;
@@ -91,8 +90,7 @@
                     {{ $isCompleted && !$isOrigin ? 'bg-gradient-to-br from-green-500 to-green-600 text-white ' . $borderColor : '' }}
                     {{ $isCurrent ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white animate-pulse ' . $borderColor : '' }}
                     {{ $isReturned ? 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-300' : '' }}
-                    {{ $isSkipped ? 'bg-gradient-to-br from-yellow-500 to-yellow-600 text-white border-yellow-300' : '' }}
-                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isSkipped && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
+                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
                 ">
             @if ($isOrigin)
                 <i data-lucide="home" class="w-6 h-6"></i>
@@ -100,8 +98,6 @@
                 <i data-lucide="check" class="w-6 h-6"></i>
             @elseif($isReturned)
                 <i data-lucide="x" class="w-6 h-6"></i>
-            @elseif($isSkipped)
-                <i data-lucide="fast-forward" class="w-6 h-6"></i>
             @else
                 {{ $stepNumber }}
             @endif
@@ -118,8 +114,6 @@
             </div>
             @if ($isOrigin)
                 <span class="inline-block mt-1 px-2 py-0.5 bg-purple-500 text-white text-xs font-medium rounded-full">Origin</span>
-            @elseif($isSkipped)
-                <span class="inline-block mt-1 px-2 py-0.5 bg-yellow-500 text-white text-xs font-medium rounded-full">⏭ Skipped</span>
             @elseif($isCompleted)
                 <span class="inline-block mt-1 px-2 py-0.5 bg-green-500 text-white text-xs font-medium rounded-full">✓ Completed</span>
                 {{-- Show resubmission iteration if exists --}}
@@ -143,13 +137,13 @@
     {{-- Arrow Connector --}}
     @if ($index < $totalSteps - 1)
         <div class="hidden lg:flex flex-1 items-center justify-center px-3">
-            <div class="flex-1 h-1 rounded {{ $isCompleted || $isSkipped ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}">
+            <div class="flex-1 h-1 rounded {{ $isCompleted ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}">
             </div>
-            <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted || $isSkipped ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
+            <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
         </div>
         {{-- Mobile Arrow --}}
         <div class="lg:hidden flex justify-center w-full py-2">
-            <i data-lucide="chevron-down" class="w-6 h-6 {{ $isCompleted || $isSkipped ? 'text-green-500' : 'text-gray-300' }}"></i>
+            <i data-lucide="chevron-down" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }}"></i>
         </div>
     @endif
 </div>

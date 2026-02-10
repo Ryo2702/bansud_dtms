@@ -48,6 +48,16 @@ trait SortsTransactionQueries
             case 'due_date':
                 $query->orderBy('transactions.due_date', $sortOrder);
                 break;
+            case 'processing_time':
+                // Use composite index for efficient sorting
+                $query->orderBy('transactions.total_processing_minutes', $sortOrder)
+                      ->orderBy('transactions.overall_processing_status', $sortOrder);
+                break;
+            case 'processing_status':
+                // Use composite index for efficient sorting
+                $query->orderBy('transactions.overall_processing_status', $sortOrder)
+                      ->orderBy('transactions.total_processing_minutes', $sortOrder);
+                break;
             case 'created_at':
             default:
                 $query->orderBy('transactions.created_at', $sortOrder);

@@ -6,9 +6,11 @@ use App\Actions\Transaction\CreateTransactionAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transaction\TransactionRequest;
 use App\Models\Transaction;
+use App\Models\TransactionReviewer;
 use App\Repositories\TransactionRepository;
 use App\Repositories\WorkflowRepository;
 use App\Services\Transaction\TrasactionService;
+use App\Services\Transaction\ReviewerActionService;
 use App\Traits\Transaction\SortsTransactionQueries;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -22,7 +24,8 @@ class TransactionController extends Controller
         protected TrasactionService $transactionService,
         protected TransactionRepository $transactionRepository,
         protected WorkflowRepository $workflowRepository,
-        protected CreateTransactionAction $createTransactionAction
+        protected CreateTransactionAction $createTransactionAction,
+        protected ReviewerActionService $reviewerActionService
     ) {}
 
 
@@ -184,4 +187,3 @@ class TransactionController extends Controller
             'timeCalculationLabels'
         ));
     }
-}

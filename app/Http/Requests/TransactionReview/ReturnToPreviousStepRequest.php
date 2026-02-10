@@ -20,8 +20,8 @@ class ReturnToPreviousStepRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'return_reason' => 'required|string|max:1000',
-            'return_reason_category' => 'required|in:missing_information,requires_clarification,incorrect_documents,needs_correction,additional_review_needed,other',
+            'return_reason' => 'nullable|string|max:1000',
+            'return_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
         ];
     }
 

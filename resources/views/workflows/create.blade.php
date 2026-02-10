@@ -157,26 +157,6 @@
                         </div>
                     </div>
 
-                    {{-- Step Skipping Configuration --}}
-                    <div class="mb-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="zap" class="w-4 h-4 text-yellow-600"></i>
-                                <h4 class="text-sm font-semibold text-gray-900">Step Skipping</h4>
-                            </div>
-                            <label class="label cursor-pointer gap-2">
-                                <input type="checkbox" name="allow_step_skipping" value="1" class="toggle toggle-sm toggle-warning" {{ old('allow_step_skipping') ? 'checked' : '' }} id="allowStepSkipping">
-                            </label>
-                        </div>
-                        <p class="text-xs text-gray-500 mb-3">Allow certain steps to be skipped under specific conditions</p>
-
-                        <div id="skippingOptions" class="{{ old('allow_step_skipping') ? '' : 'hidden' }}">
-                            <div class="alert alert-warning alert-sm">
-                                <i data-lucide="info" class="w-4 h-4"></i>
-                                <span class="text-xs">Configure skippable steps after adding workflow steps below</span>
-                            </div>
-                        </div>
-                    </div>
 
                     {{-- Return to Previous Step Configuration --}}
                     <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
@@ -680,7 +660,6 @@
                 initOriginDepartments();
                 initTransactionTypeToggle();
                 initTimeCalculationToggle();
-                initStepSkippingToggle();
                 attachEventListeners();
                 updateStepCountAndDifficulty();
                 updateConnectedDepartments();
@@ -704,19 +683,6 @@
                 });
             }
 
-            // Step skipping toggle
-            function initStepSkippingToggle() {
-                const allowSkippingCheckbox = document.getElementById('allowStepSkipping');
-                const skippingOptions = document.getElementById('skippingOptions');
-
-                if (allowSkippingCheckbox) {
-                    allowSkippingCheckbox.addEventListener('change', function() {
-                        if (this.checked) {
-                            skippingOptions.classList.remove('hidden');
-                        } else {
-                            skippingOptions.classList.add('hidden');
-                        }
-                    });
                 }
             }
 

@@ -69,6 +69,19 @@
 
                 <div class="navbar-end flex items-center gap-2">
 
+                    <!-- Message bell (shows pop-up toasts) -->
+                    {{-- <div class="relative">
+                        <button id="message-bell"
+                            class="message-bell-btn relative inline-flex items-center justify-center p-2 rounded-full transition-colors"
+                            title="Transaction Messages">
+                            <div class="relative">
+                                <i data-lucide="message-circle" class="message-bell-icon w-6 h-6"></i>
+                                <span id="message-badge"
+                                    class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-blue-600 rounded-full"></span>
+                            </div>
+                        </button>
+                    </div> --}}
+
                     <!-- Notification bell -->
                     <div class="relative">
                         <button id="notification-bell"

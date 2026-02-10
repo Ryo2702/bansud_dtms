@@ -43,7 +43,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/my', [TransactionController::class, 'list'])->name('my');
         Route::get('/create', [TransactionController::class, 'create'])->name('create');
         Route::post('/', [TransactionController::class, 'store'])->name('store');
-        Route::post('/{transaction}/creator-resubmit', [TransactionController::class, 'creatorResubmit'])->name('creator-resubmit');
+        Route::post('/{transaction}/creator-resubmit', [TransactionStatusController::class, 'creatorResubmit'])->name('creator-resubmit');
 
         // Archive routes
         Route::prefix('archive')->name('archive.')->group(function () {
@@ -59,7 +59,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/{reviewer}/return', [TransactionReviewerController::class, 'return'])->name('return');
             Route::post('/{reviewer}/return-previous', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'returnToPreviousStep'])->name('return-previous');
             Route::post('/{reviewer}/receive', [TransactionReceiveController::class, 'receive'])->name('receive');
-            Route::post('/{reviewer}/skip', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'skip'])->name('skip');
             Route::post('/{reviewer}/resubmit', [TransactionReceiveController::class, 'resubmit'])->name('resubmit');
             Route::post('/{reviewer}/next-reviewer/receive', [TransactionReceiveController::class, 'nextReviewerReceive'])->name('next-reviewer-receive');
             Route::put('/{reviewer}/due-date', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'updateDueDate'])->name('update-due-date');

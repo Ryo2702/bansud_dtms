@@ -17,21 +17,33 @@ class ReturnReviewAction
     ) {}
 
     /**
-     * Execute the return action
+     * Execute the return to origin action
+     * This action returns the transaction to the original creator for resubmission
      */
     public function execute(TransactionReviewer $reviewer, User $user, array $data): void
     {
+        // Check if this is a post-completion return review
+        if ($reviewer->is_post_completion_return) {
+            $this->handlePostCompletionReturnRejection($reviewer, $user, $data);
+            return;
+        }
+
+        // This action ONLY handles return to origin (submitter)
+        // Return to previous step is handled by ReturnToPreviousStepAction
+        $approveType = $data['approve_type'];
+
         // Use ProcessingTimeService to record action taken
-        $this->processingTimeService->recordActionTaken($reviewer, 'return_to_previous');
+        $this->processingTimeService->recordActionTaken($reviewer, 'return_to_origin');
 
         // Immediately pause processing time since transaction is being returned
-        // This prevents the reviewer's time from continuing to run
         $this->processingTimeService->pauseProcessing($reviewer, 'returned_for_resubmission');
 
-        // Update the reviewer record
+        // Update the reviewer record with re_submit status
+        // This status is specifically for returns to origin creator
         $reviewer->update([
-            'status' => 'returned',
-            'approve_type' => $data['approve_type'],
+            'status' => 're_submit',
+            'approve_type' => $approveType,
+            'return_type' => 'return_to_originator',
             'reviewed_at' => system_now(),
             'return_reason' => $data['return_reason'] ?? null,
             'return_reason_category' => $data['return_reason_category'],
@@ -42,10 +54,11 @@ class ReturnReviewAction
         // Update transaction's overall processing status
         $this->processingTimeService->updateTransactionProcessingTime($transaction);
 
-        // Execute workflow action to return to previous step
+        // Execute workflow reject action which maps to returned_to_X state
+        // This allows the transaction to appear in creator's "rejected" tab
         $this->workflowEngine->executeAction(
             $transaction,
-            'return_to_previous',
+            'reject',
             $user,
             $data['return_reason'] ?? null
         );
@@ -53,73 +66,64 @@ class ReturnReviewAction
         // Refresh transaction
         $transaction->refresh();
 
-        // Assign to previous reviewer for resubmission
-        $this->assignPreviousReviewer(
+        // Notify the origin creator about the return
+        $this->notifyOriginCreator(
             $transaction,
-            $reviewer,
-            $data['resubmission_deadline'] ?? null
+            $data['return_reason'] ?? null
         );
+    }
 
-        // Send notification
+    /**
+     * Handle return/rejection of a post-completion return review
+     * Return back to origin department
+     */
+    protected function handlePostCompletionReturnRejection(
+        TransactionReviewer $reviewer,
+        User $user,
+        array $data
+    ): void {
+        $transaction = $reviewer->transaction;
+
+        // Record action
+        $this->processingTimeService->recordActionTaken($reviewer, 'return_to_origin');
+        $this->processingTimeService->pauseProcessing($reviewer, 'returned_after_skip_review');
+
+        // Update reviewer
+        $reviewer->update([
+            'status' => 're_submit',
+            'return_type' => 'return_to_originator',
+            'reviewed_at' => system_now(),
+            'return_reason' => $data['return_reason'] ?? null,
+            'return_reason_category' => $data['return_reason_category'],
+        ]);
+
+        // Return back to origin department
+        $transaction->update([
+            'transaction_status' => 'completed',
+            'receiving_status' => 'pending',
+            'department_id' => $transaction->origin_department_id,
+            'current_state' => 'returned_from_skipped_review',
+        ]);
+
+        // Notify origin
         NotificationHelper::notifyTransactionReturned($transaction, $user, $data['return_reason'] ?? null);
     }
 
-    protected function assignPreviousReviewer(
+    /**
+     * Notify origin creator about the return
+     */
+    protected function notifyOriginCreator(
         Transaction $transaction,
-        TransactionReviewer $currentReviewer,
-        ?string $resubmissionDeadline = null
+        ?string $returnReason = null
     ): void {
-        $workflow = $transaction->workflow;
-        $steps = $transaction->workflow_snapshot['steps'] ?? $workflow->getWorkflowSteps();
-        $currentStep = $transaction->current_workflow_step;
-        $prevStepIndex = $currentStep - 1;
-
-        if (!isset($steps[$prevStepIndex])) {
-            return;
-        }
-
-        $prevStep = $steps[$prevStepIndex];
-        $prevDepartmentId = $prevStep['department_id'];
-
-        $dueDate = $resubmissionDeadline
-            ? \Carbon\Carbon::parse($resubmissionDeadline)
-            : system_now()->copy()->addMinutes($prevStep['expected_processing_minutes'] ?? 30);
-
-        $prevReviewerUser = null;
-
-        if ($currentReviewer->previous_reviewer_id) {
-            $prevReviewerUser = User::find($currentReviewer->previous_reviewer_id);
-        }
-
-        if (!$prevReviewerUser) {
-            $prevReviewerUser = User::where('department_id', $prevDepartmentId)
-                ->where('type', 'Head')
-                ->first();
-        }
-
-        if (!$prevReviewerUser) {
-            $prevReviewerUser = $transaction->creator;
-        }
-
-        if ($prevReviewerUser) {
-            $newReviewer = TransactionReviewer::create([
-                'transaction_id' => $transaction->id,
-                'reviewer_id' => $prevReviewerUser->id,
-                'department_id' => $prevReviewerUser->department_id,
-                'requested_by' => $transaction->requested_by,
-                'status' => 'pending',
-                'action_type' => $prevStep['action_type'] ?? 'review',
-                'due_date' => $dueDate,
-                'iteration_number' => ($currentReviewer->iteration_number ?? 1) + 1,
-                'previous_reviewer_id' => $currentReviewer->reviewer_id,
-            ]);
-
-            $transaction->update([
-                'department_id' => $prevReviewerUser->department_id,
-            ]);
-
-            NotificationHelper::notifyNewReview($transaction, $prevReviewerUser, $newReviewer);
-        }
+        // Notify the origin creator that the transaction was returned
+        // The transaction state is already set to returned_to_X by workflow engine
+        // Creator will see this in their "rejected" tab and can resubmit
+        NotificationHelper::notifyTransactionReturned(
+            $transaction,
+            $transaction->creator,
+            $returnReason ?? 'Transaction requires resubmission'
+        );
     }
 
 }

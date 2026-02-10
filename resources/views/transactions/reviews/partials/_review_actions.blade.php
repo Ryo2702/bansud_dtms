@@ -9,17 +9,6 @@
         <select id="decisionType" class="select select-bordered select-lg">
             <option value="">Choose an action</option>
             <option value="approve">Approve</option>
-            @if ($reviewer->transaction->workflow && $reviewer->transaction->workflow->allowsSkipping() && $reviewer->transaction->total_workflow_steps > 2)
-                <option value="skip">Skip</option>
-            @endif
-            <option value="return">Return</option>
-        </select>
-    </div>
-
-    <div class="space-y-4">
-        {{-- Approval Path Actions --}}
-        <div id="approveForm" class="decision-form hidden p-4 border-2 border-success rounded-lg bg-success/10">
-            <h3 class="text-lg font-semibold text-success flex items-center gap-2 mb-3">
                 <i data-lucide="check-circle" class="w-5 h-5"></i>
                 Approval Path (Forward-Moving Actions)
             </h3>
@@ -105,17 +94,6 @@
         </div>
 
         {{-- Skip Button --}}
-        @if ($reviewer->transaction->workflow && $reviewer->transaction->workflow->allowsSkipping() && $reviewer->transaction->total_workflow_steps > 2)
-        <div id="skipForm" class="decision-form hidden p-4 border-2 border-purple-500 rounded-lg bg-purple-50">
-            <h3 class="text-lg font-semibold text-purple-700 flex items-center gap-2 mb-3">
-                <i data-lucide="fast-forward" class="w-5 h-5"></i>
-                Skip This Step
-            </h3>
-            <p class="text-sm text-gray-600 mb-4">
-                Skip this review step and move directly to the next department. This requires special authorization.
-            </p>
-            <form action="{{ route('transactions.reviews.skip', $reviewer) }}" method="POST"
-                id="skip-form" onsubmit="return confirm('Are you sure you want to SKIP this review step? This action cannot be undone.')">
                 @csrf
 
                 {{-- Skip Category --}}
@@ -159,7 +137,9 @@
             <p class="text-sm text-gray-600 mb-4">
                 Send this transaction back for corrections or further review.
             </p>
-            <form id="return-form">
+            <form id="return-form"
+                data-return-previous-url="{{ route('transactions.reviews.return-previous', $reviewer) }}"
+                data-return-origin-url="{{ route('transactions.reviews.return', $reviewer) }}">
                 @csrf
 
                 {{-- Return Type Selection --}}
@@ -190,13 +170,16 @@
                 {{-- Action Type (for origin return only) --}}
                 <div class="form-control mb-4" id="actionTypeField" style="display: none;">
                     <label class="label">
-                        <span class="label-text font-medium">Action Type <span class="text-error">*</span></span>
+                        <span class="label-text font-medium">Return Action <span class="text-error">*</span></span>
                     </label>
-                    <select name="approve_type" class="select select-bordered select-error">
-                        <option value="">Select action type...</option>
-                        <option value="return_revision">Return for Revision</option>
-                        <option value="resubmit">Require Resubmit</option>
+                    <select name="approve_type" class="select select-bordered select-error" required>
+                        <option value="">Select return action...</option>
+                        <option value="return_revision">Return for Minor Revisions</option>
+                        <option value="resubmit">Return for Complete Resubmission</option>
                     </select>
+                    <label class="label">
+                        <span class="label-text-alt text-gray-500">Choose how the submitter should address the issues</span>
+                    </label>
                 </div>
 
                 {{-- Return/Rejection Reason Category --}}
@@ -204,13 +187,15 @@
                     <label class="label">
                         <span class="label-text font-medium">Category <span class="text-error">*</span></span>
                     </label>
-                    <select name="reason_category" class="select select-bordered select-warning" required>
+                    <select name="return_reason_category" class="select select-bordered select-warning" required>
                         <option value="">Select category...</option>
-                        <option value="missing_information">Missing Information</option>
-                        <option value="requires_clarification">Requires Clarification</option>
-                        <option value="incorrect_documents">Incorrect Documents</option>
-                        <option value="needs_correction">Needs Correction</option>
-                        <option value="additional_review_needed">Additional Review Needed</option>
+                        <option value="incomplete_documents">Incomplete Documents</option>
+                        <option value="incorrect_information">Incorrect Information</option>
+                        <option value="missing_signatures">Missing Signatures</option>
+                        <option value="compliance_issues">Compliance Issues</option>
+                        <option value="budget_concerns">Budget Concerns</option>
+                        <option value="policy_violation">Policy Violation</option>
+                        <option value="technical_errors">Technical Errors</option>
                         <option value="other">Other</option>
                     </select>
                 </div>
@@ -220,8 +205,8 @@
                     <label class="label">
                         <span class="label-text font-medium">Reason for Return <span class="text-error">*</span></span>
                     </label>
-                    <textarea name="reason" class="textarea textarea-bordered textarea-warning" rows="3"
-                        placeholder="Please provide a detailed explanation for returning this transaction..." required></textarea>
+                    <textarea name="return_reason" class="textarea textarea-bordered textarea-warning" rows="3"
+                        placeholder="Please provide a detailed explanation for returning this transaction..."></textarea>
                 </div>
 
                 <button type="submit"

@@ -7,8 +7,8 @@
             <p class="text-gray-600">{{ $transaction->workflow->transaction_name ?? 'Unknown Workflow' }}</p>
         </div>
         <div class="flex gap-2">
-            <x-status-badge 
-                :status="$transaction->transaction_status" 
+            <x-status-badge
+                :status="$transaction->transaction_status"
                 :labels="[
                     'draft' => 'Draft',
                     'in_progress' => 'In Progress',
@@ -22,8 +22,8 @@
                     'cancelled' => 'badge-error'
                 ]"
             />
-            <x-status-badge 
-                :status="$transaction->level_of_urgency" 
+            <x-status-badge
+                :status="$transaction->level_of_urgency"
                 :labels="['normal' => 'Normal', 'urgent' => 'Urgent', 'highly_urgent' => 'Highly Urgent']"
                 :variants="['normal' => 'badge-ghost', 'urgent' => 'badge-warning', 'highly_urgent' => 'badge-error']"
             />
@@ -40,6 +40,21 @@
             <dt class="text-sm text-gray-500">Department</dt>
             <dd class="font-medium">{{ $transaction->department->name ?? 'N/A' }}</dd>
         </div>
+        <div>
+            <dt class="text-sm text-gray-500">Origin Department</dt>
+            <dd class="font-medium">{{ $transaction->originDepartment->name ?? 'N/A' }}</dd>
+        </div>
+        @if($transaction->skip_return_count > 0)
+            <div>
+                <dt class="text-sm text-gray-500">Skip Returns</dt>
+                <dd class="font-medium">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
+                        {{ $transaction->skip_return_count }}x
+                    </span>
+                </dd>
+            </div>
+        @endif
         <div>
             <dt class="text-sm text-gray-500">Created By</dt>
             <dd class="font-medium">{{ $transaction->creator->full_name ?? 'N/A' }}</dd>
@@ -96,7 +111,7 @@
             <h3 class="font-semibold mb-3">Quick Actions</h3>
             <div class="flex flex-wrap gap-2">
                 @foreach($availableActions as $action)
-                    <button type="button" 
+                    <button type="button"
                             class="btn btn-sm {{ $action === 'approve' ? 'btn-success' : ($action === 'reject' ? 'btn-error' : 'btn-ghost') }}"
                             onclick="submitQuickAction('{{ $action }}')">
                         {{ ucfirst($action) }}

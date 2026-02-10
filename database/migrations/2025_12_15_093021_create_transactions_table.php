@@ -38,6 +38,7 @@ return new class extends Migration
             $table->foreignId('requested_by')->nullable()->constrained('users');
             $table->foreignId('requested_by_staff_id')->nullable()->constrained('assign_staff');
 
+
             $table->integer('current_workflow_step')->default(1);
             $table->integer('total_workflow_steps')->default(1);
             $table->timestamp('submitted_at')->useCurrent();
@@ -57,6 +58,8 @@ return new class extends Migration
             $table->index(['overall_processing_status']); // For performance dashboards
             $table->index(['level_of_urgency', 'submitted_at']); // For priority sorting
             $table->index(['origin_department_id', 'department_id']); // For routing reports
+
+            $table->index(['total_processing_minutes', 'overall_processing_status'], 'idx_processing_metrics');
         });
 
         Schema::create('transaction_reviewers', function (Blueprint $table) {
@@ -65,7 +68,7 @@ return new class extends Migration
             $table->foreignId('reviewer_id')->constrained('users');
             $table->foreignId('department_id')->constrained('departments');
             $table->foreignId('requested_by')->required()->constrained('users');
-            $table->enum('status', ['pending', 're_submit', 'return_to_orginator', 'approved', 'cancelled', 'skipped', 'returned', 'return_to_skipped_step'])->default('pending');
+            $table->enum('status', ['pending', 're_submit', 'return_to_orginator', 'approved', 'cancelled', 'returned'])->default('pending');
             $table->enum('approve_type', [
                 'review',
                 'validate',
@@ -96,24 +99,6 @@ return new class extends Migration
             $table->timestamp('original_started_processing_at')->nullable(); // First time reviewer started
             $table->integer('accumulated_processing_minutes')->default(0); // Time spent before any returns
             $table->boolean('has_been_returned')->default(false); // Track if this step was returned
-
-
-            // Skip tracking with categories
-            $table->boolean('was_skipped')->default(false);
-            $table->foreignId('skipped_by')->nullable()->constrained('users');
-            $table->timestamp('skipped_at')->nullable();
-            $table->text('skip_reason')->nullable();
-            $table->enum('skip_category', [
-                'reviewer_unavailable',      // Assigned reviewer is unavailable
-                'emergency_bypass',          // Emergency situation requiring bypass
-                'other'
-            ])->nullable();
-
-            // Return after skip tracking
-            $table->boolean('returned_after_skip')->default(false);
-            $table->timestamp('returned_at')->nullable();
-            $table->foreignId('returned_to_reviewer_id')->nullable()->constrained('transaction_reviewers');
-            $table->integer('returned_to_step')->nullable();
             $table->enum('return_source', [
                         'from_next_step',         // Returned from the next step after skip
                         'from_later_step',        // Returned from a later step (not immediate next)
@@ -154,9 +139,9 @@ return new class extends Migration
             $table->timestamps();
 
             $table->integer('iteration_number')->default(1);
-            $table->text('rejection_reason')->nullable();
+            $table->text('review_return_reason')->nullable();
 
-            $table->enum('rejection_reason_category', [
+            $table->enum('review_return_reason_category', [
                 'incomplete_documents',
                 'incorrect_information',
                 'missing_signatures',
@@ -174,10 +159,6 @@ return new class extends Migration
             $table->index('due_date');
             $table->index('received_status');
             $table->index('processing_time_status');
-            $table->index('was_skipped');
-            $table->index('skip_category');
-            $table->index('returned_after_skip');
-            $table->index('returned_to_step');
             $table->index('return_type');
             $table->index('is_processing_paused');
 

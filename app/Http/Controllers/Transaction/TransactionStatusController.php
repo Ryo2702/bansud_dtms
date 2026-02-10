@@ -207,6 +207,23 @@ class TransactionStatusController extends Controller
             }
 
             if ($nextReviewerUser) {
+                // Find the previous reviewer (the one who approved before the department that returned it)
+                $previousApprovedReviewer = null;
+                $returningStepIndex = $returningDepartmentStep - 1; // Convert to 0-based index
+
+                // Look for the approved reviewer from the step before the returning department
+                if ($returningStepIndex > 0) {
+                    $previousStepIndex = $returningStepIndex - 1;
+                    if (isset($steps[$previousStepIndex])) {
+                        $previousDeptId = $steps[$previousStepIndex]['department_id'];
+                        $previousApprovedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+                            ->where('department_id', $previousDeptId)
+                            ->where('status', 'approved')
+                            ->latest('reviewed_at')
+                            ->first();
+                    }
+                }
+
                 $expectedMinutes = ($returningStep ?? [])['expected_processing_minutes'] ?? 30;
                 $reviewer = TransactionReviewer::create([
                     'transaction_id' => $transaction->id,
@@ -218,7 +235,7 @@ class TransactionStatusController extends Controller
                     'due_date' => $this->calculateReviewerDueDate($transaction, $expectedMinutes),
                     'expected_processing_minutes' => $expectedMinutes,
                     'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
-                    'previous_reviewer_id' => $lastReturnedReviewer->reviewer_id,
+                    'previous_reviewer_id' => $previousApprovedReviewer ? $previousApprovedReviewer->reviewer_id : null,
                 ]);
 
                 // Update transaction to the correct step and department

@@ -13,4 +13,10 @@ class WorkflowHistory extends Model
     public function reviewer() {
         return $this->belongsTo(User::class, 'reviewer_id');
     }
+
+    public function workflowStep() {
+        return $this->belongsTo(WorkflowStep::class, 'workflow_step_id');
+    }
+
+
 }

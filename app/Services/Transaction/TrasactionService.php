@@ -484,6 +484,7 @@ class TrasactionService
             $query->where('department_id', $departmentId);
         }
 
+        // Use composite index for processing metrics
         return [
             'total' => (clone $query)->count(),
             'in_progress' => (clone $query)->inProgress()->count(),
@@ -492,6 +493,34 @@ class TrasactionService
             'urgent' => (clone $query)->where('level_of_urgency', '!=', 'normal')->count(),
             'on_time' => (clone $query)->onTime()->count(),
             'overdue_processing' => (clone $query)->overdueProcessing()->count(),
+            // Additional metrics using the composite index
+            'avg_processing_minutes' => (clone $query)->completed()->avg('total_processing_minutes') ?? 0,
+            'total_processing_minutes' => (clone $query)->completed()->sum('total_processing_minutes') ?? 0,
+        ];
+    }
+
+    /**
+     * Get processing performance breakdown (uses composite index)
+     */
+    public function getProcessingPerformanceBreakdown($departmentId = null)
+    {
+        $query = Transaction::query();
+
+        if ($departmentId) {
+            $query->where('department_id', $departmentId);
+        }
+
+        return [
+            'on_time' => [
+                'count' => (clone $query)->onTime()->count(),
+                'avg_minutes' => (clone $query)->onTime()->avg('total_processing_minutes') ?? 0,
+                'total_minutes' => (clone $query)->onTime()->sum('total_processing_minutes') ?? 0,
+            ],
+            'overdue' => [
+                'count' => (clone $query)->overdueProcessing()->count(),
+                'avg_minutes' => (clone $query)->overdueProcessing()->avg('total_processing_minutes') ?? 0,
+                'total_minutes' => (clone $query)->overdueProcessing()->sum('total_processing_minutes') ?? 0,
+            ],
         ];
     }
 }

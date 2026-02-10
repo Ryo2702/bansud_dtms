@@ -35,16 +35,6 @@ class TransactionReviewer extends Model
         'original_started_processing_at',
         'accumulated_processing_minutes',
         'has_been_returned',
-        'was_skipped',
-        'skipped_by',
-        'skipped_at',
-        'skip_reason',
-        'skip_category',
-        'returned_after_skip',
-        'returned_at',
-        'returned_to_reviewer_id',
-        'returned_to_step',
-        'return_source',
         'return_approved_by',
         'return_reason',
         'return_type',
@@ -69,8 +59,6 @@ class TransactionReviewer extends Model
         'started_processing_at' => 'datetime',
         'action_taken_at' => 'datetime',
         'original_started_processing_at' => 'datetime',
-        'skipped_at' => 'datetime',
-        'returned_at' => 'datetime',
         'post_completion_requested_at' => 'datetime',
         'processing_paused_at' => 'datetime',
         'processing_resumed_at' => 'datetime',
@@ -80,10 +68,7 @@ class TransactionReviewer extends Model
         'accumulated_processing_minutes' => 'integer',
         'total_paused_minutes' => 'integer',
         'pause_count' => 'integer',
-        'returned_to_step' => 'integer',
         'is_overdue' => 'boolean',
-        'was_skipped' => 'boolean',
-        'returned_after_skip' => 'boolean',
         'is_post_completion_return' => 'boolean',
         'is_processing_paused' => 'boolean',
         'has_been_returned' => 'boolean',
@@ -118,16 +103,6 @@ class TransactionReviewer extends Model
     public function receivedByStaff(): BelongsTo
     {
         return $this->belongsTo(AssignStaff::class, 'received_by_staff_id');
-    }
-
-    public function returnedToReviewer(): BelongsTo
-    {
-        return $this->belongsTo(TransactionReviewer::class, 'returned_to_reviewer_id');
-    }
-
-    public function skippedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'skipped_by');
     }
 
     public function returnApprovedBy(): BelongsTo
@@ -334,57 +309,6 @@ class TransactionReviewer extends Model
     }
 
     /**
-     * Check if this review was skipped
-     */
-    public function isSkipped(): bool
-    {
-        return $this->was_skipped === true || $this->status === 'skipped';
-    }
-
-    /**
-     * Get skip category label
-     */
-    public function getSkipCategoryLabel(): string
-    {
-        return match($this->skip_category) {
-            'urgent_priority' => 'Urgent Priority',
-            'reviewer_unavailable' => 'Reviewer Unavailable',
-            'not_applicable' => 'Not Applicable',
-            'emergency_bypass' => 'Emergency Bypass',
-            'delegated_authority' => 'Delegated Authority',
-            'technical_issue' => 'Technical Issue',
-            'pre_approved' => 'Pre-approved',
-            'duplicate_review' => 'Duplicate Review',
-            'temporary_skip' => 'Temporary Skip',
-            'other' => 'Other',
-            default => 'N/A'
-        };
-    }
-
-    /**
-     * Get skip category badge class
-     */
-    public function getSkipCategoryBadgeClass(): string
-    {
-        return match($this->skip_category) {
-            'urgent_priority', 'emergency_bypass' => 'badge-error',
-            'reviewer_unavailable', 'technical_issue' => 'badge-warning',
-            'not_applicable', 'duplicate_review' => 'badge-info',
-            'pre_approved', 'delegated_authority' => 'badge-success',
-            'temporary_skip' => 'badge-primary',
-            default => 'badge-ghost'
-        };
-    }
-
-    /**
-     * Check if this step was returned to after being skipped
-     */
-    public function wasReturnedAfterSkip(): bool
-    {
-        return $this->returned_after_skip === true;
-    }
-
-    /**
      * Pause processing timer
      * @deprecated Use ProcessingTimeService->pauseProcessing() instead
      */
@@ -459,7 +383,6 @@ class TransactionReviewer extends Model
             'return_to_previous' => 'Return to Previous Step',
             'return_to_specific_step' => 'Return to Specific Step',
             'return_to_originator' => 'Return to Originator',
-            'return_to_skipped_step' => 'Return to Skipped Step',
             default => 'N/A'
         };
     }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use \App\Services\TimeCalculationService;
 
 class Workflow extends Model
 {
@@ -22,16 +23,8 @@ class Workflow extends Model
         'excluded_dates',
         'allow_return_to_originator',
         'allow_return_to_specific_step',
-        'allow_return_to_skipped_step',
         'max_return_count',
         'return_rules',
-        'allow_step_skipping',
-        'skippable_steps',
-        'skip_conditions',
-        'require_skip_approval',
-        'skip_approval_roles',
-        'allow_post_completion_return_to_skipped',
-        'post_completion_return_roles',
         'is_custom_workflow',
         'created_by_head_id',
         'status',
@@ -49,16 +42,8 @@ class Workflow extends Model
         'excluded_dates' => 'array',
         'allow_return_to_originator' => 'boolean',
         'allow_return_to_specific_step' => 'boolean',
-        'allow_return_to_skipped_step' => 'boolean',
         'max_return_count' => 'integer',
         'return_rules' => 'array',
-        'allow_step_skipping' => 'boolean',
-        'skippable_steps' => 'array',
-        'skip_conditions' => 'array',
-        'require_skip_approval' => 'boolean',
-        'skip_approval_roles' => 'array',
-        'allow_post_completion_return_to_skipped' => 'boolean',
-        'post_completion_return_roles' => 'array',
         'is_custom_workflow' => 'boolean',
         'status' => 'boolean',
         'is_archived' => 'boolean'
@@ -145,7 +130,6 @@ class Workflow extends Model
                     'notes' => $step->description,
                     'expected_processing_minutes' => $step->expected_processing_minutes ?? 30,
                     'document_tags' => $step->required_documents ?? [],
-                    'is_skippable' => $step->is_skippable,
                     'is_required' => $step->is_required,
                     'approval_type' => $step->approval_type,
                     'require_remarks' => $step->require_remarks,
@@ -308,60 +292,7 @@ class Workflow extends Model
         }
         $this->documentTags()->sync($syncData);
     }
-
-    /**
-     * Check if step skipping is allowed for this workflow
-     */
-    public function allowsSkipping(): bool
-    {
-        return $this->allow_step_skipping === true;
-    }
-
-    /**
-     * Check if a specific step can be skipped
-     */
-    public function canSkipStep(int $stepNumber): bool
-    {
-        if (!$this->allowsSkipping()) {
-            return false;
-        }
-
-        $skippableSteps = $this->skippable_steps ?? [];
-        return in_array($stepNumber, $skippableSteps);
-    }
-
-    /**
-     * Get skip conditions for a specific step
-     */
-    public function getSkipConditions(int $stepNumber): ?array
-    {
-        $conditions = $this->skip_conditions ?? [];
-        $stepKey = "step_{$stepNumber}";
-
-        return $conditions[$stepKey] ?? null;
-    }
-
-    /**
-     * Check if skip conditions are met for a step
-     */
-    public function canSkipStepWithConditions(int $stepNumber, array $context = []): bool
-    {
-        if (!$this->canSkipStep($stepNumber)) {
-            return false;
-        }
-
-        $conditions = $this->getSkipConditions($stepNumber);
-        if (!$conditions) {
-            return true; // No conditions means can skip
-        }
-
-        // Check urgency condition
-        if (isset($conditions['allowed_urgency'])) {
-            $urgency = $context['urgency'] ?? 'normal';
-            if (!in_array($urgency, $conditions['allowed_urgency'])) {
-                return false;
-            }
-        }
+}
 
         // Check authority level
         if (isset($conditions['min_authority_level'])) {
@@ -442,7 +373,7 @@ class Workflow extends Model
 
         // Merge with default holidays if using business days
         if ($this->useBusinessDays()) {
-            $defaultHolidays = \App\Services\TimeCalculationService::getDefaultHolidays();
+            $defaultHolidays = TimeCalculationService::getDefaultHolidays();
             $excludedDates = array_unique(array_merge($excludedDates, $defaultHolidays));
         }
 
@@ -454,7 +385,7 @@ class Workflow extends Model
      */
     public function calculateProcessingMinutes(\Carbon\Carbon $startTime, \Carbon\Carbon $endTime): int
     {
-        return \App\Services\TimeCalculationService::calculateMinutes(
+        return TimeCalculationService::calculateMinutes(
             $startTime,
             $endTime,
             $this->getTimeCalculationMethod(),
@@ -469,7 +400,7 @@ class Workflow extends Model
      */
     public function calculateExpectedCompletionTime(int $expectedMinutes): \Carbon\Carbon
     {
-        return \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+        return TimeCalculationService::calculateExpectedCompletionTime(
             $expectedMinutes,
             $this->getTimeCalculationMethod(),
             $this->getExcludedDates(),

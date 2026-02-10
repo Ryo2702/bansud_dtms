@@ -50,14 +50,6 @@
         <div class="font-medium text-sm">
             {{ $transaction->workflow->transaction_name ?? ($transaction->transactionType->name ?? 'N/A') }}
         </div>
-        @if($transaction->workflow && $transaction->workflow->allow_step_skipping)
-            <div class="mt-1">
-                <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
-                    <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
-                    Step Skip
-                </span>
-            </div>
-        @endif
     </td>
 
     {{-- Classification --}}

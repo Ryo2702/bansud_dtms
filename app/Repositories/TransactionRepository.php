@@ -150,6 +150,42 @@ class TransactionRepository
     }
 
     /**
+     * Get processing metrics statistics (uses composite index)
+     */
+    public function getProcessingMetrics(User $user, string $view = 'created'): array
+    {
+        $baseQuery = $this->getBaseQueryForUser($user, $view);
+
+        return [
+            'on_time' => $baseQuery->clone()->onTime()->count(),
+            'overdue_processing' => $baseQuery->clone()->overdueProcessing()->count(),
+            'avg_processing_minutes' => $baseQuery->clone()
+                ->where('transaction_status', 'completed')
+                ->avg('total_processing_minutes') ?? 0,
+            'total_processing_minutes' => $baseQuery->clone()
+                ->where('transaction_status', 'completed')
+                ->sum('total_processing_minutes') ?? 0,
+        ];
+    }
+
+    /**
+     * Get top transactions by processing time (uses composite index)
+     */
+    public function getTopByProcessingTime(int $limit = 10, string $status = null)
+    {
+        $query = Transaction::query()
+            ->with(['workflow', 'transactionType', 'department', 'originDepartment']);
+
+        if ($status) {
+            $query->where('overall_processing_status', $status);
+        }
+
+        return $query->orderByProcessingMetrics('desc')
+                     ->limit($limit)
+                     ->get();
+    }
+
+    /**
      * Get transactions with filters and pagination
      */
     public function getFilteredTransactions(

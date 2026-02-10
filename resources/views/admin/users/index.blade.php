@@ -6,7 +6,7 @@
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-3xl font-bold">Heads Account</h1>
         <button onclick="openCreateModal()" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-150">
-            <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add New User
+            <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add Department Head
         </button>
     </div>
 
@@ -195,7 +195,7 @@
 </x-modal>
 
 <!-- Create User Modal -->
-<x-modal id="createUserModal" title="Create New User" size="lg">
+<x-modal id="createUserModal" title="Create Department Head" size="lg">
     <form method="POST" action="{{ route('admin.users.store') }}" enctype="multipart/form-data">
         @csrf
 

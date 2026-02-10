@@ -199,6 +199,27 @@ class Transaction extends Model
         return $query->where('overall_processing_status', 'overdue');
     }
 
+    /**
+     * Scope to order by processing metrics (uses composite index)
+     * Efficient ordering by total_processing_minutes and overall_processing_status
+     */
+    public function scopeOrderByProcessingMetrics($query, $direction = 'asc') {
+        return $query->orderBy('total_processing_minutes', $direction)
+                     ->orderBy('overall_processing_status', $direction);
+    }
+
+    /**
+     * Scope to filter and order by processing performance
+     * Uses composite index for efficient querying
+     */
+    public function scopeByProcessingPerformance($query, $status = null, $direction = 'desc') {
+        if ($status) {
+            $query->where('overall_processing_status', $status);
+        }
+        return $query->orderBy('total_processing_minutes', $direction)
+                     ->orderBy('overall_processing_status', $direction);
+    }
+
     // State helpers
     public function isCompleted(): bool
     {

@@ -13,11 +13,9 @@ class WorkflowStep extends Model
         'department_id',
         'description',
         'expected_processing_minutes',
-        'is_skippable',
         'is_required',
         'can_return_from_here',
         'allowed_return_destinations',
-        'allow_return_after_skip',
         'allow_return_after_completion',
         'approval_type',
         'require_remarks',
@@ -27,11 +25,9 @@ class WorkflowStep extends Model
     protected $casts = [
         'step_number' => 'integer',
         'expected_processing_minutes' => 'integer',
-        'is_skippable' => 'boolean',
         'is_required' => 'boolean',
         'can_return_from_here' => 'boolean',
         'allowed_return_destinations' => 'array',
-        'allow_return_after_skip' => 'boolean',
         'allow_return_after_completion' => 'boolean',
         'require_remarks' => 'boolean',
         'required_documents' => 'array',
@@ -85,14 +81,6 @@ class WorkflowStep extends Model
     }
 
     /**
-     * Check if this step can be skipped
-     */
-    public function canBeSkipped(): bool
-    {
-        return $this->is_skippable && !$this->is_required;
-    }
-
-    /**
      * Check if remarks are required for this step
      */
     public function requiresRemarks(): bool
@@ -143,13 +131,5 @@ class WorkflowStep extends Model
     public function scopeRequired($query)
     {
         return $query->where('is_required', true);
-    }
-
-    /**
-     * Scope to get skippable steps
-     */
-    public function scopeSkippable($query)
-    {
-        return $query->where('is_skippable', true);
     }
 }

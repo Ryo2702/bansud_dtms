@@ -42,9 +42,15 @@ class ApproveReviewAction
             'approve_type' => $data['approve_type'],
             'reviewed_at' => system_now(),
             'remarks' => $data['remarks'] ?? null,
+            'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
         ]);
 
         $transaction = $reviewer->transaction;
+
+        // Check if this is a post-completion return (reviewing a previously skipped step)
+        if ($reviewer->is_post_completion_return) {
+            return $this->handlePostCompletionReturnApproval($transaction, $reviewer, $user);
+        }
 
         // Update transaction's overall processing status
         $this->processingTimeService->updateTransactionProcessingTime($transaction);
@@ -196,6 +202,40 @@ class ApproveReviewAction
                 'department_id' => $nextDepartmentId,
             ]);
         }
+    }
+
+    /**
+     * Handle approval of a post-completion return review
+     * After reviewing skipped step, return back to origin department
+     */
+    protected function handlePostCompletionReturnApproval(
+        Transaction $transaction,
+        TransactionReviewer $reviewer,
+        User $user
+    ): array {
+        // Mark this reviewer as completed
+        $reviewer->update([
+            'status' => 'approved',
+            'reviewed_at' => system_now(),
+        ]);
+
+        // Return transaction back to origin department with completed status
+        $transaction->update([
+            'transaction_status' => 'completed',
+            'receiving_status' => 'pending',
+            'department_id' => $transaction->origin_department_id,
+            'current_state' => 'completed',
+            'completed_at' => system_now(),
+        ]);
+
+        // Notify origin department that skipped review is complete
+        NotificationHelper::notifyTransactionCompleted($transaction);
+
+        return [
+            'is_last_step' => true,
+            'transaction' => $transaction,
+            'returned_to_origin' => true,
+        ];
     }
 
 }

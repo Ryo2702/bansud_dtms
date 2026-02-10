@@ -152,11 +152,17 @@ function initializeReturnForm() {
     returnTypeRadios.forEach(radio => {
         radio.addEventListener('change', function() {
             if (this.value === 'origin') {
+                // Show and require action type field for origin returns
                 actionTypeField.style.display = 'block';
-                actionTypeField.querySelector('select').setAttribute('required', 'required');
+                const selectField = actionTypeField.querySelector('select');
+                selectField.setAttribute('required', 'required');
+                selectField.value = ''; // Reset selection
             } else {
+                // Hide and don't require action type for previous step returns
                 actionTypeField.style.display = 'none';
-                actionTypeField.querySelector('select').removeAttribute('required');
+                const selectField = actionTypeField.querySelector('select');
+                selectField.removeAttribute('required');
+                selectField.value = ''; // Clear selection
             }
         });
     });
@@ -202,14 +208,14 @@ function initializeReturnForm() {
             const categoryInput = document.createElement('input');
             categoryInput.type = 'hidden';
             categoryInput.name = 'return_reason_category';
-            categoryInput.value = formData.get('reason_category');
+            categoryInput.value = formData.get('return_reason_category');
             previousForm.appendChild(categoryInput);
 
             // Add return_reason
             const reasonInput = document.createElement('input');
             reasonInput.type = 'hidden';
             reasonInput.name = 'return_reason';
-            reasonInput.value = formData.get('reason');
+            reasonInput.value = formData.get('return_reason');
             previousForm.appendChild(reasonInput);
 
             if (confirm(confirmMessage)) {
@@ -222,7 +228,15 @@ function initializeReturnForm() {
         } else {
             // Return to origin
             actionUrl = returnForm.dataset.returnOriginUrl;
-            confirmMessage = 'Are you sure you want to RETURN this transaction to origin? The submitter will be notified.';
+
+            // Validate approve_type is selected
+            const approveType = formData.get('approve_type');
+            if (!approveType) {
+                alert('Please select a return action (Return for Minor Revisions or Return for Complete Resubmission).');
+                return;
+            }
+
+            confirmMessage = 'Are you sure you want to RETURN this transaction to the original submitter? They will be notified and must resubmit.';
 
             // Create a new form with the correct field names
             const originForm = document.createElement('form');
@@ -247,14 +261,14 @@ function initializeReturnForm() {
             const categoryInput = document.createElement('input');
             categoryInput.type = 'hidden';
             categoryInput.name = 'return_reason_category';
-            categoryInput.value = formData.get('reason_category');
+            categoryInput.value = formData.get('return_reason_category');
             originForm.appendChild(categoryInput);
 
             // Add return_reason
             const reasonInput = document.createElement('input');
             reasonInput.type = 'hidden';
             reasonInput.name = 'return_reason';
-            reasonInput.value = formData.get('reason');
+            reasonInput.value = formData.get('return_reason');
             originForm.appendChild(reasonInput);
 
             if (confirm(confirmMessage)) {

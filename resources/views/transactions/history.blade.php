@@ -234,19 +234,6 @@
                                             <td>{{ $reviewer->reviewer->full_name ?? 'Unknown' }}</td>
                                             <td>{{ $reviewer->department->name ?? 'N/A' }}</td>
                                             <td>
-                                                @if($reviewer->isSkipped())
-                                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold {{ $reviewer->getSkipCategoryBadgeClass() }}">
-                                                        <i data-lucide="skip-forward" class="w-3 h-3 mr-1"></i>
-                                                        Skipped
-                                                    </span>
-                                                    @if($reviewer->skip_category)
-                                                        <div class="text-xs text-gray-500 mt-1">
-                                                            {{ $reviewer->getSkipCategoryLabel() }}
-                                                        </div>
-                                                    @endif
-                                                @else
-                                                    <x-status-badge
-                                                        :status="$reviewer->status"
                                                         :labels="['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 're_submit' => 'Returned']"
                                                         :variants="['pending' => 'badge-warning', 'approved' => 'badge-success', 'rejected' => 'badge-error', 're_submit' => 'badge-error']"
                                                     />

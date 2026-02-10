@@ -51,7 +51,7 @@
                         <a href="{{ route('admin.users.index') }}"
                             class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.users') ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="users" class="w-5 h-5"></i>
-                            <span>Heads</span>
+                            <span>Department Heads</span>
                         </a>
                     </li>
 
@@ -78,17 +78,8 @@
                         <a href="{{ route('admin.workflows.index') }}"
                             class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows') && !Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="file-type" class="w-5 h-5"></i>
-                            <span>Transaction</span>
+                            <span>Transaction Workflow</span>
                         </a>
-                    </li>
-
-                    <li class="mb-1">
-                        <a href="{{ route('admin.document-tags.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.document-tags') ? 'active' : '' }} bg-white shadow-md">
-                            <i data-lucide="file-type" class="w-5 h-5"></i>
-                            <span>Documents</span>
-                        </a>
-
                     </li>
 
                     <li class="px-3 pt-4 pb-2">
@@ -187,7 +178,7 @@
                         <a href="{{ route('transactions.create') }}"
                             class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'transactions.create' ? 'active' : '' }} bg-white shadow-md">
                             <i data-lucide="file-text" class="w-5 h-5"></i>
-                            <span>Create Documents</span>
+                            <span>Create Document Transactions</span>
                         </a>
                     </li>
 

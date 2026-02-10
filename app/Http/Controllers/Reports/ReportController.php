@@ -108,9 +108,19 @@ class ReportController extends Controller
             // Apply filters
             $query = $this->applyFilters($query, $filters, false);
 
+            // Apply processing status filter using composite index
+            if (!empty($filters['process_status'])) {
+                if ($filters['process_status'] === 'on_time') {
+                    $query->onTime();
+                } elseif ($filters['process_status'] === 'overdue') {
+                    $query->overdueProcessing();
+                }
+            }
+
             $timeMethod = $filters['time_method'] ?? 'office_days';
 
-            $transactions = $query->orderBy('created_at', 'desc')
+            // Use composite index for efficient ordering
+            $transactions = $query->orderByProcessingMetrics('desc')
                 ->limit(100)
                 ->get()
                 ->map(function ($tx) use ($timeMethod) {
@@ -139,6 +149,9 @@ class ReportController extends Controller
                     // Calculate processing time using selected method
                     $processingTime = $this->calculateOverallProcessingTimeWithMethod($tx, $timeMethod);
 
+                    // Get iteration number
+                    $iterationNumber = $tx->revision_number ?: 1;
+
                     return [
                         'id' => $tx->id,
                         'transaction_code' => $tx->transaction_code,
@@ -153,6 +166,8 @@ class ReportController extends Controller
                         'is_beyond_time' => $isBeyondTime,
                         'created_at' => $tx->created_at?->format('M d, Y H:i'),
                         'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
+                        'iteration_number' => $iterationNumber,
+                        'resubmission_count' => $iterationNumber > 1 ? ($iterationNumber - 1) : 0,
                     ];
                 });
 
@@ -263,6 +278,9 @@ class ReportController extends Controller
                     // Calculate processing time using selected method
                     $processingTime = $this->calculateOverallProcessingTimeWithMethod($review->transaction, $timeMethod);
 
+                    // Get iteration number
+                    $iterationNumber = $review->iteration_number ?: ($review->transaction?->revision_number ?: 1);
+
                     return [
                         'id' => $review->id,
                         'transaction_code' => $review->transaction?->transaction_code,
@@ -281,6 +299,8 @@ class ReportController extends Controller
                             : $review->transaction?->creator?->name,
                         'created_at' => $review->created_at?->format('M d, Y H:i'),
                         'reviewed_at' => $review->reviewed_at?->format('M d, Y H:i'),
+                        'iteration_number' => $iterationNumber,
+                        'resubmission_count' => $iterationNumber > 1 ? ($iterationNumber - 1) : 0,
                     ];
                 });
 
@@ -439,6 +459,9 @@ class ReportController extends Controller
                     // Calculate processing time using selected method
                     $processingTime = $this->calculateOverallProcessingTimeWithMethod($tx, $timeMethod);
 
+                    // Get iteration number
+                    $iterationNumber = $tx->revision_number ?: 1;
+
                     return [
                         'id' => $tx->id,
                         'transaction_code' => $tx->transaction_code,
@@ -453,6 +476,8 @@ class ReportController extends Controller
                         'is_beyond_time' => $isBeyondTime,
                         'created_at' => $tx->created_at?->format('M d, Y H:i'),
                         'updated_at' => $tx->updated_at?->format('M d, Y H:i'),
+                        'iteration_number' => $iterationNumber,
+                        'resubmission_count' => $iterationNumber > 1 ? ($iterationNumber - 1) : 0,
                     ];
                 });
 
@@ -554,6 +579,9 @@ class ReportController extends Controller
                     // Calculate processing time using selected method
                     $processingTime = $this->calculateOverallProcessingTimeWithMethod($review->transaction, $timeMethod);
 
+                    // Get iteration number
+                    $iterationNumber = $review->iteration_number ?: ($review->transaction?->revision_number ?: 1);
+
                     return [
                         'id' => $review->id,
                         'transaction_code' => $review->transaction?->transaction_code,
@@ -572,6 +600,8 @@ class ReportController extends Controller
                             : $review->transaction?->creator?->name,
                         'created_at' => $review->created_at?->format('M d, Y H:i'),
                         'reviewed_at' => $review->reviewed_at?->format('M d, Y H:i'),
+                        'iteration_number' => $iterationNumber,
+                        'resubmission_count' => $iterationNumber > 1 ? ($iterationNumber - 1) : 0,
                     ];
                 });
 
@@ -1558,5 +1588,51 @@ class ReportController extends Controller
                 'status' => $status,
             ];
         })->filter()->values();
+    }
+
+    /**
+     * Get processing metrics summary (uses composite index for efficiency)
+     */
+    protected function getProcessingMetricsSummary($filters = [])
+    {
+        $query = Transaction::query();
+
+        // Apply filters
+        if (!empty($filters['transaction_type_id'])) {
+            $query->whereHas('workflow', function ($q) use ($filters) {
+                $q->where('transaction_type_id', $filters['transaction_type_id']);
+            });
+        }
+
+        if (!empty($filters['department_id'])) {
+            $query->where('department_id', $filters['department_id']);
+        }
+
+        if (!empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+
+        if (!empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+
+        // Use composite index for efficient aggregation
+        return [
+            'on_time' => [
+                'count' => (clone $query)->onTime()->count(),
+                'avg_minutes' => (clone $query)->onTime()->avg('total_processing_minutes') ?? 0,
+                'total_minutes' => (clone $query)->onTime()->sum('total_processing_minutes') ?? 0,
+            ],
+            'overdue' => [
+                'count' => (clone $query)->overdueProcessing()->count(),
+                'avg_minutes' => (clone $query)->overdueProcessing()->avg('total_processing_minutes') ?? 0,
+                'total_minutes' => (clone $query)->overdueProcessing()->sum('total_processing_minutes') ?? 0,
+            ],
+            'overall' => [
+                'total_count' => (clone $query)->count(),
+                'avg_minutes' => (clone $query)->avg('total_processing_minutes') ?? 0,
+                'total_minutes' => (clone $query)->sum('total_processing_minutes') ?? 0,
+            ],
+        ];
     }
 }

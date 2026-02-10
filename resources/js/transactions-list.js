@@ -19,6 +19,44 @@ window.openConfirmReceiveModal = function(transactionId, transactionCode) {
 };
 
 /**
+ * Confirm reviewer received resubmission
+ */
+window.confirmReviewerReceived = function(transactionId, transactionCode) {
+    if (!confirm(`Confirm that you have received the resubmitted transaction ${transactionCode}?`)) {
+        return;
+    }
+
+    fetch(`/transactions/${transactionId}/confirm-reviewer-received`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showReminderToast('Receipt Confirmed', `You have confirmed receipt of ${transactionCode}`, 'success');
+            setTimeout(() => window.location.reload(), 1500);
+        } else {
+            showReminderToast('Error', data.message || 'Failed to confirm receipt', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error confirming receipt:', error);
+        showReminderToast('Error', 'An error occurred while confirming receipt', 'error');
+    });
+};
+
+/**
+ * Open review modal for resubmission
+ */
+window.openReviewModal = function(transactionId, transactionCode) {
+    window.location.href = `/transactions/${transactionId}`;
+};
+
+/**
  * Open reminder modal
  */
 window.openReminderModal = function(transactionId, transactionCode, isOverdueAndReceived, isNotReceived) {

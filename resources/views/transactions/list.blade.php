@@ -96,6 +96,7 @@
 
     {{-- Modals --}}
     <x-transactions.confirm-receive-modal />
+    <x-transactions.return-to-skipped-modal />
     <x-transactions.reminder-modal />
 @endsection
 

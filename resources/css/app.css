@@ -152,6 +152,51 @@
     color: white;
 }
 
+/* Message Dropdown Styles */
+.message-bell-btn:hover {
+    background-color: rgba(39, 84, 138, 0.1);
+}
+
+.message-bell-icon {
+    color: var(--dtms-primary);
+}
+
+.message-dropdown {
+    border: 2px solid #3b82f6;
+}
+
+.message-dropdown-header {
+    border-bottom: 2px solid #3b82f6;
+}
+
+.message-dropdown-list {
+    border-color: rgba(59, 130, 246, 0.2);
+}
+
+.message-dropdown-footer {
+    border-top: 2px solid #3b82f6;
+}
+
+.message-mark-read-btn {
+    color: #3b82f6;
+    background-color: white;
+    border: 1px solid #3b82f6;
+    transition: all 0.2s ease;
+}
+
+.message-mark-read-btn:hover {
+    background-color: #3b82f6;
+    color: white;
+}
+
+.message-item {
+    transition: all 0.2s ease;
+}
+
+.message-item:hover {
+    transform: translateX(4px);
+}
+
 
 /* Base Styles */
 body {

@@ -106,23 +106,30 @@
                 }
 
                 // Calculate time status for color coding
-                // Green: On-time (before deadline)
-                // Red: Overdue (past deadline)
+                // Green: On-time (before or at deadline)
+                // Red: Overdue (past deadline / beyond process time)
                 // Gray: Pending (not started yet)
                 $timeStatus = 'pending'; // gray - default for pending steps
                 $processingMinutes = $step['expected_processing_time'] ?? 0;
+                $actualProcessingMinutes = 0;
+                $totalProcessTime = 0;
 
                 if (!$isOrigin && $processingMinutes > 0) {
                     if ($isCompleted && isset($step['completed_at']) && isset($step['started_at'])) {
-                        // Step is completed/approved
+                        // Step is completed/approved - calculate actual time taken
                         $stepStart = \Carbon\Carbon::parse($step['started_at']);
                         $stepDeadline = $stepStart->copy()->addMinutes($processingMinutes);
                         $completedAt = \Carbon\Carbon::parse($step['completed_at']);
 
+                        // Calculate actual processing time (in minutes)
+                        $actualProcessingMinutes = $stepStart->diffInMinutes($completedAt);
+                        $totalProcessTime = $processingMinutes; // Expected processing time
+
+                        // Red if beyond process time, Green if on time
                         if ($completedAt->lte($stepDeadline)) {
                             $timeStatus = 'on-time'; // green - completed before/on deadline
                         } else {
-                            $timeStatus = 'overdue'; // red - completed after deadline
+                            $timeStatus = 'overdue'; // red - beyond process time
                         }
                     } elseif ($isCurrent && isset($step['started_at'])) {
                         // Step is still in progress (not approved yet)
@@ -130,10 +137,15 @@
                         $stepDeadline = $stepStart->copy()->addMinutes($processingMinutes);
                         $now = now();
 
+                        // Calculate actual time elapsed so far
+                        $actualProcessingMinutes = $stepStart->diffInMinutes($now);
+                        $totalProcessTime = $processingMinutes; // Expected processing time
+
+                        // Red if beyond process time, Green if still on time
                         if ($now->lte($stepDeadline)) {
                             $timeStatus = 'on-time'; // green - still before/on deadline
                         } else {
-                            $timeStatus = 'overdue'; // red - past deadline
+                            $timeStatus = 'overdue'; // red - beyond process time
                         }
                     } elseif ($isCurrent && !isset($step['started_at'])) {
                         // Current but not started yet (not received)
@@ -141,18 +153,18 @@
                     }
                 }
 
-                // Border color based on time status
+                // Border color based on time status (Red if beyond process time, Green if on time)
                 $borderColor = match($timeStatus) {
-                    'on-time' => 'border-green-500',
-                    'overdue' => 'border-red-500',
+                    'on-time' => 'border-green-600',
+                    'overdue' => 'border-red-600',
                     default => 'border-gray-300'
                 };
 
-                // Status flag color
+                // Status flag color (Red if beyond process time, Green if on time)
                 $flagColor = match($timeStatus) {
-                    'on-time' => 'bg-green-500',
-                    'overdue' => 'bg-red-500',
-                    default => 'bg-gray-300'
+                    'on-time' => 'bg-green-600',
+                    'overdue' => 'bg-red-600',
+                    default => 'bg-gray-400'
                 };
 
                 $stepNumber = $index + 1;
@@ -212,6 +224,13 @@
                                 <i data-lucide="fast-forward" class="w-3 h-3"></i>
                                 Skipped
                             </div>
+                            {{-- Show resubmission iteration if exists --}}
+                            @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
+                                <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
+                                    <i data-lucide="repeat" class="w-3 h-3"></i>
+                                    Resubmission #{{ $step['iteration_number'] - 1 }}
+                                </div>
+                            @endif
                         @elseif($isCompleted)
                             <div class="text-xs text-green-600 mt-1 font-medium flex items-center justify-center gap-1">
                                 <i data-lucide="check-circle-2" class="w-3 h-3"></i>
@@ -241,11 +260,25 @@
                                 <i data-lucide="corner-down-left" class="w-3 h-3"></i>
                                 Returned
                             </div>
+                            {{-- Show resubmission iteration if exists --}}
+                            @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
+                                <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
+                                    <i data-lucide="repeat" class="w-3 h-3"></i>
+                                    Resubmission #{{ $step['iteration_number'] - 1 }}
+                                </div>
+                            @endif
                         @else
                             <div class="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1">
                                 <i data-lucide="circle-dashed" class="w-3 h-3"></i>
                                 Pending
                             </div>
+                            {{-- Show resubmission iteration if exists --}}
+                            @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
+                                <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
+                                    <i data-lucide="repeat" class="w-3 h-3"></i>
+                                    Resubmission #{{ $step['iteration_number'] - 1 }}
+                                </div>
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -342,11 +375,11 @@
                         <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
                             <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                                 <i data-lucide="timer" class="w-4 h-4 text-blue-600"></i>
-                                Processing Time
+                                Processing Time Metrics
                             </h4>
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <dt class="text-xs text-gray-500 mb-1">Process Time</dt>
+                                    <dt class="text-xs text-gray-500 mb-1">Expected Process Time</dt>
                                     <dd class="text-sm font-medium text-gray-900">
                                         @php
                                             $days = (int) floor($processingMinutes / (24 * 60));
@@ -366,6 +399,30 @@
                                         @endif
                                     </dd>
                                 </div>
+                                @if($actualProcessingMinutes > 0)
+                                <div>
+                                    <dt class="text-xs text-gray-500 mb-1">Actual Transaction Time</dt>
+                                    <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-red-600' : 'text-green-600' }}">
+                                        @php
+                                            $actualDays = (int) floor($actualProcessingMinutes / (24 * 60));
+                                            $actualHours = (int) floor(($actualProcessingMinutes % (24 * 60)) / 60);
+                                            $actualMins = (int) ($actualProcessingMinutes % 60);
+                                        @endphp
+                                        @if($actualDays > 0)
+                                            {{ $actualDays }}d {{ $actualHours }}h {{ $actualMins }}m
+                                        @elseif($actualHours > 0)
+                                            {{ $actualHours }}h {{ $actualMins }}m
+                                        @else
+                                            {{ $actualMins }}m
+                                        @endif
+                                        @if($isCompleted)
+                                            <span class="text-xs ml-1">
+                                                ({{ $timeStatus === 'overdue' ? 'Beyond Process Time' : 'On Time' }})
+                                            </span>
+                                        @endif
+                                    </dd>
+                                </div>
+                                @endif
                                 @if($isCurrent && isset($step['started_at']) && $processingMinutes > 0)
                                     <div>
                                         <dt class="text-xs text-gray-500 mb-1">Time Remaining</dt>
@@ -580,12 +637,6 @@
                                     </p>
                                 @endif
                             @elseif($isSkipped)
-                                @if(isset($step['skip_category']))
-                                    <div class="mb-2">
-                                        <span class="text-xs font-semibold text-gray-600">Category:</span>
-                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-yellow-200 text-yellow-900 ml-2">
-                                            {{ ucfirst(str_replace('_', ' ', $step['skip_category'])) }}
-                                        </span>
                                     </div>
                                 @endif
                                 @if(isset($step['remarks']))

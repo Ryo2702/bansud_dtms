@@ -50,7 +50,7 @@
         View
     </a>
 
-    @if ($transaction->transaction_status !== 'cancelled')
+    @if ($transaction->transaction_status !== 'cancelled' && !Auth::user()->isAdmin())
         @if (str_starts_with($transaction->current_state, 'returned_to_'))
             <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
                 @csrf
@@ -63,7 +63,27 @@
             </form>
         @endif
 
-        @if ($tab === 'pending_receipt' && $transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending')
+        @if ($currentReviewer && $currentReviewer->received_status === 'pending' && $transaction->transaction_status === 'in_progress' && str_contains($transaction->current_state, 'resubmitted'))
+            <button type="button"
+                    onclick="confirmReviewerReceived('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors"
+                    title="Confirm Received Resubmission">
+                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                Confirm Received
+            </button>
+        @endif
+
+        @if ($currentReviewer && $currentReviewer->received_status === 'received' && $transaction->transaction_status === 'in_progress' && str_contains($transaction->current_state, 'resubmitted'))
+            <button type="button"
+                    onclick="openReviewModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+                    title="Review Resubmission">
+                <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
+                Review
+            </button>
+        @endif
+
+        @if ($transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending' && $transaction->origin_department_id === Auth::user()->department_id)
             <button type="button"
                     onclick="openConfirmReceiveModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
                     class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
@@ -71,16 +91,27 @@
                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                 Confirm Received
             </button>
-        @endif
 
-        @if ($showReminder)
-            <button type="button"
-                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue }}, {{ $reminderType }})"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue === 'true' ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
-                    title="Send Reminder">
-                <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
-                Reminder
-            </button>
+            @if($transaction->hasSkippedSteps() && $transaction->canOriginReturnToSkipped())
+                <button type="button"
+                        onclick="openReturnToSkippedModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                        class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-orange-600 rounded-lg hover:bg-orange-700 transition-colors"
+                        title="Return to Skipped Step">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
+                    Return to Skipped
+                </button>
+            @endif
         @endif
+    @endif
+
+    {{-- Reminder button - Available for both admins and users --}}
+    @if ($transaction->transaction_status !== 'cancelled' && $showReminder)
+        <button type="button"
+                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue }}, {{ $reminderType }})"
+                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue === 'true' ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
+                title="Send Reminder">
+            <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
+            Reminder
+        </button>
     @endif
 </div>

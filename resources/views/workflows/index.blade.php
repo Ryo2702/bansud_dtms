@@ -303,12 +303,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                                 @if ($workflow->useBusinessDays())
                                                     <span class="badge badge-xs badge-outline" title="Business days calculation ({{ $workflow->getBusinessHoursStart() }} - {{ $workflow->getBusinessHoursEnd() }})">
                                                         <i data-lucide="briefcase" class="w-3 h-3 mr-1"></i>
-                                                        <span class="text-xs">Business</span>
-                                                    </span>
-                                                @else
-                                                    <span class="badge badge-xs badge-ghost" title="Calendar days calculation">
-                                                        <i data-lucide="calendar" class="w-3 h-3 mr-1"></i>
-                                                        <span class="text-xs">Calendar</span>
+                                                        <span class="text-xs">Office Days</span>
                                                     </span>
                                                 @endif
                                                 @if ($workflow->allowsSkipping())

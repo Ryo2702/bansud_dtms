@@ -233,7 +233,7 @@ class WorkflowConfigService
             $end = $workflow->getBusinessHoursEnd();
 
             if (strtotime($start) >= strtotime($end)) {
-                $errors[] = 'Business hours start must be before end time.';
+                $errors[] = 'Office hours start must be before end time.';
             }
         }
 

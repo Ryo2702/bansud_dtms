@@ -9,12 +9,6 @@
                         <i data-lucide="home" class="w-4 h-4 mr-2"></i>
                         Origin Department
                     </span>
-                @elseif($isSkipped ?? false)
-                    <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-yellow-100 text-yellow-800 border-2 border-yellow-300">
-                        <i data-lucide="fast-forward" class="w-4 h-4 mr-2"></i>
-                        Skipped
-                    </span>
-                @elseif($isCompleted)
                     <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-green-100 text-green-800 border-2 border-green-300">
                         <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
                         Completed

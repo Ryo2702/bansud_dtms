@@ -54,12 +54,6 @@ class WorkflowConfigRequest extends FormRequest
             'excluded_dates' => 'nullable|array',
             'excluded_dates.*' => 'date',
 
-            // Step skipping settings
-            'allow_step_skipping' => 'nullable|boolean',
-            'skippable_steps' => 'nullable|array',
-            'skippable_steps.*' => 'integer|min:1',
-            'skip_conditions' => 'nullable|array',
-
             // Return options
             'allow_return_to_originator' => 'nullable|boolean',
             'allow_return_to_specific_step' => 'nullable|boolean',
@@ -96,12 +90,6 @@ class WorkflowConfigRequest extends FormRequest
             'business_hours_end.after' => 'Business hours end must be after the start time.',
             'excluded_dates.*.date' => 'Each excluded date must be a valid date.',
 
-            // Step skipping messages
-            'allow_step_skipping.boolean' => 'Allow step skipping must be true or false.',
-            'skippable_steps.*.integer' => 'Each skippable step must be a valid step number.',
-            'skippable_steps.*.min' => 'Step numbers must be at least 1.',
-
-            // Return options messages
             'allow_return_to_originator.boolean' => 'Allow return to originator must be true or false.',
             'allow_return_to_specific_step.boolean' => 'Allow return to specific step must be true or false.',
             'allow_return_to_skipped_step.boolean' => 'Allow return to skipped step must be true or false.',

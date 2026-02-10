@@ -34,8 +34,8 @@ return new class extends Migration
 
             // Time calculation method configuration
             $table->enum('time_calculation_method', ['office_days'])->default('office_days');
-            $table->time('business_hours_start')->nullable();
-            $table->time('business_hours_end')->nullable();
+            $table->time('business_hours_start')->nullable(); // refactor office hours to be per workflow instead of global setting
+            $table->time('business_hours_end')->nullable(); // refactor office hours to be per workflow instead of global setting
             $table->json('excluded_dates')->nullable(); // JSON array of dates in Y-m-d format
 
             // Return configuration

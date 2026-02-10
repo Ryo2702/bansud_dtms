@@ -328,9 +328,7 @@ class WorkflowEngineService
             // Override status based on reviewer status
             if ($stepReviewers->isNotEmpty()) {
                 $latestReviewer = $stepReviewers->last();
-                if ($latestReviewer->status === 'skipped') {
-                    $status = 'skipped';
-                } elseif ($latestReviewer->status === 'returned' && $latestReviewer->return_type === 'return_to_previous') {
+                if ($latestReviewer->status === 'returned' && $latestReviewer->return_type === 'return_to_previous') {
                     $status = 'returned';
                 }
             }
@@ -369,10 +367,6 @@ class WorkflowEngineService
                     $stepData['return_type'] = $latestReviewer->return_type ?? 'return_for_resubmission';
                     $stepData['remarks'] = $latestReviewer->return_reason ?? $latestReviewer->review_return_reason ?? $latestReviewer->rejection_reason;
                     $stepData['return_category'] = $latestReviewer->return_reason_category ?? null;
-                } elseif ($latestReviewer->status === 'skipped') {
-                    $stepData['action'] = 'skipped';
-                    $stepData['remarks'] = $latestReviewer->skip_reason ?? 'Step skipped';
-                    $stepData['skip_category'] = $latestReviewer->skip_category ?? null;
                 } elseif ($latestReviewer->status === 'pending') {
                     $stepData['action'] = 'pending';
                 }
@@ -400,10 +394,10 @@ class WorkflowEngineService
             $progress[] = $stepData;
         }
 
-        // Mark all as completed if transaction is done (except skipped steps)
+        // Mark all as completed if transaction is done
         if ($transaction->isCompleted()) {
             foreach ($progress as &$step) {
-                if ($step['status'] !== 'skipped') {
+                if ($step['status'] !== 'completed') {
                     $step['status'] = 'completed';
                 }
             }
