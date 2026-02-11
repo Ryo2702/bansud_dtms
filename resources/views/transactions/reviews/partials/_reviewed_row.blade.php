@@ -41,10 +41,10 @@
         @endif
     </td>
     <td class="px-4 py-3">
-        @include('transactions.reviews.partials._time_method', ['transaction' => $review->transaction])
+        @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])
     </td>
     <td class="px-4 py-3">
-        @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])
+        @include('transactions.reviews.partials._grace_period', ['review' => $review])
     </td>
     <td class="px-4 py-3">
         @include('transactions.reviews.partials._receiving_status', ['review' => $review])

@@ -157,10 +157,13 @@ class ReturnToPreviousStepAction
                 'approve_type' => $prevStep['action_type'] ?? 'review',
                 'due_date' => $dueDate,
                 'expected_processing_minutes' => $expectedProcessingMinutes,
-                'iteration_number' => $transaction->revision_number ?: 1, // Use transaction's revision number
+                'iteration_number' => ($currentReviewer->iteration_number ?? 1) + 1, // Increment from current reviewer
                 'previous_reviewer_id' => $evenEarlierReviewer ? $evenEarlierReviewer->reviewer_id : null,
                 'return_source' => 'from_next_step',
             ]);
+
+            // Set grace period for auto-receive
+            \App\Services\GracePeriodService::setGracePeriodForReviewer($newReviewer);
 
             $transaction->update([
                 'department_id' => $prevReviewerUser->department_id,

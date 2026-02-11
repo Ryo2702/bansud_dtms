@@ -65,6 +65,10 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/clear', [\App\Http\Controllers\Admin\TimeControlController::class, 'clearTime'])->name('clear');
             Route::post('/quick-set', [\App\Http\Controllers\Admin\TimeControlController::class, 'quickSet'])->name('quick-set');
             Route::post('/advance', [\App\Http\Controllers\Admin\TimeControlController::class, 'advanceTime'])->name('advance');
+            Route::post('/grace-period/update', [\App\Http\Controllers\Admin\TimeControlController::class, 'updateGracePeriod'])->name('grace-period.update');
+            Route::post('/grace-period/process', [\App\Http\Controllers\Admin\TimeControlController::class, 'processGracePeriods'])->name('grace-period.process');
+            Route::post('/grace-period/recalculate', [\App\Http\Controllers\Admin\TimeControlController::class, 'recalculateGracePeriods'])->name('grace-period.recalculate');
+            Route::post('/office-days/update', [\App\Http\Controllers\Admin\TimeControlController::class, 'updateOfficeDays'])->name('office-days.update');
         });
 
         Route::prefix('workflows')->name('workflows.')->group(function () {

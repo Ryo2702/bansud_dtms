@@ -2,13 +2,21 @@
 @if ($reviewer->received_status === 'received')
 <x-card title="Your Decision">
     {{-- Decision Type Dropdown --}}
-    <div class="form-control mb-6">
-        <label class="label">
-            <span class="label-text font-semibold text-lg">Select Your Decision</span>
+    <div class="mb-6">
+        <label class="block mb-2">
+            <span class="text-lg font-semibold">Select Your Decision</span>
         </label>
-        <select id="decisionType" class="select select-bordered select-lg">
+        <select id="decisionType" class="w-full border rounded-lg px-3 py-2 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">Choose an action</option>
             <option value="approve">Approve</option>
+            <option value="return">Return</option>
+        </select>
+    </div>
+
+    {{-- Approve Form --}}
+    <div id="approveForm" class="decision-form hidden">
+        <div class="p-4 border-2 border-success rounded-lg bg-success/10">
+            <h3 class="text-lg font-semibold text-success flex items-center gap-2 mb-3">
                 <i data-lucide="check-circle" class="w-5 h-5"></i>
                 Approval Path (Forward-Moving Actions)
             </h3>
@@ -20,12 +28,11 @@
                 @csrf
 
                 {{-- Action Type Selection --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Action Type <span
-                                class="text-error">*</span></span>
+                <div class="mb-4">
+                    <label class="block mb-2">
+                        <span class="font-medium">Action Type <span class="text-red-500">*</span></span>
                     </label>
-                    <select name="approve_type" class="select select-bordered" required id="approve_type">
+                    <select name="approve_type" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500" required id="approve_type">
                         <option value="">Select action type...</option>
                         <option value="review">Review - Checks correctness without assuming liability
                         </option>
@@ -36,53 +43,15 @@
                         <option value="certify">Certify - Attests to a specific fact (funds, delivery,
                             inspection)</option>
                     </select>
-                    <label class="label">
-                        <span class="label-text-alt text-gray-500" id="action_description">Choose the action
-                            that best describes your decision</span>
-                    </label>
-                </div>
-
-                {{-- Document Attachments --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Attached Documents</span>
-                        <span class="label-text-alt text-gray-500">Select from your department's tags</span>
-                    </label>
-                    <div class="space-y-2 max-h-48 overflow-y-auto border border-gray-300 rounded-lg p-3">
-                        @if($documentTags && $documentTags->count() > 0)
-                            @foreach($documentTags as $tag)
-                            <label class="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
-                                <input type="checkbox" name="document_tags[]" value="{{ $tag->id }}" class="checkbox checkbox-sm">
-                                <span class="text-sm">{{ $tag->name }}</span>
-                            </label>
-                            @endforeach
-                        @else
-                            <p class="text-sm text-gray-500 text-center py-2">No document tags available for your department</p>
-                        @endif
-                    </div>
-                    <label class="label">
-                        <span class="label-text-alt text-gray-500">Select all documents attached to this transaction</span>
-                    </label>
-                </div>
-
-                {{-- Other Documents Field --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Other Documents (if any)</span>
-                    </label>
-                    <input type="text" name="other_documents" class="input input-bordered"
-                        placeholder="Enter other document names, separated by commas">
-                    <label class="label">
-                        <span class="label-text-alt text-gray-500">Add any additional documents not in the list above</span>
-                    </label>
+                    <p class="text-sm text-gray-500 mt-2" id="action_description">Choose the action that best describes your decision</p>
                 </div>
 
                 {{-- Remarks Field --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Remarks</span>
+                <div class="mb-4">
+                    <label class="block mb-2">
+                        <span class="font-medium">Remarks</span>
                     </label>
-                    <textarea name="remarks" class="textarea textarea-bordered" rows="3"
+                    <textarea name="remarks" class="w-full border rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-gray-300" rows="3"
                         placeholder="Add any comments, notes, or recommendations..."></textarea>
                 </div>
                 <button type="submit"
@@ -92,44 +61,11 @@
                 </button>
             </form>
         </div>
+    </div>
 
-        {{-- Skip Button --}}
-                @csrf
-
-                {{-- Skip Category --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Skip Category <span
-                                class="text-error">*</span></span>
-                    </label>
-                    <select name="skip_category" class="select select-bordered select-purple" required>
-                        <option value="">Select category...</option>
-                        <option value="reviewer_unavailable">Reviewer Unavailable</option>
-                        <option value="emergency_bypass">Emergency Bypass</option>
-                        <option value="other">Other</option>
-                    </select>
-                </div>
-
-                {{-- Skip Reason --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Reason for Skipping</span>
-                    </label>
-                    <textarea name="skip_reason" class="textarea textarea-bordered" rows="3"
-                        placeholder="Please provide a detailed explanation for skipping this step..."></textarea>
-                </div>
-
-                <button type="submit"
-                    class="w-full px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
-                    <i data-lucide="fast-forward" class="w-4 h-4"></i>
-                    Skip This Step
-                </button>
-            </form>
-        </div>
-        @endif
-
-        {{-- Unified Return Form --}}
-        <div id="returnForm" class="decision-form hidden p-4 border-2 border-warning rounded-lg bg-warning/10">
+    {{-- Unified Return Form --}}
+    <div id="returnForm" class="decision-form hidden">
+        <div class="p-4 border-2 border-warning rounded-lg bg-warning/10">
             <h3 class="text-lg font-semibold text-warning flex items-center gap-2 mb-3">
                 <i data-lucide="corner-up-left" class="w-5 h-5"></i>
                 Return Transaction
@@ -143,14 +79,14 @@
                 @csrf
 
                 {{-- Return Type Selection --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Return To <span class="text-error">*</span></span>
+                <div class="mb-4">
+                    <label class="block mb-2">
+                        <span class="font-medium">Return To <span class="text-red-500">*</span></span>
                     </label>
                     <div class="space-y-2">
                         @if ($reviewer->transaction->current_workflow_step > 1)
                         <label class="flex items-start gap-3 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="return_type" value="previous" class="radio radio-warning mt-1">
+                            <input type="radio" name="return_type" value="previous" class="h-4 w-4 text-yellow-500 mt-1">
                             <div>
                                 <div class="font-medium">Previous Step</div>
                                 <div class="text-xs text-gray-500">Send back to the previous reviewer for corrections</div>
@@ -158,7 +94,7 @@
                         </label>
                         @endif
                         <label class="flex items-start gap-3 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="return_type" value="origin" class="radio radio-warning mt-1">
+                            <input type="radio" name="return_type" value="origin" class="h-4 w-4 text-yellow-500 mt-1">
                             <div>
                                 <div class="font-medium">Origin (Submitter)</div>
                                 <div class="text-xs text-gray-500">Return to the original submitter for major revisions</div>
@@ -168,26 +104,24 @@
                 </div>
 
                 {{-- Action Type (for origin return only) --}}
-                <div class="form-control mb-4" id="actionTypeField" style="display: none;">
-                    <label class="label">
-                        <span class="label-text font-medium">Return Action <span class="text-error">*</span></span>
+                <div class="mb-4" id="actionTypeField" style="display: none;">
+                    <label class="block mb-2">
+                        <span class="font-medium">Return Action <span class="text-red-500">*</span></span>
                     </label>
-                    <select name="approve_type" class="select select-bordered select-error" required>
+                    <select name="approve_type" class="w-full border rounded-md px-3 py-2 text-red-600 focus:outline-none focus:ring-2 focus:ring-red-400" required>
                         <option value="">Select return action...</option>
                         <option value="return_revision">Return for Minor Revisions</option>
                         <option value="resubmit">Return for Complete Resubmission</option>
                     </select>
-                    <label class="label">
-                        <span class="label-text-alt text-gray-500">Choose how the submitter should address the issues</span>
-                    </label>
+                    <p class="text-sm text-gray-500 mt-2">Choose how the submitter should address the issues</p>
                 </div>
 
                 {{-- Return/Rejection Reason Category --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Category <span class="text-error">*</span></span>
+                <div class="mb-4">
+                    <label class="block mb-2">
+                        <span class="font-medium">Category <span class="text-red-500">*</span></span>
                     </label>
-                    <select name="return_reason_category" class="select select-bordered select-warning" required>
+                    <select name="return_reason_category" class="w-full border rounded-md px-3 py-2 text-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
                         <option value="">Select category...</option>
                         <option value="incomplete_documents">Incomplete Documents</option>
                         <option value="incorrect_information">Incorrect Information</option>
@@ -201,11 +135,11 @@
                 </div>
 
                 {{-- Return Reason --}}
-                <div class="form-control mb-4">
-                    <label class="label">
-                        <span class="label-text font-medium">Reason for Return <span class="text-error">*</span></span>
+                <div class="mb-4">
+                    <label class="block mb-2">
+                        <span class="font-medium">Reason for Return</span>
                     </label>
-                    <textarea name="return_reason" class="textarea textarea-bordered textarea-warning" rows="3"
+                    <textarea name="return_reason" class="w-full border rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" rows="3"
                         placeholder="Please provide a detailed explanation for returning this transaction..."></textarea>
                 </div>
 
@@ -244,11 +178,11 @@
                 <div class="flex flex-col sm:flex-row gap-3 justify-center">
                     <button type="button"
                         onclick="showResubmitModal('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}', '{{ $reviewer->iteration_number }}', '{{ $receiverName }}', '{{ $receiverEmail }}', '{{ $receiverType }}', '{{ $receivedBy }}')"
-                        class="btn btn-success">
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
                         <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
                         Confirm Resubmission Receipt
                     </button>
-                    <a href="{{ route('transactions.reviews.index') }}" class="btn btn-outline">
+                    <a href="{{ route('transactions.reviews.index') }}" class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
                         <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                         Back to Reviews
                     </a>
@@ -261,17 +195,17 @@
                 <div class="flex flex-col sm:flex-row gap-3 justify-center">
                     <button type="button"
                         onclick="showReceiveModalInline('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="btn btn-success">
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
                         <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
                         Mark as Received
                     </button>
                     <button type="button"
                         onclick="showNotReceivedModalInline('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="btn btn-error">
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md">
                         <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
                         Mark as Not Received
                     </button>
-                    <a href="{{ route('transactions.reviews.index') }}" class="btn btn-outline">
+                    <a href="{{ route('transactions.reviews.index') }}" class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
                         <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                         Back to Reviews
                     </a>

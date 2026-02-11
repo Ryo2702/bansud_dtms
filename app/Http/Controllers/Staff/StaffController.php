@@ -41,7 +41,10 @@ class StaffController extends Controller
         $user = Auth::user();
 
         if ($user->type !== 'Head') {
-            abort(403, 'Unauthorized');
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized'
+            ], 403);
         }
 
         $validated = $request->validate([
@@ -52,13 +55,21 @@ class StaffController extends Controller
         $validated['department_id'] = $user->department_id;
 
         $staff = AssignStaff::create($validated);
+        $staff->load('department');
 
         // Return JSON for AJAX requests
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Staff created successfully',
-                'staff' => $staff
+                'staff' => [
+                    'id' => $staff->id,
+                    'full_name' => $staff->full_name,
+                    'first_name' => $staff->first_name,
+                    'last_name' => $staff->last_name,
+                    'position' => $staff->position,
+                    'department_id' => $staff->department_id,
+                ]
             ]);
         }
 

@@ -37,6 +37,9 @@ class TransactionController extends Controller
     {
         $user = $request->user();
 
+        // Process expired grace periods automatically
+        \App\Services\GracePeriodService::processExpiredGracePeriods();
+
         $tab = $request->get('tab', 'all');
         $view = $request->get('view', 'created');
         $sortBy = $request->get('sort_by', 'created_at');
@@ -104,7 +107,6 @@ class TransactionController extends Controller
         // Time calculation method labels
         $timeCalculationLabels = [
             'office_days' => 'Office Days',
-            'working_hours' => 'Working Hours',
         ];
 
         return view('transactions.create', compact(
@@ -187,3 +189,48 @@ class TransactionController extends Controller
             'timeCalculationLabels'
         ));
     }
+
+    /**
+     * Search transaction by document tracking number
+     */
+    public function search(Request $request)
+    {
+        $request->validate([
+            'tracking_number' => 'required|string'
+        ]);
+
+        $trackingNumber = trim($request->tracking_number);
+
+        // Search for transaction by exact transaction_code
+        $transaction = Transaction::where('transaction_code', $trackingNumber)->first();
+
+        if (!$transaction) {
+            return back()->with('error', 'Transaction with tracking number "' . $trackingNumber . '" not found.');
+        }
+
+        // Check if user has access to view this transaction
+        $user = $request->user();
+        $canView = false;
+
+        // Admin can view all
+        if ($user->isAdmin()) {
+            $canView = true;
+        }
+        // Creator can view their own
+        elseif ($transaction->created_by === $user->id) {
+            $canView = true;
+        }
+        // Department staff can view if transaction is in their department or they're a reviewer
+        elseif ($transaction->department_id === $user->department_id ||
+                $transaction->origin_department_id === $user->department_id ||
+                $transaction->reviewers()->where('reviewer_id', $user->id)->exists()) {
+            $canView = true;
+        }
+
+        if (!$canView) {
+            return back()->with('error', 'You are not authorized to view this transaction.');
+        }
+
+        return redirect()->route('transactions.show', $transaction->hashId);
+    }
+}

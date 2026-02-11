@@ -14,10 +14,9 @@
         <x-data-table
             :headers="[
                 'Logo',
-                ['label' => 'Name', 'key' => 'name', 'sortable' => true],
-                ['label' => 'Code', 'key' => 'code', 'sortable' => true],
-                'Documents',
-                'Members',
+                ['label' => 'Department Name', 'key' => 'name', 'sortable' => true],
+                ['label' => 'Department Code', 'key' => 'code', 'sortable' => true],
+                'Department Head',
                 ['label' => 'Status', 'key' => 'status', 'sortable' => true],
                 'Actions'
             ]"
@@ -41,15 +40,6 @@
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="badge badge-primary">{{ $department->code }}</span>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="flex flex-wrap gap-1 max-w-xs">
-                            @forelse ($department->documentTags as $tag)
-                                <span class="badge badge-neutral badge-outline badge-sm">{{ $tag->name }}</span>
-                            @empty
-                                <span class="text-gray-400 text-sm">-</span>
-                            @endforelse
-                        </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {{ $department->getActiveUsersCount() }} / {{ $department->getTotalUsersCount() }}
@@ -99,6 +89,86 @@
             {{ $departments->links() }}
         </div>
     </div>
+
+    {{-- Add Department Modal --}}
+    <x-modal id="departmentModal" title="Add New Department" size="lg">
+        <form id="departmentForm" method="POST" action="{{ route('admin.departments.store') }}" enctype="multipart/form-data" class="space-y-4">
+            @csrf
+
+            {{-- Name Field --}}
+            <div class="form-control">
+                <label class="label">
+                    <span class="label-text font-medium">Department Name <span class="text-error">*</span></span>
+                </label>
+                <input type="text" id="name" name="title" required placeholder="e.g., Human Resources"
+                    class="input input-bordered" />
+            </div>
+
+            {{-- Description Field --}}
+            <div class="form-control">
+                <label class="label">
+                    <span class="label-text font-medium">Description</span>
+                </label>
+                <textarea id="description" name="description" rows="3" placeholder="Enter department description"
+                    class="textarea textarea-bordered"></textarea>
+            </div>
+
+            {{-- Logo Field --}}
+            <div class="form-control">
+                <label class="label">
+                    <span class="label-text font-medium">Department Logo</span>
+                </label>
+                <input type="file" id="logo" name="logo" accept="image/*"
+                    class="file-input file-input-bordered" />
+                <label class="label">
+                    <span class="label-text-alt">Accepted formats: JPG, PNG, GIF (Max 2MB)</span>
+                </label>
+            </div>
+
+            {{-- Status Field --}}
+            <div class="form-control">
+                <label class="cursor-pointer label">
+                    <input type="checkbox" id="status" name="status" value="1" checked
+                        class="checkbox checkbox-primary" />
+                    <span class="label-text ml-2">Active</span>
+                </label>
+            </div>
+
+            {{-- Document Tags Field --}}
+            <div class="form-control">
+                <label class="label">
+                    <span class="label-text font-medium">Document Tags</span>
+                    <span class="label-text-alt text-gray-500">Associate tags with this department</span>
+                </label>
+                <div id="document_tags_container" class="border rounded-lg p-3 bg-gray-50 max-h-48 overflow-y-auto">
+                    @if(isset($availableDocumentTags) && $availableDocumentTags->count() > 0)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            @foreach($availableDocumentTags as $tag)
+                                <label class="flex items-center gap-2 cursor-pointer p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
+                                    <input type="checkbox" name="document_tags[]" value="{{ $tag->id }}" class="checkbox checkbox-sm checkbox-primary">
+                                    <span class="text-sm">{{ $tag->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-gray-500 text-sm text-center py-2">No document tags available</p>
+                    @endif
+                </div>
+                <label class="label">
+                    <span class="label-text-alt">Select document tags to associate with this department</span>
+                </label>
+            </div>
+        </form>
+
+        @slot('actions')
+            <button type="button" class="btn btn-ghost" onclick="departmentModal.close()">
+                Cancel
+            </button>
+            <button type="submit" form="departmentForm" class="btn btn-primary" id="submitBtn">
+                Create Department
+            </button>
+        @endslot
+    </x-modal>
 
     {{-- Edit Department Modal --}}
     <x-modal id="editDepartmentModal" title="Edit Department" size="lg">
@@ -208,7 +278,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-500 mb-1">Members</label>
+                    <label class="block text-sm font-medium text-gray-500 mb-1">Department Head</label>
                     <p id="details_members" class="text-sm text-gray-700"></p>
                 </div>
 

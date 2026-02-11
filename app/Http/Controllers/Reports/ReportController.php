@@ -30,10 +30,11 @@ class ReportController extends Controller
 
         // Get filter parameters
         $filters = [
-            'report_type' => $request->input('report_type', 'created'), // created or reviewed
-            'report_status' => $request->input('report_status'), // For created: cancelled; For reviewed: pending, returned, approved
+            'report_type' => $request->input('report_type', 'created'),
+            'report_status' => $request->input('report_status'),
             'transaction_type_id' => $request->input('transaction_type_id'),
-            'department_id' => $request->input('department_id'),
+            'origin_department_id' => $request->input('origin_department_id'), // Created transaction department
+            'reviewer_department_id' => $request->input('reviewer_department_id'), // Review transaction department
             'status' => $request->input('status'),
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
@@ -97,16 +98,26 @@ class ReportController extends Controller
      */
     protected function getReportData($filters)
     {
-        $reportType = $filters['report_type'] ?? 'created';
-        $reportStatus = $filters['report_status'] ?? null;
+        // Get both created and reviewed transactions
+        $createdTransactions = $this->getCreatedTransactions($filters);
+        $reviewedTransactions = $this->getReviewedTransactions($filters);
 
-        if ($reportType === 'created') {
-            // Get created transactions
-            $query = Transaction::query()
-                ->with(['creator', 'workflow.transactionType', 'department', 'originDepartment', 'requestedByStaff', 'reviewers']);
+        return response()->json([
+            'created_transactions' => $createdTransactions,
+            'reviewed_transactions' => $reviewedTransactions,
+        ]);
+    }
 
-            // Apply filters
-            $query = $this->applyFilters($query, $filters, false);
+    /**
+     * Get created transactions data
+     */
+    protected function getCreatedTransactions($filters)
+    {
+        $query = Transaction::query()
+            ->with(['creator', 'workflow.transactionType', 'department', 'originDepartment', 'requestedByStaff', 'reviewers']);
+
+        // Apply filters
+        $query = $this->applyFilters($query, $filters, false);
 
             // Apply processing status filter using composite index
             if (!empty($filters['process_status'])) {
@@ -171,49 +182,40 @@ class ReportController extends Controller
                     ];
                 });
 
-            // Calculate stats with process status breakdown
-            $statsOnTime = $transactions->where('process_status', 'on_time')->count();
-            $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
-            $statsOverdue = $transactions->where('process_status', 'overdue')->count();
+        // Calculate stats with process status breakdown
+        $statsOnTime = $transactions->where('process_status', 'on_time')->count();
+        $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
+        $statsOverdue = $transactions->where('process_status', 'overdue')->count();
 
-            // Collect transaction objects for processing time calculation
-            $txObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
-            $processingTime = $this->getProcessingTimeData($txObjects);
+        return [
+            'stats' => [
+                'total' => $transactions->count(),
+                'on_time' => $statsOnTime,
+                'beyond_process' => $statsBeyond,
+                'overdue' => $statsOverdue,
+            ],
+            'transactions' => $transactions,
+        ];
+    }
 
-            return response()->json([
-                'stats' => [
-                    'total' => $transactions->count(),
-                    'on_time' => $statsOnTime,
-                    'beyond_process' => $statsBeyond,
-                    'overdue' => $statsOverdue,
-                ],
-                'transactions' => $transactions,
-                'processing_time' => $processingTime
-            ]);
-        } elseif ($reportType === 'reviewed') {
-            // Get reviewed transactions
-            $query = TransactionReviewer::query()
-                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department']);
+    /**
+     * Get reviewed transactions data
+     */
+    protected function getReviewedTransactions($filters)
+    {
+        $query = TransactionReviewer::query()
+            ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department']);
 
-            // Apply review status filter
-            if ($reportStatus === 'approved') {
-                $query->where('status', 'approved');
-            } elseif ($reportStatus === 'returned') {
-                $query->where('status', 're_submit');
-            } elseif ($reportStatus === 'pending') {
-                $query->where('status', 'pending');
-            }
+        // Apply filters
+        if (!empty($filters['transaction_type_id'])) {
+            $query->whereHas('transaction.workflow', function ($q) use ($filters) {
+                $q->where('transaction_type_id', $filters['transaction_type_id']);
+            });
+        }
 
-            // Apply other filters
-            if (!empty($filters['transaction_type_id'])) {
-                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
-                    $q->where('transaction_type_id', $filters['transaction_type_id']);
-                });
-            }
-
-            if (!empty($filters['department_id'])) {
-                $query->where('department_id', $filters['department_id']);
-            }
+        if (!empty($filters['reviewer_department_id'])) {
+            $query->where('department_id', $filters['reviewer_department_id']);
+        }
 
             if (!empty($filters['date_from'])) {
                 $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
@@ -304,32 +306,20 @@ class ReportController extends Controller
                     ];
                 });
 
-            // Calculate stats with process status breakdown
-            $statsOnTime = $reviews->where('process_status', 'on_time')->count();
-            $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
-            $statsOverdue = $reviews->where('process_status', 'overdue')->count();
+        // Calculate stats with process status breakdown
+        $statsOnTime = $reviews->where('process_status', 'on_time')->count();
+        $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
+        $statsOverdue = $reviews->where('process_status', 'overdue')->count();
 
-            // Get transactions for processing time calculation
-            $reviewObjects = $query->orderBy('created_at', 'desc')->limit(100)->get();
-            $processingTime = $this->getProcessingTimeData($reviewObjects->pluck('transaction')->filter());
-
-            return response()->json([
-                'stats' => [
-                    'total' => $reviews->count(),
-                    'on_time' => $statsOnTime,
-                    'beyond_process' => $statsBeyond,
-                    'overdue' => $statsOverdue,
-                ],
-                'reviews' => $reviews,
-                'processing_time' => $processingTime
-            ]);
-        }
-
-        return response()->json([
-            'stats' => ['total' => 0],
-            'transactions' => [],
-            'reviews' => []
-        ]);
+        return [
+            'stats' => [
+                'total' => $reviews->count(),
+                'on_time' => $statsOnTime,
+                'beyond_process' => $statsBeyond,
+                'overdue' => $statsOverdue,
+            ],
+            'reviews' => $reviews,
+        ];
     }
 
     /**
@@ -346,17 +336,19 @@ class ReportController extends Controller
 
         // Get filter parameters
         $filters = [
-            'report_type' => $request->input('report_type', 'created'), // created or reviewed
-            'report_status' => $request->input('report_status'), // For created: completed, returned, cancelled; For reviewed: pending, returned, approved
+            'report_type' => $request->input('report_type', 'created'),
+            'report_status' => $request->input('report_status'),
             'transaction_type_id' => $request->input('transaction_type_id'),
+            'origin_department_id' => $request->input('origin_department_id'),
+            'reviewer_department_id' => $request->input('reviewer_department_id'),
             'status' => $request->input('status'),
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
             'requested_by' => $request->input('requested_by'),
             'year' => $request->input('year'),
             'period' => $request->input('period'),
-            'process_status' => $request->input('process_status'), // Filter for on_time, beyond_process, overdue
-            'time_method' => 'office_days', // Always use office_days
+            'process_status' => $request->input('process_status'),
+            'time_method' => 'office_days',
         ];
 
         // Get all transaction types for filter dropdown
@@ -417,10 +409,21 @@ class ReportController extends Controller
      */
     protected function getHeadReportData($filters, $departmentId)
     {
-        $reportType = $filters['report_type'] ?? 'created';
-        $reportStatus = $filters['report_status'] ?? null;
+        // Get both created and reviewed transactions for this department
+        $createdTransactions = $this->getCreatedTransactionsForDepartment($filters, $departmentId);
+        $reviewedTransactions = $this->getReviewedTransactionsForDepartment($filters, $departmentId);
 
-        if ($reportType === 'created') {
+        return response()->json([
+            'created_transactions' => $createdTransactions,
+            'reviewed_transactions' => $reviewedTransactions,
+        ]);
+    }
+
+    /**
+     * Get created transactions for department
+     */
+    protected function getCreatedTransactionsForDepartment($filters, $departmentId)
+    {
             // Get created transactions from this department
             $query = Transaction::query()
                 ->with(['creator', 'workflow.transactionType', 'department', 'originDepartment', 'requestedByStaff', 'reviewers'])
@@ -442,8 +445,10 @@ class ReportController extends Controller
                         })
                         ->isNotEmpty();
 
-                    // Get offices involved from workflow steps
+                    // Get offices involved and calculate actual processing time per department
                     $officesInvolved = [];
+                    $departmentProcessingTimes = [];
+
                     if ($tx->workflow && $tx->workflow->workflow_config && isset($tx->workflow->workflow_config['steps'])) {
                         foreach ($tx->workflow->workflow_config['steps'] as $step) {
                             if (isset($step['department_name'])) {
@@ -451,6 +456,20 @@ class ReportController extends Controller
                             }
                         }
                         $officesInvolved = array_unique($officesInvolved);
+                    }
+
+                    // Calculate actual processing time per department from reviewers
+                    foreach ($tx->reviewers as $review) {
+                        $deptName = $review->department?->name ?? 'Unknown';
+                        if ($review->created_at && $review->reviewed_at) {
+                            $processingMinutes = $review->created_at->diffInMinutes($review->reviewed_at);
+                            $formatted = $this->formatProcessingTime($processingMinutes, $timeMethod);
+
+                            if (!isset($departmentProcessingTimes[$deptName])) {
+                                $departmentProcessingTimes[$deptName] = [];
+                            }
+                            $departmentProcessingTimes[$deptName][] = $formatted;
+                        }
                     }
 
                     // Calculate process status
@@ -469,6 +488,7 @@ class ReportController extends Controller
                         'department' => $tx->department?->name,
                         'origin_department' => $tx->originDepartment?->name ?? $tx->department?->name,
                         'offices_involved' => array_values($officesInvolved),
+                        'department_processing_times' => $departmentProcessingTimes,
                         'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
                         'status' => $tx->transaction_status,
                         'process_status' => $processStatus,
@@ -481,34 +501,30 @@ class ReportController extends Controller
                     ];
                 });
 
-            // Calculate stats with process status breakdown
-            $statsOnTime = $transactions->where('process_status', 'on_time')->count();
-            $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
-            $statsOverdue = $transactions->where('process_status', 'overdue')->count();
+        // Calculate stats with process status breakdown
+        $statsOnTime = $transactions->where('process_status', 'on_time')->count();
+        $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
+        $statsOverdue = $transactions->where('process_status', 'overdue')->count();
 
-            return response()->json([
-                'stats' => [
-                    'total' => $transactions->count(),
-                    'on_time' => $statsOnTime,
-                    'beyond_process' => $statsBeyond,
-                    'overdue' => $statsOverdue,
-                ],
-                'transactions' => $transactions
-            ]);
-        } elseif ($reportType === 'reviewed') {
-            // Get reviewed transactions from this department
-            $query = TransactionReviewer::query()
-                ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department'])
-                ->where('department_id', $departmentId);
+        return [
+            'stats' => [
+                'total' => $transactions->count(),
+                'on_time' => $statsOnTime,
+                'beyond_process' => $statsBeyond,
+                'overdue' => $statsOverdue,
+            ],
+            'transactions' => $transactions
+        ];
+    }
 
-            // Apply review status filter
-            if ($reportStatus === 'approved') {
-                $query->where('status', 'approved');
-            } elseif ($reportStatus === 'returned') {
-                $query->where('status', 're_submit');
-            } elseif ($reportStatus === 'pending') {
-                $query->where('status', 'pending');
-            }
+    /**
+     * Get reviewed transactions for department
+     */
+    protected function getReviewedTransactionsForDepartment($filters, $departmentId)
+    {
+        $query = TransactionReviewer::query()
+            ->with(['transaction.workflow.transactionType', 'transaction.creator', 'transaction.originDepartment', 'transaction.requestedByStaff', 'reviewer', 'department'])
+            ->where('department_id', $departmentId);
 
             // Apply other filters
             if (!empty($filters['transaction_type_id'])) {
@@ -573,6 +589,13 @@ class ReportController extends Controller
                         $officesInvolved = array_unique($officesInvolved);
                     }
 
+                    // Calculate actual processing time for this review
+                    $actualProcessingTime = 'N/A';
+                    if ($review->created_at && $review->reviewed_at) {
+                        $processingMinutes = $review->created_at->diffInMinutes($review->reviewed_at);
+                        $actualProcessingTime = $this->formatProcessingTime($processingMinutes, $timeMethod);
+                    }
+
                     // Use the review's processing_time_status if available, otherwise calculate from transaction
                     $processStatus = $review->processing_time_status ?? $this->calculateProcessStatus($review->transaction);
 
@@ -587,6 +610,7 @@ class ReportController extends Controller
                         'transaction_code' => $review->transaction?->transaction_code,
                         'type' => $review->transaction?->workflow?->transactionType?->name,
                         'reviewer' => $review->reviewer?->full_name,
+                        'reviewer_department' => $review->department?->name,
                         'department' => $review->department?->name,
                         'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
                         'offices_involved' => array_values($officesInvolved),
@@ -594,6 +618,7 @@ class ReportController extends Controller
                         'status_label' => $statusLabels[$review->status] ?? $review->status,
                         'process_status' => $processStatus,
                         'processing_time' => $processingTime,
+                        'actual_processing_time' => $actualProcessingTime,
                         'is_beyond_time' => $isBeyondTime,
                         'requested_by' => $review->transaction?->requestedByStaff
                             ? $review->transaction->requestedByStaff->full_name
@@ -605,27 +630,20 @@ class ReportController extends Controller
                     ];
                 });
 
-            // Calculate stats with process status breakdown
-            $statsOnTime = $reviews->where('process_status', 'on_time')->count();
-            $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
-            $statsOverdue = $reviews->where('process_status', 'overdue')->count();
+        // Calculate stats with process status breakdown
+        $statsOnTime = $reviews->where('process_status', 'on_time')->count();
+        $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
+        $statsOverdue = $reviews->where('process_status', 'overdue')->count();
 
-            return response()->json([
-                'stats' => [
-                    'total' => $reviews->count(),
-                    'on_time' => $statsOnTime,
-                    'beyond_process' => $statsBeyond,
-                    'overdue' => $statsOverdue,
-                ],
-                'reviews' => $reviews
-            ]);
-        }
-
-        return response()->json([
-            'stats' => ['total' => 0],
-            'transactions' => [],
-            'reviews' => []
-        ]);
+        return [
+            'stats' => [
+                'total' => $reviews->count(),
+                'on_time' => $statsOnTime,
+                'beyond_process' => $statsBeyond,
+                'overdue' => $statsOverdue,
+            ],
+            'reviews' => $reviews
+        ];
     }
 
     /**
@@ -928,9 +946,16 @@ class ReportController extends Controller
             });
         }
 
-        // Filter by department (only for Admin global view)
-        if (!$isDepartmentView && !empty($filters['department_id'])) {
-            $query->where('department_id', $filters['department_id']);
+        // Filter by origin department (created transaction department)
+        if (!empty($filters['origin_department_id'])) {
+            $query->where('origin_department_id', $filters['origin_department_id']);
+        }
+
+        // Filter by reviewer department (only if not a department view)
+        if (!$isDepartmentView && !empty($filters['reviewer_department_id'])) {
+            $query->whereHas('reviewers', function ($q) use ($filters) {
+                $q->where('department_id', $filters['reviewer_department_id']);
+            });
         }
 
         // Filter by status
@@ -1034,10 +1059,9 @@ class ReportController extends Controller
         $user = Auth::user();
 
         $filters = [
-            'report_type' => $request->input('report_type'),
-            'report_status' => $request->input('report_status'),
             'transaction_type_id' => $request->input('transaction_type_id'),
-            'department_id' => $request->input('department_id'),
+            'origin_department_id' => $request->input('origin_department_id'),
+            'reviewer_department_id' => $request->input('reviewer_department_id'),
             'status' => $request->input('status'),
             'date_from' => $request->input('date_from'),
             'date_to' => $request->input('date_to'),
@@ -1051,167 +1075,67 @@ class ReportController extends Controller
         // Log filters for debugging
         \Log::info('Export filters: ' . json_encode($filters));
 
-        // Determine what to export based on report_type
-        $reportType = $filters['report_type'] ?? 'created';
-        $reportStatus = $filters['report_status'] ?? null;
-
+        // Export all transactions (both created and reviewed)
         $transactions = collect();
 
-        if ($reportType === 'created') {
-            // Export created transactions
-            $query = Transaction::with([
-                'creator',
-                'workflow.transactionType',
-                'department',
-                'requestedByStaff',
-                'assignStaff',
-                'originDepartment'
-            ]);
+        // Export created transactions
+        $query = Transaction::with([
+            'creator',
+            'workflow.transactionType',
+            'department',
+            'requestedByStaff',
+            'assignStaff',
+            'originDepartment',
+            'reviewers.department'
+        ]);
 
-            // Apply role-based filtering
-            if ($user->hasRole('Head') && $user->department_id) {
-                // For Head: filter by origin department
-                $query->where('origin_department_id', $user->department_id);
-            }
-
-            // Apply report status filter for created transactions
-            if (!empty($reportStatus)) {
-                if ($reportStatus === 'completed') {
-                    $query->where('transaction_status', 'completed');
-                } elseif ($reportStatus === 'returned') {
-                    $query->where('transaction_status', 'returned');
-                } elseif ($reportStatus === 'cancelled') {
-                    $query->where('transaction_status', 'cancelled');
-                }
-            }
-
-            // Apply other filters
-            $exportFilters = $filters;
-            unset($exportFilters['report_type']);
-            unset($exportFilters['report_status']);
-
-            $query = $this->applyFilters($query, $exportFilters, $user->hasRole('Head'));
-            $query->orderBy('created_at', 'desc');
-
-            // Log the SQL query
-            \Log::info('Export SQL: ' . $query->toSql());
-            \Log::info('Export bindings: ' . json_encode($query->getBindings()));
-
-            $transactions = $query->get();
-
-        } elseif ($reportType === 'reviewed') {
-            // Export reviewed transactions
-            $query = TransactionReviewer::with([
-                'transaction.creator',
-                'transaction.workflow.transactionType',
-                'transaction.department',
-                'transaction.requestedByStaff',
-                'transaction.assignStaff',
-                'transaction.originDepartment',
-                'reviewer'
-            ]);
-
-            // Apply role-based filtering
-            if ($user->hasRole('Head') && $user->department_id) {
-                $query->whereHas('transaction', function ($q) use ($user) {
-                    $q->where('origin_department_id', $user->department_id);
-                });
-            }
-
-            // Apply report status filter for reviewed transactions
-            if (!empty($reportStatus)) {
-                if ($reportStatus === 'approved') {
-                    $query->where('status', 'approved');
-                } elseif ($reportStatus === 'returned') {
-                    $query->where('status', 're_submit');
-                } elseif ($reportStatus === 'pending') {
-                    $query->where('status', 'pending');
-                }
-            }
-
-            // Apply other filters
-            if (!empty($filters['transaction_type_id'])) {
-                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
-                    $q->where('transaction_type_id', $filters['transaction_type_id']);
-                });
-            }
-
-            if (!empty($filters['department_id'])) {
-                $query->whereHas('transaction', function ($q) use ($filters) {
-                    $q->where('department_id', $filters['department_id']);
-                });
-            }
-
-            if (!empty($filters['date_from'])) {
-                $query->where('transaction_reviewers.created_at', '>=', $filters['date_from']);
-            }
-
-            if (!empty($filters['date_to'])) {
-                $query->where('transaction_reviewers.created_at', '<=', $filters['date_to'] . ' 23:59:59');
-            }
-
-            if (!empty($filters['year'])) {
-                $year = $filters['year'];
-                if (!empty($filters['period'])) {
-                    if ($filters['period'] === 'jan-jun') {
-                        $query->whereMonth('transaction_reviewers.created_at', '>=', 1)
-                            ->whereMonth('transaction_reviewers.created_at', '<=', 6)
-                            ->whereYear('transaction_reviewers.created_at', $year);
-                    } elseif ($filters['period'] === 'jul-dec') {
-                        $query->whereMonth('transaction_reviewers.created_at', '>=', 7)
-                            ->whereMonth('transaction_reviewers.created_at', '<=', 12)
-                            ->whereYear('transaction_reviewers.created_at', $year);
-                    }
-                } else {
-                    $query->whereYear('transaction_reviewers.created_at', $year);
-                }
-            }
-
-            $query->orderBy('transaction_reviewers.created_at', 'desc');
-
-            // Get the reviews and map them to transaction format for export
-            $reviews = $query->get();
-
-            // Transform reviews to transaction-like format for export
-            $transactions = $reviews->map(function ($review) {
-                $transaction = $review->transaction;
-                if ($transaction) {
-                    // Add reviewer information to the transaction
-                    $transaction->reviewer_name = $review->reviewer?->name ?? 'N/A';
-                    $transaction->review_status = $review->status;
-                    $transaction->reviewed_at = $review->reviewed_at;
-
-                    // Add offices involved
-                    $officesInvolved = [];
-                    if ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
-                        foreach ($transaction->workflow->workflow_config['steps'] as $step) {
-                            if (isset($step['department_name'])) {
-                                $officesInvolved[] = $step['department_name'];
-                            }
-                        }
-                        $officesInvolved = array_unique($officesInvolved);
-                    }
-                    $transaction->offices_involved = $officesInvolved;
-                }
-                return $transaction;
-            })->filter();
+        // Apply role-based filtering
+        if ($user->hasRole('Head') && $user->department_id) {
+            // For Head: filter by origin department
+            $query->where('origin_department_id', $user->department_id);
         }
+        // Apply filters
+        $query = $this->applyFilters($query, $filters, $user->hasRole('Head'));
+        $query->orderBy('created_at', 'desc');
 
-        // Add offices_involved to created transactions if not already present
-        if ($reportType === 'created' && $transactions->isNotEmpty()) {
-            $transactions = $transactions->map(function ($transaction) {
-                if (!isset($transaction->offices_involved)) {
-                    $officesInvolved = [];
-                    if ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
-                        foreach ($transaction->workflow->workflow_config['steps'] as $step) {
-                            if (isset($step['department_name'])) {
-                                $officesInvolved[] = $step['department_name'];
-                            }
+        // Log the SQL query
+        \Log::info('Export SQL: ' . $query->toSql());
+        \Log::info('Export bindings: ' . json_encode($query->getBindings()));
+
+        $transactions = $query->get();
+
+        // Add offices involved to transactions
+        if ($transactions->isNotEmpty()) {
+            $timeMethod = $filters['time_method'] ?? 'office_days';
+            $transactions = $transactions->map(function ($transaction) use ($timeMethod) {
+                $officesInvolved = [];
+                $departmentProcessingTimes = [];
+
+                if ($transaction->workflow && $transaction->workflow->workflow_config && isset($transaction->workflow->workflow_config['steps'])) {
+                    foreach ($transaction->workflow->workflow_config['steps'] as $step) {
+                        if (isset($step['department_name'])) {
+                            $officesInvolved[] = $step['department_name'];
                         }
-                        $officesInvolved = array_unique($officesInvolved);
                     }
-                    $transaction->offices_involved = $officesInvolved;
+                    $officesInvolved = array_unique($officesInvolved);
                 }
+
+                // Calculate actual processing time per department from reviewers
+                foreach ($transaction->reviewers as $review) {
+                    $deptName = $review->department?->name ?? 'Unknown';
+                    if ($review->created_at && $review->reviewed_at) {
+                        $processingMinutes = $review->created_at->diffInMinutes($review->reviewed_at);
+                        $formatted = $this->formatProcessingTime($processingMinutes, $timeMethod);
+
+                        if (!isset($departmentProcessingTimes[$deptName])) {
+                            $departmentProcessingTimes[$deptName] = [];
+                        }
+                        $departmentProcessingTimes[$deptName][] = $formatted;
+                    }
+                }
+
+                $transaction->offices_involved = $officesInvolved;
+                $transaction->department_processing_times = $departmentProcessingTimes;
                 return $transaction;
             });
         }
@@ -1588,6 +1512,29 @@ class ReportController extends Controller
                 'status' => $status,
             ];
         })->filter()->values();
+    }
+
+    /**
+     * Format processing time based on method
+     */
+    protected function formatProcessingTime($minutes, $method = 'office_days')
+    {
+        if ($method === 'office_days') {
+            return TimeCalculationService::formatMinutes($minutes);
+        } else {
+            $hours = floor($minutes / 60);
+            $mins = $minutes % 60;
+            $days = floor($hours / 24);
+            $remainingHours = $hours % 24;
+
+            if ($days > 0) {
+                return "{$days}d {$remainingHours}h {$mins}m";
+            } elseif ($hours > 0) {
+                return "{$hours}h {$mins}m";
+            } else {
+                return "{$mins}m";
+            }
+        }
     }
 
     /**

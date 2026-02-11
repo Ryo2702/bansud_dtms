@@ -59,13 +59,26 @@
                 </select>
             </div>
 
-            {{-- Department Filter --}}
+            {{-- Origin Department Filter (Where transaction was created) --}}
             <div>
-                <label for="department_id" class="block text-sm font-medium text-gray-700 mb-1">Department</label>
-                <select name="department_id" id="department_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                <label for="origin_department_id" class="block text-sm font-medium text-gray-700 mb-1">Origin Department</label>
+                <select name="origin_department_id" id="origin_department_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     <option value="">All Departments</option>
                     @foreach($departments as $department)
-                        <option value="{{ $department->id }}" {{ request('department_id') == $department->id ? 'selected' : '' }}>
+                        <option value="{{ $department->id }}" {{ request('origin_department_id') == $department->id ? 'selected' : '' }}>
+                            {{ $department->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Reviewer Department Filter (Which department reviewed) --}}
+            <div>
+                <label for="reviewer_department_id" class="block text-sm font-medium text-gray-700 mb-1">Reviewer Department</label>
+                <select name="reviewer_department_id" id="reviewer_department_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">All Departments</option>
+                    @foreach($departments as $department)
+                        <option value="{{ $department->id }}" {{ request('reviewer_department_id') == $department->id ? 'selected' : '' }}>
                             {{ $department->name }}
                         </option>
                     @endforeach
@@ -314,7 +327,8 @@ document.addEventListener('DOMContentLoaded', function() {
             report_type: reportType,
             report_status: reportStatus,
             transaction_type_id: document.getElementById('transaction_type_id').value,
-            department_id: document.getElementById('department_id').value,
+            origin_department_id: document.getElementById('origin_department_id').value,
+            reviewer_department_id: document.getElementById('reviewer_department_id').value,
             date_from: document.getElementById('date_from').value,
             date_to: document.getElementById('date_to').value,
             requested_by: document.getElementById('requested_by').value,
@@ -343,6 +357,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             loadingIndicator.classList.add('hidden');
+            console.log('Report data:', data);
             displayReportResults(data, reportType);
             exportBtn.disabled = false;
         })
@@ -379,13 +394,15 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('reviewedTransactionsTable').classList.add('hidden');
         document.getElementById('emptyState').classList.add('hidden');
 
-        // Update summary cards
-        updateSummaryCards(data.stats);
-
+        // Access the correct nested data based on report type
         if (reportType === 'created') {
-            displayCreatedTransactions(data.transactions);
+            const createdData = data.created_transactions || {};
+            updateSummaryCards(createdData.stats || {});
+            displayCreatedTransactions(createdData.transactions || []);
         } else if (reportType === 'reviewed') {
-            displayReviewedTransactions(data.reviews);
+            const reviewedData = data.reviewed_transactions || {};
+            updateSummaryCards(reviewedData.stats || {});
+            displayReviewedTransactions(reviewedData.reviews || []);
         }
     }
 

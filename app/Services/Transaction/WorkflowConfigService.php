@@ -87,6 +87,10 @@ class WorkflowConfigService
                 $transitions[$currentState]['return_to_previous'] = "returned_to_{$prevDept}";
             }
 
+            // Reject transition - returns to origin/creator for complete resubmission
+            // Always available regardless of step position
+            $transitions[$currentState]['reject'] = "returned_to_" . $this->sanitizeDepartmentName($steps[0]['department_name']);
+
             // Add resubmit transition for returned states (goes back to the department that rejected)
             if ($index < $stepCount - 1) {
                 $nextDept = $this->sanitizeDepartmentName($steps[$index + 1]['department_name']);
@@ -181,7 +185,6 @@ class WorkflowConfigService
                 'department_id' => $deptId,
                 'description' => $step['notes'] ?? $step['description'] ?? null,
                 'expected_processing_minutes' => $expectedMinutes,
-                'is_skippable' => $step['is_skippable'] ?? ($workflow->canSkipStep($index + 1)),
                 'is_required' => $step['is_required'] ?? true,
                 'can_return_from_here' => $step['can_return_from_here'] ?? true,
                 'allowed_return_destinations' => $step['allowed_return_destinations'] ?? ['previous', 'originator'],

@@ -31,14 +31,54 @@
             </div>
         @endif
 
+
+
         <form action="{{ route('transactions.store') }}" method="POST" enctype="multipart/form-data"
             id="createTransactionForm">
             @csrf
             <input type="hidden" name="workflow_id" id="selectedWorkflowId" value="{{ old('workflow_id') }}">
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:grid-cols-3 gap-6">
                 {{-- Main Form --}}
-                <div class="lg:col-span-2 space-y-6">
+                <div class="space-y-6">
+                    {{-- Transaction Type Selection --}}
+                    <x-card title="Transaction Type">
+                        {{-- Debug Output --}}
+                        @if (config('app.debug'))
+                            <div class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded text-xs">
+                                <strong>Debug Info:</strong><br>
+                                Workflows Count: {{ $workflows->count() }}<br>
+                                WorkflowsData Count: {{ count($workflowsData) }}<br>
+                                @if ($workflows->count() > 0)
+                                    <strong>First Workflow:</strong><br>
+                                    ID: {{ $workflows->first()->id }}<br>
+                                    Name: {{ $workflows->first()->transactionType?->name ?? 'N/A' }}<br>
+                                    Has in WorkflowsData:
+                                    {{ isset($workflowsData[$workflows->first()->id]) ? 'Yes' : 'No' }}
+                                @endif
+                            </div>
+                        @endif
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Select Transaction Type <span class="text-red-500">*</span>
+                            </label>
+                            <select name="transaction_type" id="transactionTypeSelect"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                required onchange="handleTransactionTypeChange()">
+                                <option value="">-- Select Transaction Type --</option>
+                                @foreach ($workflows as $workflow)
+                                    <option value="{{ $workflow->id }}" data-workflow='@json($workflowsData[$workflow->id] ?? null)'>
+                                        {{ $workflow->id }} -
+                                        {{ $workflow->transactionType?->name ?? $workflow->display_transaction_name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('workflow_id')
+                                <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </x-card>
                     {{-- Combined Workflow Information & Progress --}}
                     <x-card title="Workflow Information & Progress" id="workflowInfoProgressCard" style="display: none;">
                         <div class="space-y-4">
@@ -57,7 +97,6 @@
                                         <dt class="text-xs text-gray-600 mb-1">Time Calculation</dt>
                                         <dd id="timeMethodBadge"></dd>
                                     </div>
-                                    </div>
                                     <div>
                                         <dt class="text-xs text-gray-600 mb-1">Total Steps</dt>
                                         <dd class="text-sm font-bold text-blue-900" id="sidebarStepCount">0</dd>
@@ -67,7 +106,8 @@
                                         <dd class="text-sm font-bold text-blue-900" id="estimatedTime">-</dd>
                                     </div>
                                 </div>
-                                <div id="workflowDescriptionContainer" class="mt-3 pt-3 border-t border-blue-200" style="display: none;">
+                                <div id="workflowDescriptionContainer" class="mt-3 pt-3 border-t border-blue-200"
+                                    style="display: none;">
                                     <dt class="text-xs text-gray-600 mb-1">Description</dt>
                                     <dd class="text-sm text-gray-700" id="workflowDescriptionText"></dd>
                                 </div>
@@ -87,7 +127,8 @@
                             </div>
 
                             {{-- Workflow Summary --}}
-                            <div id="workflowSummary" class="bg-gray-50 p-4 rounded-lg border border-gray-200" style="display: none;">
+                            <div id="workflowSummary" class="bg-gray-50 p-4 rounded-lg border border-gray-200"
+                                style="display: none;">
                                 <h3 class="text-sm font-semibold text-gray-700 mb-3">Summary</h3>
                                 <dl class="grid grid-cols-2 gap-3">
                                     <div class="flex justify-between text-sm">
@@ -111,43 +152,6 @@
                         </div>
                     </x-card>
 
-                    {{-- Transaction Type Selection --}}
-                    <x-card title="Transaction Type">
-                        {{-- Debug Output --}}
-                        @if(config('app.debug'))
-                            <div class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded text-xs">
-                                <strong>Debug Info:</strong><br>
-                                Workflows Count: {{ $workflows->count() }}<br>
-                                WorkflowsData Count: {{ count($workflowsData) }}<br>
-                                @if($workflows->count() > 0)
-                                    <strong>First Workflow:</strong><br>
-                                    ID: {{ $workflows->first()->id }}<br>
-                                    Name: {{ $workflows->first()->transactionType?->name ?? 'N/A' }}<br>
-                                    Has in WorkflowsData: {{ isset($workflowsData[$workflows->first()->id]) ? 'Yes' : 'No' }}
-                                @endif
-                            </div>
-                        @endif
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">
-                                Select Transaction Type <span class="text-red-500">*</span>
-                            </label>
-                            <select name="transaction_type" id="transactionTypeSelect"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                required onchange="handleTransactionTypeChange()">
-                                <option value="">-- Select Transaction Type --</option>
-                                @foreach($workflows as $workflow)
-                                    <option value="{{ $workflow->id }}"
-                                        data-workflow='@json($workflowsData[$workflow->id] ?? null)'>
-                                        {{ $workflow->id }} - {{ $workflow->transactionType?->name ?? $workflow->display_transaction_name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('workflow_id')
-                                <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </x-card>
 
                     {{-- Transaction Details --}}
                     <x-card title="Transaction Details" id="transactionDetailsCard" style="display: none;">
@@ -164,9 +168,8 @@
                                     <option value="user_{{ auth()->id() }}" selected>
                                         Head ({{ auth()->user()->name }})
                                     </option>
-                                    @foreach($assignStaff as $staff)
-                                        <option value="staff_{{ $staff->id }}"
-                                            data-staff-id="{{ $staff->id }}"
+                                    @foreach ($assignStaff as $staff)
+                                        <option value="staff_{{ $staff->id }}" data-staff-id="{{ $staff->id }}"
                                             data-department-id="{{ $staff->department_id }}"
                                             {{ old('requested_by') == 'staff_' . $staff->id ? 'selected' : '' }}>
                                             {{ $staff->full_name }} - {{ $staff->position ?? 'Staff' }}
@@ -203,7 +206,8 @@
 
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    Assign Staff <span class="text-red-500">*</span> <span class="text-xs text-gray-500">(Who will handle this)</span>
+                                    Assign Staff <span class="text-red-500">*</span> <span
+                                        class="text-xs text-gray-500">(Who will handle this)</span>
                                 </label>
                                 <div class="flex gap-2">
                                     <select name="assign_staff_id" id="assignStaffSelect" required
@@ -236,30 +240,26 @@
                             </label>
                             <div class="border border-gray-300 rounded-lg p-4 bg-gray-50">
                                 <div id="requiredDocumentsList" class="space-y-2">
-                                    <p class="text-sm text-gray-500 text-center py-2">Select a transaction type to view required documents</p>
+                                    <p class="text-sm text-gray-500 text-center py-2">Select a transaction type to view
+                                        required documents</p>
                                 </div>
                             </div>
                         </div>
                     </x-card>
                 </div>
-
-                {{-- Sidebar --}}
-                <div class="space-y-6">
-                    {{-- Actions --}}
-                    <x-card>
-                        <div class="space-y-3">
-                            <button type="submit"
-                                class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2">
-                                <i data-lucide="send" class="w-4 h-4"></i>
-                                Submit Transaction
-                            </button>
-                            <a href="{{ route('transactions.my') }}"
-                                class="block w-full px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 text-center">
-                                Cancel
-                            </a>
-                        </div>
-                    </x-card>
-                </div>
+                <x-card>
+                    <div class="space-y-3">
+                        <button type="submit"
+                            class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            Submit Transaction
+                        </button>
+                        <a href="{{ route('transactions.my') }}"
+                            class="block w-full px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 text-center">
+                            Cancel
+                        </a>
+                    </div>
+                </x-card>
             </div>
         </form>
     </x-container>
@@ -303,91 +303,92 @@
 @endsection
 
 @push('scripts')
-        <script>
-            // Workflows data from server
-            const workflowsData = @json($workflowsData);
-            const departments = @json($departments);
-            const documentTags = @json($documentTags);
+    <script>
+        // Workflows data from server
+        const workflowsData = @json($workflowsData);
+        const departments = @json($departments);
+        const documentTags = @json($documentTags);
 
-            let currentWorkflowData = null;
-            let workflowId = null;
+        let currentWorkflowData = null;
+        let workflowId = null;
 
-            console.log('=== Workflows Data ===', workflowsData);
-            console.log('=== Departments ===', departments);
+        console.log('=== Workflows Data ===', workflowsData);
+        console.log('=== Departments ===', departments);
 
-            // Handle transaction type selection change
-            window.handleTransactionTypeChange = function() {
-                const select = document.getElementById('transactionTypeSelect');
-                const selectedOption = select.options[select.selectedIndex];
+        // Handle transaction type selection change
+        window.handleTransactionTypeChange = function() {
+            const select = document.getElementById('transactionTypeSelect');
+            const selectedOption = select.options[select.selectedIndex];
 
-                if (!selectedOption.value) {
-                    // No workflow selected
-                    hideAllForms();
-                    document.getElementById('workflowDescription').textContent = 'Select a transaction type to begin';
-                    return;
-                }
-
-                // Get workflow data from the option's data attribute
-                currentWorkflowData = JSON.parse(selectedOption.getAttribute('data-workflow'));
-                console.log('Selected Workflow:', currentWorkflowData);
-
-                // Update global variables
-                workflowId = currentWorkflowData.id;
-
-                // Update hidden input
-                document.getElementById('selectedWorkflowId').value = workflowId;
-
-                // Update page description
-                document.getElementById('workflowDescription').textContent = currentWorkflowData.transaction_name;
-
-                // Show forms
-                showAllForms();
-
-                // Update workflow progress visualization
-                updateWorkflowProgress(currentWorkflowData);
-
-                // Update workflow information sidebar
-                updateWorkflowInformation(currentWorkflowData);
-
-                // Update required documents display
-                updateRequiredDocumentsDisplay(currentWorkflowData);
-            };
-
-            function hideAllForms() {
-                document.getElementById('transactionDetailsCard').style.display = 'none';
-                document.getElementById('workflowInfoProgressCard').style.display = 'none';
+            if (!selectedOption.value) {
+                // No workflow selected
+                hideAllForms();
+                document.getElementById('workflowDescription').textContent = 'Select a transaction type to begin';
+                return;
             }
 
-            function showAllForms() {
-                document.getElementById('transactionDetailsCard').style.display = 'block';
-                document.getElementById('workflowInfoProgressCard').style.display = 'block';
+            // Get workflow data from the option's data attribute
+            currentWorkflowData = JSON.parse(selectedOption.getAttribute('data-workflow'));
+            console.log('Selected Workflow:', currentWorkflowData);
+
+            // Update global variables
+            workflowId = currentWorkflowData.id;
+
+            // Update hidden input
+            document.getElementById('selectedWorkflowId').value = workflowId;
+
+            // Update page description
+            document.getElementById('workflowDescription').textContent = currentWorkflowData.transaction_name;
+
+            // Show forms
+            showAllForms();
+
+            // Update workflow progress visualization
+            updateWorkflowProgress(currentWorkflowData);
+
+            // Update workflow information sidebar
+            updateWorkflowInformation(currentWorkflowData);
+
+            // Update required documents display
+            updateRequiredDocumentsDisplay(currentWorkflowData);
+        };
+
+        function hideAllForms() {
+            document.getElementById('transactionDetailsCard').style.display = 'none';
+            document.getElementById('workflowInfoProgressCard').style.display = 'none';
+        }
+
+        function showAllForms() {
+            document.getElementById('transactionDetailsCard').style.display = 'block';
+            document.getElementById('workflowInfoProgressCard').style.display = 'block';
+        }
+
+        function updateWorkflowProgress(workflow) {
+            const timelineContainer = document.getElementById('workflowStepsTimeline');
+            const summaryContainer = document.getElementById('workflowSummary');
+
+            console.log('===== Workflow Progress Debug =====');
+            console.log('Workflow:', workflow);
+            console.log('Steps:', workflow.steps);
+
+            if (!workflow.steps || workflow.steps.length === 0) {
+                timelineContainer.innerHTML =
+                    '<p class="text-sm text-gray-500 text-center py-4">No workflow steps available</p>';
+                summaryContainer.style.display = 'none';
+                return;
             }
 
-            function updateWorkflowProgress(workflow) {
-                const timelineContainer = document.getElementById('workflowStepsTimeline');
-                const summaryContainer = document.getElementById('workflowSummary');
+            // Build timeline HTML with origin department as step 1
+            let timelineHTML = '';
+            let totalHours = 0;
+            const departmentsSet = new Set();
+            const documentTagsSet = new Set();
 
-                console.log('===== Workflow Progress Debug =====');
-                console.log('Workflow:', workflow);
-                console.log('Steps:', workflow.steps);
+            // Add origin department as Step 1
+            const originDept = '{{ auth()->user()->department->name ?? 'Your Department' }}';
+            departmentsSet.add(originDept);
 
-                if (!workflow.steps || workflow.steps.length === 0) {
-                    timelineContainer.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">No workflow steps available</p>';
-                    summaryContainer.style.display = 'none';
-                    return;
-                }
-
-                // Build timeline HTML with origin department as step 1
-                let timelineHTML = '';
-                let totalHours = 0;
-                const departmentsSet = new Set();
-                const documentTagsSet = new Set();
-
-                // Add origin department as Step 1
-                const originDept = '{{ auth()->user()->department->name ?? "Your Department" }}';
-                departmentsSet.add(originDept);
-
-                timelineHTML += `
+            timelineHTML += `
                     <div class="flex gap-3">
                         <div class="flex flex-col items-center">
                             <div class="w-8 h-8 rounded-full bg-purple-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
@@ -409,50 +410,52 @@
                     </div>
                 `;
 
-                // Add workflow steps (starting from step 2)
-                workflow.steps.forEach((step, index) => {
-                    const stepNumber = index + 2; // Origin is step 1
-                    const isLast = index === workflow.steps.length - 1;
+            // Add workflow steps (starting from step 2)
+            workflow.steps.forEach((step, index) => {
+                const stepNumber = index + 2; // Origin is step 1
+                const isLast = index === workflow.steps.length - 1;
 
-                    // Calculate time from expected_processing_minutes
-                    const expectedMinutes = parseInt(step.expected_processing_minutes) || 0;
-                    let stepHours = expectedMinutes / 60;
+                // Calculate time from expected_processing_minutes
+                const expectedMinutes = parseInt(step.expected_processing_minutes) || 0;
+                let stepHours = expectedMinutes / 60;
 
-                    totalHours += stepHours;
+                totalHours += stepHours;
 
-                    // Track unique departments
-                    if (step.department_name) {
-                        departmentsSet.add(step.department_name);
-                    }
+                // Track unique departments
+                if (step.department_name) {
+                    departmentsSet.add(step.department_name);
+                }
 
-                    // Track document tags
-                    if (step.document_tags && Array.isArray(step.document_tags)) {
-                        step.document_tags.forEach(tag => {
-                            const tagObj = documentTags.find(t => t.id === tag);
-                            if (tagObj) documentTagsSet.add(tagObj.name);
-                        });
-                    }
+                // Track document tags
+                if (step.document_tags && Array.isArray(step.document_tags)) {
+                    step.document_tags.forEach(tag => {
+                        const tagObj = documentTags.find(t => t.id === tag);
+                        if (tagObj) documentTagsSet.add(tagObj.name);
+                    });
+                }
 
-                    const departmentName = step.department_name || 'Unknown Department';
-                    const departmentHead = step.department_head || 'No head assigned';
+                const departmentName = step.department_name || 'Unknown Department';
+                const departmentHead = step.department_head || 'No head assigned';
 
-                    // Format time display from expected_processing_minutes
-                    let timeDisplay = formatMinutesDisplay(expectedMinutes);
+                // Format time display from expected_processing_minutes
+                let timeDisplay = formatMinutesDisplay(expectedMinutes);
 
-                    // Build document tags HTML
-                    let tagsHTML = '';
-                    if (step.document_tags && step.document_tags.length > 0) {
-                        tagsHTML = '<div class="mt-2"><div class="text-xs text-gray-500 mb-1"><i data-lucide="file-text" class="w-3 h-3 inline"></i> Required Documents:</div><div class="flex flex-wrap gap-1">';
-                        step.document_tags.forEach(tagId => {
-                            const tag = documentTags.find(t => t.id === tagId);
-                            if (tag) {
-                                tagsHTML += `<span class="inline-block px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">${tag.name}</span>`;
-                            }
-                        });
-                        tagsHTML += '</div></div>';
-                    }
+                // Build document tags HTML
+                let tagsHTML = '';
+                if (step.document_tags && step.document_tags.length > 0) {
+                    tagsHTML =
+                        '<div class="mt-2"><div class="text-xs text-gray-500 mb-1"><i data-lucide="file-text" class="w-3 h-3 inline"></i> Required Documents:</div><div class="flex flex-wrap gap-1">';
+                    step.document_tags.forEach(tagId => {
+                        const tag = documentTags.find(t => t.id === tagId);
+                        if (tag) {
+                            tagsHTML +=
+                                `<span class="inline-block px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">${tag.name}</span>`;
+                        }
+                    });
+                    tagsHTML += '</div></div>';
+                }
 
-                    timelineHTML += `
+                timelineHTML += `
                         <div class="flex gap-3">
                             <div class="flex flex-col items-center">
                                 <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
@@ -475,79 +478,293 @@
                             </div>
                         </div>
                     `;
+            });
+
+            timelineContainer.innerHTML = timelineHTML;
+
+            // Update summary (include origin in count)
+            document.getElementById('totalStepsCount').textContent = workflow.steps.length + 1;
+            document.getElementById('totalDepartments').textContent = departmentsSet.size;
+            document.getElementById('totalEstimatedTime').textContent = formatTime(totalHours);
+            document.getElementById('totalDocumentTags').textContent = documentTagsSet.size;
+            summaryContainer.style.display = 'block';
+
+            // Re-initialize lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
+
+        function updateWorkflowInformation(workflow) {
+            document.getElementById('workflowName').textContent = workflow.transaction_name;
+
+            // Description
+            if (workflow.description) {
+                document.getElementById('workflowDescriptionContainer').style.display = 'block';
+                document.getElementById('workflowDescriptionText').textContent = workflow.description;
+            } else {
+                document.getElementById('workflowDescriptionContainer').style.display = 'none';
+            }
+
+            // Classification
+            if (workflow.classification) {
+                const classificationLabels = @json($classificationLabels);
+                const classColors = {
+                    'simple': 'bg-green-100 text-green-800 border-green-300',
+                    'complex': 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                    'highly_technical': 'bg-red-100 text-red-800 border-red-300'
+                };
+                const color = classColors[workflow.classification] || 'bg-gray-100 text-gray-800 border-gray-300';
+                const label = classificationLabels[workflow.classification] || workflow.classification;
+
+                document.getElementById('classificationContainer').style.display = 'block';
+                document.getElementById('classificationBadge').innerHTML =
+                    `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
+                            <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
+                            ${label}
+                        </span>`;
+            } else {
+                document.getElementById('classificationContainer').style.display = 'none';
+            }
+
+            // Time Calculation Method
+            if (workflow.time_calculation_method) {
+                const timeLabels = @json($timeCalculationLabels);
+                const timeColors = {
+                    'office_days': 'bg-blue-100 text-blue-800 border-blue-300',
+                    'calendar_days': 'bg-purple-100 text-purple-800 border-purple-300',
+                    'working_hours': 'bg-indigo-100 text-indigo-800 border-indigo-300'
+                };
+                const timeIcons = {
+                    'office_days': 'briefcase',
+                    'calendar_days': 'calendar',
+                    'working_hours': 'clock'
+                };
+                const color = timeColors[workflow.time_calculation_method] || 'bg-gray-100 text-gray-800 border-gray-300';
+                const icon = timeIcons[workflow.time_calculation_method] || 'clock';
+                const label = timeLabels[workflow.time_calculation_method] || workflow.time_calculation_method;
+
+                document.getElementById('timeMethodContainer').style.display = 'block';
+                document.getElementById('timeMethodBadge').innerHTML =
+                    `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
+                            <i data-lucide="${icon}" class="w-3 h-3 mr-1"></i>
+                            ${label}
+                        </span>`;
+            } else {
+                document.getElementById('timeMethodContainer').style.display = 'none';
+            }
+
+            // Update sidebar step count and estimated time
+            const totalSteps = workflow.steps ? workflow.steps.length + 1 : 1; // +1 for origin
+            document.getElementById('sidebarStepCount').textContent = totalSteps;
+
+            // Calculate total estimated time
+            let totalMinutes = 0;
+            if (workflow.steps && workflow.steps.length > 0) {
+                workflow.steps.forEach(step => {
+                    totalMinutes += parseInt(step.expected_processing_minutes) || 0;
                 });
+            }
+            const totalHours = totalMinutes / 60;
+            document.getElementById('estimatedTime').textContent = formatTime(totalHours);
 
-                timelineContainer.innerHTML = timelineHTML;
+            // Re-initialize lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
 
-                // Update summary (include origin in count)
-                document.getElementById('totalStepsCount').textContent = workflow.steps.length + 1;
-                document.getElementById('totalDepartments').textContent = departmentsSet.size;
-                document.getElementById('totalEstimatedTime').textContent = formatTime(totalHours);
-                document.getElementById('totalDocumentTags').textContent = documentTagsSet.size;
-                summaryContainer.style.display = 'block';
+        function updateRequiredDocumentsDisplay(workflow) {
+            const container = document.getElementById('requiredDocumentsDisplay');
+            const listContainer = document.getElementById('requiredDocumentsList');
+
+            // Collect all unique document tags from all steps
+            const allDocumentTags = new Set();
+
+            if (workflow.steps && workflow.steps.length > 0) {
+                workflow.steps.forEach(step => {
+                    if (step.document_tags && Array.isArray(step.document_tags)) {
+                        step.document_tags.forEach(tagId => allDocumentTags.add(tagId));
+                    }
+                });
+            }
+
+            if (allDocumentTags.size > 0) {
+                let html = '<div class="space-y-2">';
+                allDocumentTags.forEach(tagId => {
+                    const tag = documentTags.find(t => t.id === tagId);
+                    if (tag) {
+                        html += `
+                                <div class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200">
+                                    <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                                    <span class="text-sm font-medium text-gray-700">${tag.name}</span>
+                                </div>
+                            `;
+                    }
+                });
+                html += '</div>';
+                listContainer.innerHTML = html;
+                container.style.display = 'block';
 
                 // Re-initialize lucide icons
                 if (typeof lucide !== 'undefined') {
                     lucide.createIcons();
                 }
+            } else {
+                listContainer.innerHTML =
+                    '<p class="text-sm text-gray-500 text-center py-2">No required documents for this workflow</p>';
+                container.style.display = 'block';
+            }
+        }
+
+        function formatTime(hours) {
+            if (!hours || hours === 0) return '-';
+
+            const days = Math.floor(hours / 8);
+            const remainingHours = hours % 8;
+
+            if (days > 0 && remainingHours > 0) {
+                return `${days}d ${remainingHours.toFixed(1)}h`;
+            } else if (days > 0) {
+                return `${days}d`;
+            } else {
+                return `${remainingHours.toFixed(1)}h`;
+            }
+        }
+
+        function formatMinutesDisplay(minutes) {
+            if (!minutes || minutes === 0) return 'Not specified';
+
+            const hours = Math.floor(minutes / 60);
+            const remainingMinutes = minutes % 60;
+            const days = Math.floor(hours / 8);
+            const remainingHours = hours % 8;
+
+            let display = '';
+            if (days > 0) {
+                display += `${days} day${days > 1 ? 's' : ''}`;
+            }
+            if (remainingHours > 0) {
+                display += (display ? ' ' : '') + `${remainingHours} hour${remainingHours > 1 ? 's' : ''}`;
+            }
+            if (remainingMinutes > 0) {
+                display += (display ? ' ' : '') + `${remainingMinutes} min${remainingMinutes > 1 ? 's' : ''}`;
             }
 
-            function updateWorkflowInformation(workflow) {
-                document.getElementById('workflowName').textContent = workflow.transaction_name;
+            return display || 'Not specified';
+        }
 
-                // Description
-                if (workflow.description) {
-                    document.getElementById('workflowDescriptionContainer').style.display = 'block';
-                    document.getElementById('workflowDescriptionText').textContent = workflow.description;
+        function updateRequestedBySelect() {
+            // This function can be used to handle any logic when requested_by changes
+            console.log('Requested by changed');
+        }
+
+        // Staff Modal Functions
+        function openCreateStaffModal() {
+            const modal = window['createStaffModal'];
+            if (modal) {
+                modal.showModal();
+            }
+        }
+
+        async function saveNewStaff() {
+            const firstName = document.getElementById('staffFirstName').value.trim();
+            const lastName = document.getElementById('staffLastName').value.trim();
+            const saveBtn = document.getElementById('saveStaffBtn');
+            const saveBtnText = document.getElementById('saveStaffBtnText');
+
+            // Clear previous errors
+            document.getElementById('staffFirstNameError').classList.add('hidden');
+            document.getElementById('staffLastNameError').classList.add('hidden');
+
+            // Validate
+            let hasError = false;
+            if (!firstName) {
+                document.getElementById('staffFirstNameError').textContent = 'First name is required';
+                document.getElementById('staffFirstNameError').classList.remove('hidden');
+                hasError = true;
+            }
+            if (!lastName) {
+                document.getElementById('staffLastNameError').textContent = 'Last name is required';
+                document.getElementById('staffLastNameError').classList.remove('hidden');
+                hasError = true;
+            }
+
+            if (hasError) return;
+
+            // Show loading state
+            saveBtn.disabled = true;
+            saveBtnText.textContent = 'Creating...';
+
+            try {
+                const response = await fetch('{{ route('staff.store') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        first_name: firstName,
+                        last_name: lastName,
+                        department_id: {{ auth()->user()->department_id ?? 'null' }}
+                    })
+                });
+
+                const data = await response.json();
+                console.log('Response:', data);
+
+                if (response.ok && data.success) {
+                    // Add new staff to "Assign Staff" dropdown
+                    const assignStaffSelect = document.getElementById('assignStaffSelect');
+                    const assignOption = document.createElement('option');
+                    assignOption.value = data.staff.id;
+                    assignOption.textContent = data.staff.full_name;
+                    assignOption.selected = true;
+                    assignStaffSelect.appendChild(assignOption);
+
+                    // Add new staff to "Requested By" dropdown
+                    const requestedBySelect = document.getElementById('requestedBySelect');
+                    const requestedByOption = document.createElement('option');
+                    requestedByOption.value = `staff_${data.staff.id}`;
+                    requestedByOption.setAttribute('data-staff-id', data.staff.id);
+                    requestedByOption.setAttribute('data-department-id', data.staff.department_id || '');
+                    requestedByOption.textContent = `${data.staff.full_name} - ${data.staff.position || 'Staff'}`;
+                    requestedBySelect.appendChild(requestedByOption);
+
+                    // Close modal
+                    window['createStaffModal'].close();
+
+                    // Reset form
+                    document.getElementById('createStaffForm').reset();
+
+                    // Show success message (optional)
+                    alert('Staff created successfully!');
                 } else {
-                    document.getElementById('workflowDescriptionContainer').style.display = 'none';
+                    // Handle validation errors
+                    if (data.errors) {
+                        let errorMessages = Object.values(data.errors).flat().join('\n');
+                        alert('Validation Error:\n' + errorMessages);
+                    } else {
+                        alert(data.message || 'Failed to create staff');
+                    }
                 }
+            } catch (error) {
+                console.error('Error details:', error);
+                alert('An error occurred while creating staff. Check console for details.');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtnText.textContent = 'Create Staff';
+            }
+        }
 
-                // Classification
-                if (workflow.classification) {
-                    const classificationLabels = @json($classificationLabels);
-                    const classColors = {
-                        'simple': 'bg-green-100 text-green-800 border-green-300',
-                        'complex': 'bg-yellow-100 text-yellow-800 border-yellow-300',
-                        'highly_technical': 'bg-red-100 text-red-800 border-red-300'
-                    };
-                    const color = classColors[workflow.classification] || 'bg-gray-100 text-gray-800 border-gray-300';
-                    const label = classificationLabels[workflow.classification] || workflow.classification;
-
-                    document.getElementById('classificationContainer').style.display = 'block';
-                    document.getElementById('classificationBadge').innerHTML =
-                        `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
-                            <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
-                            ${label}
-                        </span>`;
-                } else {
-                    document.getElementById('classificationContainer').style.display = 'none';
-                }
-
-                // Time Calculation Method
-                if (workflow.time_calculation_method) {
-                    const timeLabels = @json($timeCalculationLabels);
-                    const timeColors = {
-                        'office_days': 'bg-blue-100 text-blue-800 border-blue-300',
-                        'calendar_days': 'bg-purple-100 text-purple-800 border-purple-300',
-                        'working_hours': 'bg-indigo-100 text-indigo-800 border-indigo-300'
-                    };
-                    const timeIcons = {
-                        'office_days': 'briefcase',
-                        'calendar_days': 'calendar',
-                        'working_hours': 'clock'
-                    };
-                    const color = timeColors[workflow.time_calculation_method] || 'bg-gray-100 text-gray-800 border-gray-300';
-                    const icon = timeIcons[workflow.time_calculation_method] || 'clock';
-                    const label = timeLabels[workflow.time_calculation_method] || workflow.time_calculation_method;
-
-                    document.getElementById('timeMethodContainer').style.display = 'block';
-                    document.getElementById('timeMethodBadge').innerHTML =
-                        `<span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full border-2 ${color}">
-                            <i data-lucide="${icon}" class="w-3 h-3 mr-1"></i>
-                            ${label}
-                        </span>`;
-                } else {
-                    document.getElementById('timeMethodContainer').style.display = 'none';
-                }
-
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // If there's an old value, trigger the change
+            const select = document.getElementById('transactionTypeSelect');
+            if (select.value) {
+                handleTransactionTypeChange();
+            }
+        });
+    </script>
+@endpush

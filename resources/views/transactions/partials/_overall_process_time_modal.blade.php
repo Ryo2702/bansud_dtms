@@ -12,14 +12,26 @@
                     $overallStartTime = $transaction->created_at;
                     $overallEndTime = $transaction->completed_at ?? now();
 
-                    // Use database values for accurate tracking
-                    // Total Actual Processing Minutes (from database - sum of all actual_processing_minutes)
-                    $totalProcessMinutes = (int) ($transaction->total_processing_minutes ?? 0);
-                    $totalProcessSeconds = $totalProcessMinutes * 60;
-                    $totalProcessDays = (int) floor($totalProcessMinutes / (24 * 60));
-                    $totalProcessHours = (int) floor(($totalProcessMinutes % (24 * 60)) / 60);
-                    $totalProcessMins = (int) ($totalProcessMinutes % 60);
+                    // Calculate total processing time from all steps for accurate seconds tracking
+                    $totalProcessSeconds = 0;
+                    foreach ($allSteps as $step) {
+                        if (!($step['is_origin'] ?? false) && isset($step['started_at'])) {
+                            $stepStart = \Carbon\Carbon::parse($step['started_at']);
+                            $stepEnd = isset($step['completed_at']) 
+                                ? \Carbon\Carbon::parse($step['completed_at']) 
+                                : ($step['status'] === 'current' ? now() : null);
+                            
+                            if ($stepEnd) {
+                                $totalProcessSeconds += $stepStart->diffInSeconds($stepEnd);
+                            }
+                        }
+                    }
+                    
+                    $totalProcessDays = (int) floor($totalProcessSeconds / (24 * 60 * 60));
+                    $totalProcessHours = (int) floor(($totalProcessSeconds % (24 * 60 * 60)) / 3600);
+                    $totalProcessMins = (int) floor(($totalProcessSeconds % 3600) / 60);
                     $totalProcessSecs = (int) ($totalProcessSeconds % 60);
+                    $totalProcessMinutes = (int) floor($totalProcessSeconds / 60);
 
                     // Processing Time (expected/configured time for all steps)
                     $processingTimeMinutes = 0;

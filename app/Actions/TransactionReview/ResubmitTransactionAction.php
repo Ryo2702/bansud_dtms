@@ -21,13 +21,24 @@ class ResubmitTransactionAction
         if ($isOfficeDays) {
             // Keep as pending for office_days workflows
             $updates = [
+                'status' => 'pending',
                 'received_status' => 'pending',
             ];
+
+            $reviewer->update($updates);
+
+            // Set grace period for office_days workflows
+            \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
         } else {
+            // For regular workflows, set grace period first before auto-receive
+            // This ensures resubmissions are tracked with grace period
+            \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
+
             // Auto-receive for other calculation methods
             $now = system_now();
 
             $updates = [
+                'status' => 'pending',
                 'received_status' => 'received',
                 'received_at' => $now,
                 'received_by' => $user->id,
@@ -38,9 +49,9 @@ class ResubmitTransactionAction
             if (!$reviewer->original_started_processing_at) {
                 $updates['original_started_processing_at'] = $now;
             }
-        }
 
-        $reviewer->update($updates);
+            $reviewer->update($updates);
+        }
 
         // Send notification to the assigned reviewer
         $transaction = $reviewer->transaction;

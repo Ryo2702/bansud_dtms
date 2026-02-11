@@ -27,38 +27,18 @@ class TransactionReminderController extends Controller
             }
 
             // Load necessary relationships
-            $transaction->load(['originDepartment.head', 'currentReviewer.reviewer']);
+            $transaction->load(['currentReviewer.reviewer']);
 
             // Determine who to send the reminder to
             $recipients = [];
             $reminderType = '';
 
-            // Check if beyond processing time
+            // Check if beyond processing time (overdue)
             $isBeyondProcessing = $transaction->due_date && is_past($transaction->due_date);
 
-            // Check if not received by origin department (completed transaction)
-            $isNotReceivedByOrigin = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';
-
-            // Check if current reviewer hasn't received the transaction
-            $currentReviewer = $transaction->currentReviewer;
-            $isNotReceivedByReviewer = $currentReviewer &&
-                                       $currentReviewer->received_status === 'pending' &&
-                                       $transaction->transaction_status === 'in_progress';
-
-            if ($isNotReceivedByOrigin) {
-                // Send reminder to origin department head for completed but not received transaction
-                if ($transaction->originDepartment && $transaction->originDepartment->head) {
-                    $recipients[] = $transaction->originDepartment->head;
-                    $reminderType = 'not_received_origin';
-                }
-            } elseif ($isNotReceivedByReviewer) {
-                // Send reminder to current reviewer who hasn't received the transaction yet
-                if ($currentReviewer->reviewer) {
-                    $recipients[] = $currentReviewer->reviewer;
-                    $reminderType = 'not_received_reviewer';
-                }
-            } elseif ($isBeyondProcessing) {
+            if ($isBeyondProcessing) {
                 // Send reminder to current reviewer for overdue transaction
+                $currentReviewer = $transaction->currentReviewer;
                 if ($currentReviewer && $currentReviewer->reviewer) {
                     $recipients[] = $currentReviewer->reviewer;
                     $reminderType = 'overdue';
@@ -68,7 +48,7 @@ class TransactionReminderController extends Controller
             if (empty($recipients)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'No recipients found for this reminder.'
+                    'message' => 'This transaction is not overdue or has no assigned reviewer.'
                 ], 400);
             }
 
@@ -83,12 +63,7 @@ class TransactionReminderController extends Controller
             }
 
             // Log the reminder action
-            $reminderRemarks = match($reminderType) {
-                'overdue' => 'Transaction beyond processing time',
-                'not_received_reviewer' => 'Reviewer has not received transaction',
-                'not_received_origin' => 'Origin department has not confirmed receipt',
-                default => 'Reminder sent'
-            };
+            $reminderRemarks = 'Transaction beyond processing time';
 
             TransactionLog::create([
                 'transaction_id' => $transaction->id,

@@ -25,8 +25,6 @@
                     $q->where('name', 'Admin');
                 })->count();
 
-                // Count unique user requesters only (from created_by field)
-                $totalRequesters = \App\Models\Transaction::distinct('created_by')->count('created_by');
 
                 $totalDepartments = \App\Models\Department::where('status', 1)->count();
                 $totalTransactions = \App\Models\Transaction::count();
@@ -60,13 +58,13 @@
                     </div>
                 </a>
 
-                {{-- Total Requesters Card --}}
+                {{-- Total Transactions Card --}}
                 <div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
                     <div class="p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-sm font-medium text-gray-600">Total Requesters</p>
-                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalRequesters }}</p>
+                                <p class="text-sm font-medium text-gray-600">Total Transactions</p>
+                                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $totalTransactions }}</p>
                             </div>
                             <div class="w-12 h-12 bg-emerald-50 rounded-lg flex items-center justify-center">
                                 <svg class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor"
@@ -77,7 +75,7 @@
                             </div>
                         </div>
                         <div class="mt-4">
-                            <span class="text-xs text-gray-500">Unique requesters</span>
+                            <span class="text-xs text-gray-500">Created transactions</span>
                         </div>
                     </div>
                 </div>

@@ -339,6 +339,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             loadingIndicator.classList.add('hidden');
+            console.log('Report data:', data);
             displayReportResults(data, reportType);
             exportBtn.disabled = false;
         })
@@ -375,13 +376,15 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('reviewedTransactionsTable').classList.add('hidden');
         document.getElementById('emptyState').classList.add('hidden');
 
-        // Update summary cards
-        updateSummaryCards(data.stats);
-
+        // Access the correct nested data based on report type
         if (reportType === 'created') {
-            displayCreatedTransactions(data.transactions);
+            const createdData = data.created_transactions || {};
+            updateSummaryCards(createdData.stats || {});
+            displayCreatedTransactions(createdData.transactions || []);
         } else if (reportType === 'reviewed') {
-            displayReviewedTransactions(data.reviews);
+            const reviewedData = data.reviewed_transactions || {};
+            updateSummaryCards(reviewedData.stats || {});
+            displayReviewedTransactions(reviewedData.reviews || []);
         }
     }
 

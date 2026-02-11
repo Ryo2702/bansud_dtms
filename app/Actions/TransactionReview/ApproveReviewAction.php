@@ -6,6 +6,7 @@ use App\Helpers\NotificationHelper;
 use App\Models\Transaction;
 use App\Models\TransactionReviewer;
 use App\Models\User;
+use App\Services\GracePeriodService;
 use App\Services\ProcessingTimeService;
 use App\Services\Transaction\WorkflowEngineService;
 
@@ -184,7 +185,7 @@ class ApproveReviewAction
         if ($nextReviewerUser) {
             $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : $transaction->revision_number;
 
-            TransactionReviewer::create([
+            $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $nextReviewerUser->id,
                 'department_id' => $nextDepartmentId,
@@ -197,6 +198,9 @@ class ApproveReviewAction
                 'iteration_number' => $nextIterationNumber,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,
             ]);
+
+            // Set grace period for auto-receive
+            GracePeriodService::setGracePeriodForReviewer($newReviewer);
 
             $transaction->update([
                 'department_id' => $nextDepartmentId,

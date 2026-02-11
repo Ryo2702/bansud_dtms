@@ -68,6 +68,24 @@
 
 
                 <div class="navbar-end flex items-center gap-2">
+                    <!-- Search Bar -->
+                    <div class="relative hidden md:block">
+                        <form action="{{ route('transactions.search') }}" method="POST" class="flex items-center">
+                            @csrf
+                            <div class="relative">
+                                <input type="text"
+                                       name="tracking_number"
+                                       placeholder="Search tracking number..."
+                                       class="w-64 px-4 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                       required>
+                                <button type="submit"
+                                        class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
+                                        title="Search Transaction">
+                                    <i data-lucide="search" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
 
                     <!-- Message bell (shows pop-up toasts) -->
                     {{-- <div class="relative">

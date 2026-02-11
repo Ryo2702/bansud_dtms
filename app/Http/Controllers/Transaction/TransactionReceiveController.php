@@ -177,6 +177,11 @@ class TransactionReceiveController extends Controller
             return back()->with('error', 'You can only resubmit transactions assigned to your department.');
         }
 
+        // Verify the status is re_submit or returned (awaiting resubmission)
+        if (!in_array($reviewer->status, ['re_submit', 'returned'])) {
+            return back()->with('error', 'This transaction is not in resubmission status.');
+        }
+
         // Verify this is actually a resubmission (iteration_number > 1)
         if ($reviewer->iteration_number <= 1) {
             return back()->with('error', 'This action is only available for resubmissions.');

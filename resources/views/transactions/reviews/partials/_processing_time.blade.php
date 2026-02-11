@@ -32,8 +32,8 @@
         };
 
         // Format current time
-        $hours = floor($currentMinutes / 60);
-        $minutes = $currentMinutes % 60;
+        $hours = (int) floor($currentMinutes / 60);
+        $minutes = (int) floor($currentMinutes % 60);
         $timeDisplay = $hours > 0 ? sprintf('%dh %dm', $hours, $minutes) : sprintf('%dm', $minutes);
     } else {
         // Received but timer not started (shouldn't happen with proper flow)

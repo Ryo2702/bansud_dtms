@@ -17,12 +17,7 @@
                     <p class="text-gray-600 mt-1">{{ $transaction->workflow->transaction_name ?? 'Transaction Details' }}</p>
                 </div>
                 <div class="flex gap-2 flex-wrap">
-                    <a href="{{ route('transactions.tracker', $transaction) }}"
-                        class="inline-flex items-center px-4 py-2 border-2 border-blue-600 text-blue-600 font-medium rounded-lg hover:bg-blue-50 transition-colors">
-                        <i data-lucide="map-pin" class="w-4 h-4 mr-2"></i>
-                        Track Progress
-                    </a>
-
+                    {{-- Action Buttons --}}
                     @if (!Auth::user()->isAdmin())
                         @if ($transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending' && $transaction->origin_department_id === Auth::user()->department_id)
                             <button type="button"
@@ -31,9 +26,6 @@
                                 <i data-lucide="package-check" class="w-4 h-4 mr-2"></i>
                                 Confirm Received
                             </button>
-
-                                </button>
-                            @endif
                         @endif
 
                         @if ($transaction->transaction_status === 'in_progress' && Auth::check() && Auth::id() === $transaction->created_by)
@@ -228,10 +220,6 @@
                             </dd>
                         </div>
 
-                                </dd>
-                            </div>
-                        @endif
-
                         {{-- Divider --}}
                         <div class="md:col-span-2 border-t border-gray-200 my-2"></div>
 
@@ -321,10 +309,6 @@
                             <dt class="text-sm text-gray-500">Origin Department</dt>
                             <dd class="font-medium">{{ $transaction->originDepartment->name ?? 'N/A' }}</dd>
                         </div>
-
-                                </dd>
-                            </div>
-                        @endif
 
                         @if($transaction->origin_can_return_to_skipped === false)
                             <div>

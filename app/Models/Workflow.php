@@ -292,21 +292,6 @@ class Workflow extends Model
         }
         $this->documentTags()->sync($syncData);
     }
-}
-
-        // Check authority level
-        if (isset($conditions['min_authority_level'])) {
-            $userLevel = $context['user_level'] ?? 'staff';
-            $requiredLevel = $conditions['min_authority_level'];
-
-            $levels = ['staff' => 1, 'head' => 2, 'admin' => 3];
-            if (($levels[$userLevel] ?? 0) < ($levels[$requiredLevel] ?? 0)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     /**
      * Get the department head who created this custom workflow

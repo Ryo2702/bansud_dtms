@@ -24,10 +24,14 @@
         <i data-lucide="arrow-left-circle" class="w-3 h-3 mr-1"></i>
         Returned to Previous
     </span>
-@elseif($review->status === 're_submit' || $review->status === 'return_to_orginating')
+@elseif(in_array($review->status, ['re_submit', 'returned', 'return_to_orginating']))
     <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded-full">
         <i data-lucide="corner-down-left" class="w-3 h-3 mr-1"></i>
-        Returned
+        @if($review->status === 're_submit')
+            Returned to Creator
+        @else
+            Returned
+        @endif
     </span>
 @else
     <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-gray-800 bg-gray-100 rounded-full">

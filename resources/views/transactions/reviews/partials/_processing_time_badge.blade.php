@@ -1,6 +1,8 @@
 {{-- Process Time Badge --}}
 @php
     $isReceivedByReviewer = $review->received_status === 'received';
+    $isPaused = $review->is_processing_paused ?? false;
+    $hasBeenReturned = $review->has_been_returned ?? false;
 
     if (!$isReceivedByReviewer) {
         $statusConfig = [
@@ -8,7 +10,18 @@
             'text' => 'text-purple-800',
             'icon' => 'inbox',
             'label' => 'Not Received',
-            'detail' => 'Awaiting receipt'
+            'detail' => 'Awaiting receipt',
+            'additionalInfo' => null
+        ];
+    } elseif ($isPaused) {
+        // Show paused status (e.g., returned to originator)
+        $statusConfig = [
+            'bg' => 'bg-yellow-100',
+            'text' => 'text-yellow-800',
+            'icon' => 'pause-circle',
+            'label' => 'Paused',
+            'detail' => 'Waiting for resubmission',
+            'additionalInfo' => $hasBeenReturned ? '(Returned)' : null
         ];
     } elseif (!$review->started_processing_at) {
         $statusConfig = [
@@ -16,7 +29,8 @@
             'text' => 'text-blue-800',
             'icon' => 'package-check',
             'label' => 'Received',
-            'detail' => 'Awaiting Review'
+            'detail' => 'Awaiting Review',
+            'additionalInfo' => null
         ];
     } elseif ($review->actual_processing_minutes) {
         // Completed review - show final processing time
@@ -24,7 +38,7 @@
         $isOverdue = $review->actual_processing_minutes > $expectedMinutes;
 
         $hours = (int) floor($review->actual_processing_minutes / 60);
-        $minutes = (int) ($review->actual_processing_minutes % 60);
+        $minutes = (int) floor($review->actual_processing_minutes % 60);
 
         if ($hours > 0) {
             $detail = $hours . 'h ' . $minutes . 'm total';
@@ -37,7 +51,8 @@
             'text' => $isOverdue ? 'text-red-800' : 'text-green-800',
             'icon' => $isOverdue ? 'alert-triangle' : 'check-circle',
             'label' => $isOverdue ? 'Overdue' : 'On Time',
-            'detail' => $detail
+            'detail' => $detail,
+            'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null
         ];
     } else {
         // In progress - calculate countdown
@@ -46,13 +61,13 @@
         $expectedMinutes = $review->expected_processing_minutes ?? 30;
         $stepDueTime = $stepStartTime->copy()->addMinutes($expectedMinutes);
 
-        $minutesRemaining = (int) round($now->diffInMinutes($stepDueTime, false));
+        $minutesRemaining = (int) floor($now->diffInMinutes($stepDueTime, false));
         $isOverdue = $minutesRemaining < 0;
 
         if ($isOverdue) {
             $overdueMinutes = abs($minutesRemaining);
             $overdueHours = (int) floor($overdueMinutes / 60);
-            $overdueMins = $overdueMinutes % 60;
+            $overdueMins = (int) floor($overdueMinutes % 60);
             $overdueDays = (int) floor($overdueHours / 24);
 
             if ($overdueDays > 0) {
@@ -68,11 +83,12 @@
                 'text' => 'text-red-800',
                 'icon' => 'alert-triangle',
                 'label' => 'Overdue',
-                'detail' => $detail
+                'detail' => $detail,
+                'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null
             ];
         } else {
             $remainingHours = (int) floor($minutesRemaining / 60);
-            $remainingMins = $minutesRemaining % 60;
+            $remainingMins = (int) floor($minutesRemaining % 60);
             $remainingDays = (int) floor($remainingHours / 24);
 
             if ($remainingDays > 0) {
@@ -88,7 +104,8 @@
                 'text' => 'text-green-800',
                 'icon' => 'check-circle',
                 'label' => 'On Time',
-                'detail' => $detail
+                'detail' => $detail,
+                'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null
             ];
         }
     }
@@ -103,5 +120,8 @@
     </span>
     <span class="process-time-detail text-xs {{ $statusConfig['text'] }} mt-1 ml-1">
         {{ $statusConfig['detail'] }}
+        @if($statusConfig['additionalInfo'])
+            <span class="font-semibold ml-1">{{ $statusConfig['additionalInfo'] }}</span>
+        @endif
     </span>
 </div>

@@ -52,6 +52,9 @@ class TransactionReviewerController extends Controller
         $user = $request->user();
         $tab = $request->get('tab', 'pending');
 
+        // Process expired grace periods automatically
+        \App\Services\GracePeriodService::processExpiredGracePeriods();
+
         // Use DTOs for filters and sorting
         $filters = ReviewFiltersDTO::fromRequest($request->all());
         $sorting = SortingOptionsDTO::fromRequest($request->all());
@@ -80,14 +83,93 @@ class TransactionReviewerController extends Controller
             ['path' => $request->url(), 'query' => $request->except('page')]
         );
 
-        // Resubmission reviews (iteration_number > 1 OR returned from next step and pending)
-        $resubmissionQuery = $this->pendingReviewsQuery->get($user, $filters->toArray())
+        // Resubmission reviews - includes:
+        // 1. Pending reviews with iteration > 1 (already resubmitted)
+        // 2. Pending reviews returned from next step
+        // 3. Reviews that current user returned (re_submit status) - to track what they sent back
+        // BUT exclude transactions where the user is the creator
+        $resubmissionQueryPending = $this->pendingReviewsQuery->get($user, $filters->toArray())
             ->where(function($q) {
                 $q->where('iteration_number', '>', 1)
                   ->orWhere('return_source', 'from_next_step');
+            })
+            ->whereHas('transaction', function($q) use ($user) {
+                $q->where('created_by', '!=', $user->id); // Exclude if user is creator
             });
-        $this->sortingQuery->apply($resubmissionQuery, $sorting->sortBy, $sorting->sortOrder);
-        $resubmissionReviews = $resubmissionQuery->paginate(20)->appends($request->except('page'));
+
+        // Also get reviews where this user returned them (status = re_submit)
+        // BUT exclude transactions where this user is the creator (those should only show in transactions list)
+        $resubmissionQueryReturned = TransactionReviewer::with([
+            'transaction.workflow',
+            'transaction.creator',
+            'transaction.requester',
+            'transaction.requestedByStaff',
+            'transaction.department',
+            'transaction.originDepartment',
+            'department',
+            'receivedBy',
+            'previousReviewer',
+            'previousReviewer.department'
+        ])
+        ->where('status', 're_submit')
+        ->whereHas('transaction', function($q) use ($user) {
+            $q->where('transaction_status', '!=', 'cancelled')
+              ->where('created_by', '!=', $user->id); // Exclude if user is creator
+        });
+
+        if (!$user->isAdmin()) {
+            $resubmissionQueryReturned->forReviewer($user->id);
+        }
+
+        // Apply filters to returned query
+        if (!empty($filters->transactionCode)) {
+            $resubmissionQueryReturned->whereHas('transaction', function ($q) use ($filters) {
+                $q->where('transaction_code', 'like', '%' . $filters->transactionCode . '%');
+            });
+        }
+
+        if (!empty($filters->transactionType)) {
+            $resubmissionQueryReturned->whereHas('transaction.workflow.transactionType', function ($q) use ($filters) {
+                $q->where('name', 'like', '%' . $filters->transactionType . '%');
+            });
+        }
+
+        if (!empty($filters->workflowId)) {
+            $resubmissionQueryReturned->whereHas('transaction', function ($q) use ($filters) {
+                $q->where('workflow_id', 'like', '%' . $filters->workflowId . '%');
+            });
+        }
+
+        // Merge both queries and keep only latest reviewer per transaction
+        $allResubmissions = $resubmissionQueryPending->get()
+            ->merge($resubmissionQueryReturned->get())
+            ->unique('id') // Remove duplicates by reviewer id
+            ->groupBy('transaction_id')
+            ->map(function($reviewers) {
+                // For each transaction, prefer pending status over re_submit
+                // This ensures we show the current pending reviewer if it exists
+                $pending = $reviewers->where('status', 'pending')->first();
+                return $pending ?: $reviewers->first();
+            })
+            ->values(); // Reset keys
+
+        // Apply sorting
+        $sortBy = $sorting->sortBy ?? 'created_at';
+        $sortOrder = $sorting->sortOrder ?? 'desc';
+        $allResubmissions = $allResubmissions->sortBy($sortBy, SORT_REGULAR, $sortOrder === 'desc')->values();
+
+        // Manually paginate
+        $currentPageResubmission = LengthAwarePaginator::resolveCurrentPage();
+        $perPageResubmission = 20;
+        $currentPageItemsResubmission = $allResubmissions->slice(($currentPageResubmission - 1) * $perPageResubmission, $perPageResubmission)->values();
+        $resubmissionReviews = new LengthAwarePaginator(
+            $currentPageItemsResubmission,
+            $allResubmissions->count(),
+            $perPageResubmission,
+            $currentPageResubmission,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
+
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
 
         // All reviews
@@ -129,13 +211,17 @@ class TransactionReviewerController extends Controller
         $stats = $statsDTO->toArray();
         $stats['resubmission'] = $resubmissionReviews->total();
 
+        // Get default grace period from cache (used for UI thresholds)
+        $defaultGracePeriod = cache('default_grace_period_minutes', 60);
+
         return view('transactions.reviews.index', compact(
             'pendingReviews',
             'reviewedByMe',
             'allReviews',
             'resubmissionReviews',
             'stats',
-            'tab'
+            'tab',
+            'defaultGracePeriod'
         ));
     }
     /**
@@ -145,14 +231,17 @@ class TransactionReviewerController extends Controller
     {
         $user = $request->user();
 
+        // Process expired grace periods automatically
+        \App\Services\GracePeriodService::processExpiredGracePeriods();
+
         // Authorize reviewer
         $this->authorizeReviewer($user, $reviewer);
 
-        // Ensure the review is still pending
-        if (!$this->ensureReviewIsPending($reviewer)) {
-            return redirect()->route('transactions.reviews.index')
-                ->with('error', 'This review has already been processed.');
-        }
+        // // Ensure the review is still pending
+        // if (!$this->ensureReviewIsPending($reviewer)) {
+        //     return redirect()->route('transactions.reviews.index')
+        //         ->with('error', 'This review has already been processed.');
+        // }
 
         // Auto-update for office_days workflows
         $this->autoUpdateOfficeDaysReview($reviewer, $user);

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\GracePeriodConfig;
+use App\Services\GracePeriodService;
 use App\Services\TimeController;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,8 +19,12 @@ class TimeControlController extends Controller
     {
         $timeInfo = TimeController::getTimeInfo();
 
+        // Get default grace period config
+        $defaultGracePeriod = 60; // 1 hour default
+
         return view('admin.time-control.index', [
             'timeInfo' => $timeInfo,
+            'defaultGracePeriod' => $defaultGracePeriod,
         ]);
     }
 
@@ -148,7 +154,7 @@ class TimeControlController extends Controller
                 'datetime' => $datetime->toDateTimeString(),
                 'user_id' => auth()->id(),
             ]);
-             
+
 
             return redirect()->route('admin.time-control.index')
                 ->with('success', 'Time set to ' . $datetime->format('l, M d, Y \a\t h:i A') . ' (' . $presetLabel . ')');
@@ -212,6 +218,136 @@ class TimeControlController extends Controller
 
             return redirect()->route('admin.time-control.index')
                 ->with('error', 'Failed to advance time: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Update default grace period
+     */
+    public function updateGracePeriod(Request $request)
+    {
+        $request->validate([
+            'grace_period_minutes' => 'required|integer|min:0',
+        ]);
+
+        try {
+            $minutes = (int) $request->grace_period_minutes;
+
+            // Store in cache or config for now
+            cache()->put('default_grace_period_minutes', $minutes, now()->addYear());
+
+            // Recalculate grace periods for all pending reviewers
+            $updatedCount = GracePeriodService::recalculatePendingGracePeriods();
+
+            Log::info('Default grace period updated', [
+                'grace_period_minutes' => $minutes,
+                'pending_reviewers_updated' => $updatedCount,
+                'user_id' => auth()->id(),
+            ]);
+
+            $message = "Default grace period set to {$minutes} minutes (" . gmdate('H:i', $minutes * 60) . ")";
+            if ($updatedCount > 0) {
+                $message .= " and updated {$updatedCount} pending reviewer(s)";
+            }
+
+            return redirect()->route('admin.time-control.index')
+                ->with('success', $message);
+        } catch (\Exception $e) {
+            Log::error('Failed to update grace period', [
+                'error' => $e->getMessage(),
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('error', 'Failed to update grace period: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Process expired grace periods manually
+     */
+    public function processGracePeriods()
+    {
+        try {
+            $count = GracePeriodService::processExpiredGracePeriods();
+
+            Log::info('Grace periods processed manually', [
+                'count' => $count,
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('success', "Processed {$count} expired grace period(s)");
+        } catch (\Exception $e) {
+            Log::error('Failed to process grace periods', [
+                'error' => $e->getMessage(),
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('error', 'Failed to process grace periods: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Recalculate pending grace periods manually
+     */
+    public function recalculateGracePeriods()
+    {
+        try {
+            $count = GracePeriodService::recalculatePendingGracePeriods();
+
+            Log::info('Grace periods recalculated manually', [
+                'count' => $count,
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('success', "Recalculated grace periods for {$count} pending reviewer(s)");
+        } catch (\Exception $e) {
+            Log::error('Failed to recalculate grace periods', [
+                'error' => $e->getMessage(),
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('error', 'Failed to recalculate grace periods: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Update office days configuration
+     */
+    public function updateOfficeDays(Request $request)
+    {
+        $request->validate([
+            'office_days' => 'required|array|min:1',
+            'office_days.*' => 'integer|min:0|max:6',
+        ]);
+
+        try {
+            $officeDays = array_map('intval', $request->office_days);
+            TimeController::setOfficeDays($officeDays);
+
+            $dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            $selectedDayNames = array_map(fn($day) => $dayNames[$day], $officeDays);
+
+            Log::info('Office days configuration updated', [
+                'office_days' => $officeDays,
+                'day_names' => $selectedDayNames,
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('success', 'Office days updated: ' . implode(', ', $selectedDayNames));
+        } catch (\Exception $e) {
+            Log::error('Failed to update office days', [
+                'error' => $e->getMessage(),
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('error', 'Failed to update office days: ' . $e->getMessage());
         }
     }
 }

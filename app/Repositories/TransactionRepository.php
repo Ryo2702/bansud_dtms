@@ -71,7 +71,12 @@ class TransactionRepository
             'cancelled' => $query->clone()
                 ->where('transaction_status', 'cancelled'),
             'rejected' => $query->clone()
-                ->where('current_state', 'like', 'returned_to_%'),
+                ->where(function($q) {
+                    $q->where('current_state', 'like', 'returned_to_%')
+                      ->orWhereHas('reviewers', function($rq) {
+                          $rq->whereIn('status', ['returned', 're_submit']);
+                      });
+                }),
             default => $query->clone()
                 ->where('transaction_status', '!=', 'completed'),
         };

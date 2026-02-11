@@ -170,16 +170,25 @@ class TransactionStatusController extends Controller
 
         $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
         $returningDepartmentStep = null;
+        $returningStep = null;
 
-        foreach ($steps as $index => $step) {
-            if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
-                $returningDepartmentStep = $index + 1; // 1-indexed
-                $returningStep = $step;
-                break;
+        // Check the return type to determine where to send the transaction
+        if ($lastReturnedReviewer->return_type === 'return_to_originator') {
+            // Return to originator means start from Step 1
+            $returningDepartmentStep = 1;
+            $returningStep = $steps[0];
+        } else {
+            // For return_to_previous or other return types, go back to the department that returned it
+            foreach ($steps as $index => $step) {
+                if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
+                    $returningDepartmentStep = $index + 1; // 1-indexed
+                    $returningStep = $step;
+                    break;
+                }
             }
         }
 
-        if (!$returningDepartmentStep) {
+        if (!$returningDepartmentStep || !$returningStep) {
             return redirect()->back()
                 ->with('error', 'Unable to determine the correct workflow step.');
         }
@@ -193,26 +202,40 @@ class TransactionStatusController extends Controller
                 'Transaction resubmitted after corrections by creator.'
             );
 
-            // Create a new reviewer entry for the department that returned it
+            // Determine the target department for resubmission
+            $targetDepartmentId = $returningStep['department_id'];
+            
+            // Create a new reviewer entry for the target department
             $nextReviewerUser = null;
 
-            if ($lastReturnedReviewer->reviewer_id) {
-                $nextReviewerUser = User::find($lastReturnedReviewer->reviewer_id);
-            }
-
-            if (!$nextReviewerUser) {
-                $nextReviewerUser = User::where('department_id', $lastReturnedReviewer->department_id)
+            // For return to originator, start fresh at Step 1
+            // For return to previous, try to use the same reviewer who returned it
+            if ($lastReturnedReviewer->return_type === 'return_to_originator') {
+                // Get the head of Step 1 department
+                $nextReviewerUser = User::where('department_id', $targetDepartmentId)
                     ->where('type', 'Head')
                     ->first();
+            } else {
+                // Try to use the same reviewer who returned it
+                if ($lastReturnedReviewer->reviewer_id) {
+                    $nextReviewerUser = User::find($lastReturnedReviewer->reviewer_id);
+                }
+
+                if (!$nextReviewerUser) {
+                    $nextReviewerUser = User::where('department_id', $targetDepartmentId)
+                        ->where('type', 'Head')
+                        ->first();
+                }
             }
 
             if ($nextReviewerUser) {
-                // Find the previous reviewer (the one who approved before the department that returned it)
+                // Find the previous reviewer (the one who approved before the target department)
                 $previousApprovedReviewer = null;
                 $returningStepIndex = $returningDepartmentStep - 1; // Convert to 0-based index
 
-                // Look for the approved reviewer from the step before the returning department
-                if ($returningStepIndex > 0) {
+                // For return to originator (Step 1), there's no previous approved reviewer
+                // For other steps, look for the approved reviewer from the step before
+                if ($returningStepIndex > 0 && $lastReturnedReviewer->return_type !== 'return_to_originator') {
                     $previousStepIndex = $returningStepIndex - 1;
                     if (isset($steps[$previousStepIndex])) {
                         $previousDeptId = $steps[$previousStepIndex]['department_id'];
@@ -224,7 +247,7 @@ class TransactionStatusController extends Controller
                     }
                 }
 
-                $expectedMinutes = ($returningStep ?? [])['expected_processing_minutes'] ?? 30;
+                $expectedMinutes = $returningStep['expected_processing_minutes'] ?? 30;
                 $reviewer = TransactionReviewer::create([
                     'transaction_id' => $transaction->id,
                     'reviewer_id' => $nextReviewerUser->id,
@@ -237,6 +260,9 @@ class TransactionStatusController extends Controller
                     'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
                     'previous_reviewer_id' => $previousApprovedReviewer ? $previousApprovedReviewer->reviewer_id : null,
                 ]);
+
+                // Set grace period for the resubmitted reviewer
+                \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
 
                 // Update transaction to the correct step and department
                 $transaction->update([

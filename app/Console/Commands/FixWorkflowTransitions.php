@@ -13,10 +13,10 @@ class FixWorkflowTransitions extends Command
     public function handle()
     {
         $workflows = Workflow::all();
-        
+
         foreach ($workflows as $workflow) {
             $config = $workflow->workflow_config;
-            
+
             if (!empty($config['steps'])) {
                 // Rebuild transitions with lowercase keys
                 $config['transitions'] = $this->buildTransitions($config['steps']);
@@ -24,9 +24,9 @@ class FixWorkflowTransitions extends Command
                 $this->info("Updated workflow: {$workflow->transaction_name}");
             }
         }
-        
+
         $this->info('All workflow transitions have been fixed!');
-        
+
         return Command::SUCCESS;
     }
 
@@ -53,11 +53,15 @@ class FixWorkflowTransitions extends Command
                 $transitions[$currentState]['approve'] = 'completed';
             }
 
-            // Backward transition (reject)
+            // Backward transition (return_to_previous) - returns to previous department
             if ($index > 0) {
                 $prevDept = $this->sanitizeDepartmentName($steps[$index - 1]['department_name']);
-                $transitions[$currentState]['reject'] = "returned_to_{$prevDept}";
+                $transitions[$currentState]['return_to_previous'] = "returned_to_{$prevDept}";
             }
+
+            // Reject transition - returns to origin/creator for complete resubmission
+            // Always available regardless of step position
+            $transitions[$currentState]['reject'] = "returned_to_" . $this->sanitizeDepartmentName($steps[0]['department_name']);
 
             // Add resubmit transition for returned states
             if ($index < $stepCount - 1) {

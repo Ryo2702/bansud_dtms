@@ -664,6 +664,28 @@
                 updateStepCountAndDifficulty();
                 updateConnectedDepartments();
                 updateStepDetails();
+
+                // Add Step button
+                document.getElementById('addStepBtn').addEventListener('click', function() {
+                    console.log('➕ Add Step button clicked');
+                    const container = document.getElementById('stepsContainer');
+                    const noStepsMsg = document.getElementById('noStepsMessage');
+                    if (noStepsMsg) noStepsMsg.remove();
+
+                    const stepHtml = createStepHtml(stepIndex);
+                    console.log('📝 Generated step HTML length:', stepHtml.length);
+                    console.log('📝 Step HTML preview (first 500 chars):', stepHtml.substring(0, 500));
+
+                    container.insertAdjacentHTML('beforeend', stepHtml);
+                    console.log('✅ Step HTML inserted into container');
+
+                    stepIndex++;
+
+                    updateStepNumbers();
+                    attachEventListeners();
+                    updatePreview();
+                    updateStepCountAndDifficulty();
+                });
             });
 
             // Time calculation method toggle
@@ -681,9 +703,6 @@
                         }
                     });
                 });
-            }
-
-                }
             }
 
             // Transaction Type toggle functionality
@@ -790,30 +809,9 @@
                 if (checkbox) {
                     checkbox.checked = false;
                     updateOriginDeptSummary();
+                    updateSelectAllState();
                 }
             }
-
-            // Add Step button
-            document.getElementById('addStepBtn').addEventListener('click', function() {
-                console.log('➕ Add Step button clicked');
-                const container = document.getElementById('stepsContainer');
-                const noStepsMsg = document.getElementById('noStepsMessage');
-                if (noStepsMsg) noStepsMsg.remove();
-
-                const stepHtml = createStepHtml(stepIndex);
-                console.log('📝 Generated step HTML length:', stepHtml.length);
-                console.log('📝 Step HTML preview (first 500 chars):', stepHtml.substring(0, 500));
-
-                container.insertAdjacentHTML('beforeend', stepHtml);
-                console.log('✅ Step HTML inserted into container');
-
-                stepIndex++;
-
-                updateStepNumbers();
-                attachEventListeners();
-                updatePreview();
-                updateStepCountAndDifficulty();
-            });
 
             function attachEventListeners() {
                 // Remove step

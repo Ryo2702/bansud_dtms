@@ -63,6 +63,12 @@ class ReturnReviewAction
             $data['return_reason'] ?? null
         );
 
+        // Return transaction back to origin department
+        $transaction->update([
+            'department_id' => $transaction->origin_department_id,
+            'current_workflow_step' => 0, // Reset to beginning
+        ]);
+
         // Refresh transaction
         $transaction->refresh();
 

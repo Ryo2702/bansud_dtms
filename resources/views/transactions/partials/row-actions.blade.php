@@ -51,6 +51,24 @@
     </a>
 
     @if ($transaction->transaction_status !== 'cancelled' && !Auth::user()->isAdmin())
+        {{-- Reviewer Confirm Received/Not Received buttons when transaction is returned --}}
+        @if (str_starts_with($transaction->current_state, 'returned_to_') && (auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer)
+            <button type="button"
+                onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
+                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                title="Confirm Receipt">
+                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                Confirm Received
+            </button>
+            <button type="button"
+                onclick="showNotReceivedModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
+                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                title="Mark as Not Received">
+                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
+                Not Received
+            </button>
+        @endif
+
         @if (str_starts_with($transaction->current_state, 'returned_to_'))
             <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
                 @csrf
@@ -83,7 +101,35 @@
             </button>
         @endif
 
-        @if ($transaction->transaction_status === 'completed' && $transaction->receiving_status === 'pending' && $transaction->origin_department_id === Auth::user()->department_id)
+        {{-- Reviewer Confirm Received/Not Received buttons for all workflows --}}
+        @if ((auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer && $currentReviewer->received_status === 'pending' && $transaction->transaction_status === 'in_progress')
+            <button type="button"
+                    onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                    title="Confirm Receipt">
+                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
+                Confirm Received
+            </button>
+            <button type="button"
+                    onclick="showNotReceivedModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                    title="Mark as Not Received">
+                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
+                Not Received
+            </button>
+        @endif
+
+        @php
+            // Show confirm received button if:
+            // 1. Transaction is completed and awaiting receipt confirmation
+            // 2. User is from the origin department OR (user is head/staff and viewing pending_receipt tab)
+            $canConfirmReceipt = $transaction->transaction_status === 'completed' &&
+                                 $transaction->receiving_status === 'pending' &&
+                                 ($transaction->origin_department_id === Auth::user()->department_id ||
+                                  ((Auth::user()->isHead() || Auth::user()->type === 'Staff') && isset($tab) && $tab === 'pending_receipt'));
+        @endphp
+
+        @if ($canConfirmReceipt)
             <button type="button"
                     onclick="openConfirmReceiveModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
                     class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
@@ -91,16 +137,6 @@
                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                 Confirm Received
             </button>
-
-            @if($transaction->hasSkippedSteps() && $transaction->canOriginReturnToSkipped())
-                <button type="button"
-                        onclick="openReturnToSkippedModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                        class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-orange-600 rounded-lg hover:bg-orange-700 transition-colors"
-                        title="Return to Skipped Step">
-                    <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
-                    Return to Skipped
-                </button>
-            @endif
         @endif
     @endif
 

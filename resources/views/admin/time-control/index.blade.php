@@ -78,32 +78,97 @@
                 <i data-lucide="calendar-days" class="w-5 h-5 text-dtms-primary"></i>
                 Office Days Configuration
             </h3>
-            <div class="flex items-center gap-4">
-                <div class="flex gap-2">
-                    @php
-                        $dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                    @endphp
-                    @foreach ($dayNames as $index => $day)
-                        <span class="px-3 py-2 rounded-lg text-sm font-semibold {{ in_array($index, $timeInfo['office_days']) ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-400' }}">
-                            {{ $day }}
-                        </span>
-                    @endforeach
+
+            <form action="{{ route('admin.time-control.office-days.update') }}" method="POST">
+                @csrf
+                <div class="mb-4">
+                    <p class="text-sm text-gray-600 mb-3">Select which days are considered office days for workflow processing:</p>
+                    <div class="flex flex-wrap gap-2">
+                        @php
+                            $dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                            $currentOfficeDays = $timeInfo['office_days'];
+                        @endphp
+                        @foreach ($dayNames as $index => $day)
+                            <label class="flex items-center px-4 py-3 rounded-lg border-2 cursor-pointer transition-all
+                                {{ in_array($index, $currentOfficeDays) ? 'bg-green-100 border-green-500 text-green-800' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100' }}">
+                                <input type="checkbox" name="office_days[]" value="{{ $index }}"
+                                    {{ in_array($index, $currentOfficeDays) ? 'checked' : '' }}
+                                    class="mr-2 w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
+                                <span class="font-semibold">{{ $day }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
-                <div class="ml-auto">
-                    @if ($timeInfo['is_office_day'])
-                        <span class="px-3 py-1 bg-green-100 text-green-800 text-sm font-bold rounded-full">
-                            <i data-lucide="check" class="w-4 h-4 inline"></i> Office Day
-                        </span>
-                    @else
-                        <span class="px-3 py-1 bg-gray-100 text-gray-600 text-sm font-bold rounded-full">
-                            <i data-lucide="x" class="w-4 h-4 inline"></i> Non-Office Day
-                        </span>
-                    @endif
+
+                <div class="flex items-center justify-between pt-4 border-t border-gray-200">
+                    <div>
+                        @if ($timeInfo['is_office_day'])
+                            <span class="px-3 py-1 bg-green-100 text-green-800 text-sm font-bold rounded-full">
+                                <i data-lucide="check" class="w-4 h-4 inline"></i> Today is Office Day
+                            </span>
+                        @else
+                            <span class="px-3 py-1 bg-gray-100 text-gray-600 text-sm font-bold rounded-full">
+                                <i data-lucide="x" class="w-4 h-4 inline"></i> Today is Non-Office Day
+                            </span>
+                        @endif
+                    </div>
+                    <button type="submit"
+                        class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-lg transition-colors duration-200 flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Update Office Days
+                    </button>
                 </div>
-            </div>
+            </form>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Grace Period Configuration -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="timer" class="w-5 h-5 text-dtms-primary"></i>
+                    Default Grace Period
+                </h3>
+                <p class="text-gray-600 mb-4 text-sm">
+                    Set the default grace period before auto-receiving transactions when reviewers don't manually confirm receipt.
+                </p>
+                <form action="{{ route('admin.time-control.grace-period.update') }}" method="POST" class="space-y-4">
+                    @csrf
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Grace Period (minutes)</label>
+                        <input type="number" name="grace_period_minutes" min="0"
+                            value="{{ cache('default_grace_period_minutes', $defaultGracePeriod) }}"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-dtms-primary focus:border-transparent"
+                            required>
+                        <p class="text-xs text-gray-500 mt-1">Default: 60 minutes (1 hour)</p>
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-5 h-5"></i>
+                        Update Grace Period
+                    </button>
+                </form>
+
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <form action="{{ route('admin.time-control.grace-period.process') }}" method="POST" class="mb-2">
+                        @csrf
+                        <button type="submit"
+                            class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                            <i data-lucide="play-circle" class="w-4 h-4"></i>
+                            Process Expired Grace Periods Now
+                        </button>
+                    </form>
+                    <form action="{{ route('admin.time-control.grace-period.recalculate') }}" method="POST">
+                        @csrf
+                        <button type="submit"
+                            class="w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            Recalculate Pending Grace Periods
+                        </button>
+                    </form>
+                    <p class="text-xs text-gray-500 mt-2 text-center">Auto-processes every minute</p>
+                </div>
+            </div>
+
             <!-- Set Custom Time -->
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -250,5 +315,22 @@
     setInterval(() => {
         location.reload();
     }, 60000);
+
+    // Office days checkbox styling update
+    document.addEventListener('DOMContentLoaded', function() {
+        const checkboxes = document.querySelectorAll('input[name="office_days[]"]');
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const label = this.closest('label');
+                if (this.checked) {
+                    label.classList.remove('bg-gray-50', 'border-gray-200', 'text-gray-600', 'hover:bg-gray-100');
+                    label.classList.add('bg-green-100', 'border-green-500', 'text-green-800');
+                } else {
+                    label.classList.remove('bg-green-100', 'border-green-500', 'text-green-800');
+                    label.classList.add('bg-gray-50', 'border-gray-200', 'text-gray-600', 'hover:bg-gray-100');
+                }
+            });
+        });
+    });
 </script>
 @endpush

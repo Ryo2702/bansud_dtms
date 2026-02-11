@@ -312,6 +312,9 @@ class TrasactionService
             'iteration_number' => 1,
         ]);
 
+        // Set grace period for auto-receive
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
+
         // Send notification to the initial reviewer
         $reviewerUser = User::find($reviewerId);
         if ($reviewerUser) {
@@ -347,6 +350,9 @@ class TrasactionService
             'expected_processing_minutes' => $expectedMinutes,
             'iteration_number' => $transaction->revision_number,
         ]);
+
+        // Set grace period for auto-receive
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
 
         $transaction->increment('current_workflow_step');
 

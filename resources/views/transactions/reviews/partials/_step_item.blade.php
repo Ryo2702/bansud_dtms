@@ -157,7 +157,6 @@
     'isCompleted' => $isCompleted,
     'isCurrent' => $isCurrent,
     'isReturned' => $isReturned,
-    'isSkipped' => $isSkipped,
     'timeStatus' => $timeStatus,
     'borderColor' => $borderColor,
     'stepRejection' => $stepRejection,

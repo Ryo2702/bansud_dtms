@@ -6,6 +6,73 @@
         <h4 class="font-semibold text-blue-900">Processing Time Tracking</h4>
     </div>
 
+    {{-- Processing Status Alert --}}
+    @php
+        $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
+        $expectedMinutes = $currentStep['expected_processing_minutes'] ?? ($reviewer->expected_processing_minutes ?? 30);
+        $isPaused = $reviewer->is_processing_paused ?? false;
+        
+        if (!$isPaused && $reviewer->started_processing_at) {
+            $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
+            $isProcessOverdue = system_now()->greaterThan($deadline);
+            $timeUntilDeadline = $deadline->diffForHumans();
+        }
+    @endphp
+    
+    @if($isPaused)
+        {{-- Paused Status Alert --}}
+        <div class="alert alert-warning mb-4">
+            <div class="flex items-start gap-3">
+                <i data-lucide="pause-circle" class="w-6 h-6 flex-shrink-0"></i>
+                <div class="flex-1">
+                    <h3 class="font-bold text-lg">⏸️ Processing Timer Paused</h3>
+                    <div class="text-sm mt-1 space-y-1">
+                        <p>The processing timer is currently paused because this transaction was returned for corrections.</p>
+                        <p class="font-medium">Time spent before pause: {{ $reviewer->accumulated_processing_minutes ?? 0 }} minutes</p>
+                        <p class="text-xs text-gray-600 mt-2">✓ The timer will automatically resume when the transaction is resubmitted</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @elseif(isset($isProcessOverdue) && $isProcessOverdue)
+        {{-- Overdue Alert --}}
+        <div class="alert alert-error mb-4">
+            <div class="flex items-start gap-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6 flex-shrink-0"></i>
+                <div class="flex-1">
+                    <h3 class="font-bold text-lg">⚠️ Processing Time Overdue</h3>
+                    <div class="text-sm mt-1 space-y-1">
+                        <p><strong>Status:</strong> <span class="badge badge-error">OVERDUE</span></p>
+                        <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
+                        <p class="font-medium">Exceeded by {{ $deadline->diffForHumans(null, true) }}</p>
+                        @if($reviewer->has_been_returned)
+                            <p class="text-xs mt-2">📝 Note: This is a resubmitted transaction (paused time excluded from calculation)</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    @elseif(isset($isProcessOverdue) && !$isProcessOverdue)
+        {{-- On Time Alert --}}
+        <div class="alert alert-success mb-4">
+            <div class="flex items-start gap-3">
+                <i data-lucide="check-circle" class="w-6 h-6 flex-shrink-0"></i>
+                <div class="flex-1">
+                    <h3 class="font-bold text-lg">✅ Processing On Time</h3>
+                    <div class="text-sm mt-1 space-y-1">
+                        <p><strong>Status:</strong> <span class="badge badge-success">ON TIME</span></p>
+                        <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
+                        <p class="font-medium">{{ $timeUntilDeadline }}</p>
+                        <p class="text-xs text-gray-700 mt-2">✓ Expected processing time: {{ $expectedMinutes }} minutes</p>
+                        @if($reviewer->has_been_returned)
+                            <p class="text-xs">📝 Note: This is a resubmitted transaction (paused time excluded from calculation)</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {{-- Original Start Time (Never Reset) --}}
         @if($reviewer->original_started_processing_at)
@@ -114,6 +181,7 @@
         @php
             $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
             $expectedMinutes = $currentStep['expected_processing_minutes'] ?? null;
+            $isOverdue = false; // Initialize to avoid undefined variable error
 
             if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
                 $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);

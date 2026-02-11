@@ -287,4 +287,64 @@
             });
         });
     });
+
+    // Grace Period Countdown Timer
+    function updateGracePeriodCountdowns() {
+        const countdownElements = document.querySelectorAll('[data-grace-countdown]');
+
+        // Get default grace period (in minutes) from the page
+        const defaultGracePeriod = {{ $defaultGracePeriod ?? 60 }};
+
+        // Calculate thresholds based on grace period
+        // Critical: last 10% or 5 minutes, whichever is smaller
+        const criticalThreshold = Math.min(defaultGracePeriod * 60 * 0.1, 300);
+        // Warning: last 20% or 10 minutes, whichever is smaller
+        const warningThreshold = Math.min(defaultGracePeriod * 60 * 0.2, 600);
+
+        countdownElements.forEach(element => {
+            const endTimestamp = parseInt(element.getAttribute('data-grace-countdown'));
+            const now = Math.floor(Date.now() / 1000);
+            const remainingSeconds = endTimestamp - now;
+
+            if (remainingSeconds <= 0) {
+                // Grace period expired
+                const displayElement = element.querySelector('.countdown-display');
+                if (displayElement) {
+                    displayElement.textContent = 'Expired';
+                    element.classList.add('text-red-600');
+                    element.classList.remove('text-orange-700');
+                }
+                // Reload page after a short delay to show updated status
+                setTimeout(() => {
+                    location.reload();
+                }, 5000);
+            } else {
+                // Update countdown
+                const hours = Math.floor(remainingSeconds / 3600);
+                const minutes = Math.floor((remainingSeconds % 3600) / 60);
+                const seconds = remainingSeconds % 60;
+
+                const displayElement = element.querySelector('.countdown-display');
+                if (displayElement) {
+                    const timeString = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    displayElement.textContent = timeString;
+
+                    // Change color based on remaining time (using dynamic thresholds)
+                    if (remainingSeconds <= criticalThreshold) {
+                        element.classList.add('text-red-600');
+                        element.classList.remove('text-orange-700', 'text-orange-600');
+                    } else if (remainingSeconds <= warningThreshold) {
+                        element.classList.add('text-orange-600');
+                        element.classList.remove('text-orange-700', 'text-red-600');
+                    }
+                }
+            }
+        });
+    }
+
+    // Update countdowns every second
+    if (document.querySelectorAll('[data-grace-countdown]').length > 0) {
+        updateGracePeriodCountdowns();
+        setInterval(updateGracePeriodCountdowns, 1000);
+    }
 </script>

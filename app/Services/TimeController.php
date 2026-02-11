@@ -81,8 +81,31 @@ class TimeController
      */
     public static function getOfficeDays(): array
     {
+        // Check cache first
+        $officeDays = Cache::get(self::OFFICE_DAYS_KEY);
+
+        if ($officeDays !== null) {
+            return is_array($officeDays) ? $officeDays : json_decode($officeDays, true);
+        }
+
         // Default to Monday-Friday (1-5)
-        return config('app.office_days', [1, 2, 3, 4, 5]);
+        return [1, 2, 3, 4, 5];
+    }
+
+    /**
+     * Set office days configuration
+     *
+     * @param array $days
+     * @return void
+     */
+    public static function setOfficeDays(array $days): void
+    {
+        // Validate days are 0-6
+        $validDays = array_filter($days, fn($day) => is_numeric($day) && $day >= 0 && $day <= 6);
+        $uniqueDays = array_values(array_unique($validDays));
+        sort($uniqueDays);
+
+        Cache::forever(self::OFFICE_DAYS_KEY, $uniqueDays);
     }
 
     /**

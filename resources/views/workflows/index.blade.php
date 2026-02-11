@@ -54,26 +54,6 @@
                     ],
                 ],
                 [
-                    'id' => 'timeMethodFilter',
-                    'label' => 'Time Method',
-                    'type' => 'select',
-                    'placeholder' => 'All Methods',
-                    'options' => [
-                        'calendar_days' => 'Calendar Days',
-                        'office_days' => 'Office Days',
-                    ],
-                ],
-                [
-                    'id' => 'skipFilter',
-                    'label' => 'Step Skipping',
-                    'type' => 'select',
-                    'placeholder' => 'All Workflows',
-                    'options' => [
-                        'enabled' => 'Skipping Enabled',
-                        'disabled' => 'Skipping Disabled',
-                    ],
-                ],
-                [
                     'id' => 'timeRangeFilter',
                     'label' => 'Processing Time',
                     'type' => 'select',
@@ -145,7 +125,6 @@
                                         data-classification="{{ $calculatedClassification }}"
                                         data-status="{{ $workflow->status ? '1' : '0' }}"
                                         data-time-method="{{ $workflow->time_calculation_method ?? 'calendar_days' }}"
-                                        data-skip-enabled="{{ $workflow->allowsSkipping() ? 'enabled' : 'disabled' }}"
                                         data-estimated-days="{{ $totalDays }}"
                                         data-origin-depts="{{ json_encode($workflow->origin_departments ?? []) }}"
                                         data-is-custom="{{ $workflow->isCustomWorkflow() ? 'custom' : 'standard' }}">
@@ -213,7 +192,7 @@
                                         {{-- Steps Column --}}
                                         <td class="px-6 py-4">
                                             <button type="button"
-                                                onclick="showStepsModal('{{ $workflow->id }}', {{ json_encode($steps) }}, {{ $workflow->allowsSkipping() ? 'true' : 'false' }}, {{ json_encode($workflow->skippable_steps ?? []) }})"
+                                                onclick="showStepsModal('{{ $workflow->id }}', {{ json_encode($steps) }}})"
                                                 class="hover:bg-gray-100 px-2 py-1 rounded transition-colors w-full text-left">
                                             {{-- Arrow-based Step Flow Design --}}
                                             <div class="flex flex-wrap items-center gap-1">
@@ -306,12 +285,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                                         <span class="text-xs">Office Days</span>
                                                     </span>
                                                 @endif
-                                                @if ($workflow->allowsSkipping())
-                                                    <span class="badge badge-xs badge-warning" title="{{ count($workflow->skippable_steps ?? []) }} skippable step(s)">
-                                                        <i data-lucide="zap" class="w-3 h-3 mr-1"></i>
-                                                        <span class="text-xs">Skip</span>
-                                                    </span>
-                                                @endif
+
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap" data-estimated_time="{{ $totalDays }}">
@@ -513,7 +487,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
         }
 
         // Show Steps Modal
-        function showStepsModal(workflowId, steps, allowsSkipping = false, skippableSteps = []) {
+        function showStepsModal(workflowId, steps) {
             const modal = document.getElementById('stepsModal');
             const title = document.getElementById('stepsModalTitle');
             const content = document.getElementById('stepsModalContent');
@@ -522,36 +496,22 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
 
             let html = '';
 
-            // Add skipping info if enabled
-            if (allowsSkipping && skippableSteps.length > 0) {
-                html += `
-                    <div class="alert alert-info mb-4">
-                        <i data-lucide="zap" class="w-5 h-5"></i>
-                        <span>Step skipping is enabled for this workflow</span>
-                    </div>
-                `;
-            }
 
             html += '<div class="space-y-4">';
             steps.forEach((step, index) => {
                 const timeFormatted = formatTimeFromMinutes(step.expected_processing_minutes || 0);
                 const isLast = index === steps.length - 1;
                 const stepNumber = index + 1;
-                const isSkippable = skippableSteps.includes(stepNumber);
 
                 html += `
                     <div class="relative">
-                        <div class="flex items-start gap-4 p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors ${isSkippable ? 'border-l-4 border-l-warning' : ''}">
+                        <div class="flex items-start gap-4 p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
                             <div class="flex-shrink-0">
                                 <div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-content font-bold">
                                     ${stepNumber}
                                 </div>
                             </div>
                             <div class="flex-grow">
-                                <div class="flex items-center gap-2 mb-1">
-                                    <h4 class="font-semibold text-gray-900">${step.department_name || 'Unknown Department'}</h4>
-                                    ${isSkippable ? '<span class="badge badge-xs badge-warning">Skippable</span>' : ''}
-                                </div>
                                 <div class="flex items-center gap-4 text-sm text-gray-600 mb-2">
                                     <div class="flex items-center gap-1">
                                         <i data-lucide="clock" class="w-4 h-4"></i>
@@ -597,7 +557,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
             const classificationFilter = document.getElementById('classificationFilter').value;
             const statusFilter = document.getElementById('statusFilter').value;
             const timeMethodFilter = document.getElementById('timeMethodFilter').value;
-            const skipFilter = document.getElementById('skipFilter').value;
             const timeRangeFilter = document.getElementById('timeRangeFilter').value;
             const originDeptFilter = document.getElementById('originDeptFilter').value;
             const customFilter = document.getElementById('customFilter').value;
@@ -633,10 +592,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                     show = false;
                 }
 
-                // Skip filter
-                if (skipFilter && row.dataset.skipEnabled !== skipFilter) {
-                    show = false;
-                }
 
                 // Time range filter
                 if (timeRangeFilter) {
@@ -687,7 +642,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                 classification: classificationFilter,
                 status: statusFilter,
                 timeMethod: timeMethodFilter,
-                skip: skipFilter,
                 timeRange: timeRangeFilter,
                 originDept: originDeptFilter,
                 custom: customFilter
@@ -735,13 +689,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                 </span>`);
             }
 
-            if (filters.skip) {
-                const label = filters.skip === 'enabled' ? 'Skipping Enabled' : 'Skipping Disabled';
-                badges.push(`<span class="badge badge-sm badge-primary gap-1">
-                    ${label}
-                    <button onclick="clearFilter('skipFilter')" class="hover:text-error">×</button>
-                </span>`);
-            }
 
             if (filters.timeRange) {
                 badges.push(`<span class="badge badge-sm badge-primary gap-1">
@@ -788,7 +735,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
             document.getElementById('classificationFilter').value = '';
             document.getElementById('statusFilter').value = '';
             document.getElementById('timeMethodFilter').value = '';
-            document.getElementById('skipFilter').value = '';
             document.getElementById('timeRangeFilter').value = '';
             document.getElementById('originDeptFilter').value = '';
             document.getElementById('customFilter').value = '';

@@ -25,6 +25,23 @@ return new class extends Migration
             $table->index('action');
             $table->index('created_at');
         });
+
+      Schema::create('grace_period_configs', function (Blueprint $table) {
+            $table->id();
+            $table->string('workflow_id'); // Link to workflow
+            $table->foreignId('from_department_id')->constrained('departments');
+            $table->foreignId('to_department_id')->constrained('departments');
+            $table->integer('workflow_step')->nullable(); // Specific step number
+            $table->integer('grace_period_minutes')->default(60); // Default 1 hour
+            $table->integer('process_time_minutes')->default(30); // Process time after receive
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+
+           $table->foreign('workflow_id')->references('id')->on('workflows')->cascadeOnDelete();
+            // Custom short index name to avoid MySQL's 64 character limit
+            $table->index(['workflow_id', 'from_department_id', 'to_department_id'], 'idx_grace_workflow_depts');
+        });
+
     }
 
     /**
@@ -33,5 +50,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('time_control_logs');
+        Schema::dropIfExists('grace_period_configs');
+
     }
 };

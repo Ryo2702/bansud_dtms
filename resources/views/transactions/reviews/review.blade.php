@@ -28,6 +28,13 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {{-- Main Content --}}
             <div class="lg:col-span-2 space-y-6">
+                  {{-- Document Tracking --}}
+                <x-card title="Document Tracking">
+                    @include('transactions.reviews.partials._document_tracking', [
+                        'reviewer' => $reviewer,
+                        'workflowProgress' => $workflowProgress ?? []
+                    ])
+                </x-card>
                 {{-- Transaction Summary --}}
                 <x-card title="Transaction Details">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -188,16 +195,13 @@
                     @endif
                 </x-card>
 
+                {{-- Processing Status Card - Prominent Status Display --}}
+                @include('transactions.reviews.partials._processing_status_card', ['reviewer' => $reviewer, 'workflowProgress' => $workflowProgress ?? []])
+
                 {{-- Processing Time Tracking --}}
                 @include('transactions.reviews.partials._processing_time_details', ['reviewer' => $reviewer])
 
-                {{-- Document Tracking --}}
-                <x-card title="Document Tracking">
-                    @include('transactions._document_tracking', [
-                        'transaction' => $reviewer->transaction,
-                        'allSteps' => $workflowProgress['steps'] ?? []
-                    ])
-                </x-card>
+              
 
                 {{-- Processing Time Alert --}}
                 @if (isset($deadline) && isset($isProcessOverdue))
@@ -508,6 +512,8 @@
 
     {{-- Include modals for receive/not received actions --}}
     @include('transactions.reviews.partials._modals')
+    {{-- Include scripts for modal functionality --}}
+    @include('transactions.reviews.partials._scripts')
 
     {{-- Page Configuration and JavaScript --}}
     <script>

@@ -92,7 +92,6 @@
                 $isCompleted = $step['status'] === 'completed';
                 $isCurrent = $step['status'] === 'current';
                 $isReturned = $step['status'] === 'returned';
-                $isSkipped = $step['status'] === 'skipped';
 
                 // Check if this step has a rejection from current iteration
                 $stepRejection = null;
@@ -190,8 +189,7 @@
                         {{ $isCompleted && !$isOrigin ? 'bg-gradient-to-br from-green-500 to-green-600 text-white ' . $borderColor : '' }}
                         {{ $isCurrent ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white animate-pulse ' . $borderColor : '' }}
                         {{ $isReturned ? 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-300' : '' }}
-                        {{ $isSkipped ? 'bg-gradient-to-br from-yellow-500 to-yellow-600 text-white border-yellow-300' : '' }}
-                        {{ !$isCompleted && !$isCurrent && !$isReturned && !$isSkipped && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
+                        {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
                     ">
                         @if($isOrigin)
                             <i data-lucide="home" class="w-6 h-6"></i>
@@ -199,8 +197,6 @@
                             <i data-lucide="check" class="w-6 h-6"></i>
                         @elseif($isReturned)
                             <i data-lucide="x" class="w-6 h-6"></i>
-                        @elseif($isSkipped)
-                            <i data-lucide="fast-forward" class="w-6 h-6"></i>
                         @else
                             {{ $stepNumber }}
                         @endif
@@ -219,18 +215,6 @@
                                 <i data-lucide="building-2" class="w-3 h-3"></i>
                                 Originating Dept
                             </div>
-                        @elseif($isSkipped)
-                            <div class="text-xs text-yellow-600 mt-1 font-medium flex items-center justify-center gap-1">
-                                <i data-lucide="fast-forward" class="w-3 h-3"></i>
-                                Skipped
-                            </div>
-                            {{-- Show resubmission iteration if exists --}}
-                            @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
-                                <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
-                                    <i data-lucide="repeat" class="w-3 h-3"></i>
-                                    Resubmission #{{ $step['iteration_number'] - 1 }}
-                                </div>
-                            @endif
                         @elseif($isCompleted)
                             <div class="text-xs text-green-600 mt-1 font-medium flex items-center justify-center gap-1">
                                 <i data-lucide="check-circle-2" class="w-3 h-3"></i>
@@ -286,8 +270,8 @@
                 {{-- Arrow Connector --}}
                 @if ($index < count($allSteps) - 1)
                     <div class="flex flex-1 items-center justify-center px-3">
-                        <div class="flex-1 h-1 rounded {{ $isCompleted || $isSkipped ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}"></div>
-                        <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted || $isSkipped ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
+                        <div class="flex-1 h-1 rounded {{ $isCompleted ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}"></div>
+                        <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
                     </div>
 
                 @endif
@@ -303,11 +287,6 @@
                                 <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-purple-100 text-purple-800 border-2 border-purple-300">
                                     <i data-lucide="home" class="w-4 h-4 mr-2"></i>
                                     Origin Department
-                                </span>
-                            @elseif($isSkipped)
-                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
-                                    <i data-lucide="fast-forward" class="w-4 h-4 mr-1"></i>
-                                    Skipped
                                 </span>
                             @elseif($isCompleted)
                                 <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
@@ -602,15 +581,12 @@
                     </div>
 
                     {{-- Additional Details --}}
-                    @if(!$isOrigin && ($isReturned || $isSkipped || isset($step['remarks']) || $stepRejection))
-                        <div class="p-4 rounded-lg border-l-4 {{ $isReturned ? 'bg-red-50 border-red-400' : ($isSkipped ? 'bg-yellow-50 border-yellow-400' : 'bg-yellow-50 border-yellow-400') }}">
+                    @if(!$isOrigin && ($isReturned || isset($step['remarks']) || $stepRejection))
+                        <div class="p-4 rounded-lg border-l-4 {{ $isReturned ? 'bg-red-50 border-red-400' : '' }}">
                             <h4 class="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
                                 @if($isReturned)
                                     <i data-lucide="arrow-left-circle" class="w-4 h-4 text-red-600"></i>
                                     Return Information
-                                @elseif($isSkipped)
-                                    <i data-lucide="fast-forward" class="w-4 h-4 text-yellow-600"></i>
-                                    Skip Information
                                 @else
                                     <i data-lucide="message-square" class="w-4 h-4 text-yellow-600"></i>
                                     Notes
@@ -634,14 +610,6 @@
                                 @if(isset($step['reviewer_name']) && isset($step['completed_at']))
                                     <p class="text-xs text-red-600 mt-1">
                                         Returned by {{ $step['reviewer_name'] }} on {{ \Carbon\Carbon::parse($step['completed_at'])->format('M d, Y h:i A') }}
-                                    </p>
-                                @endif
-                            @elseif($isSkipped)
-                                    </div>
-                                @endif
-                                @if(isset($step['remarks']))
-                                    <p class="text-sm text-gray-700">
-                                        <strong class="text-yellow-800">Reason:</strong> {{ $step['remarks'] }}
                                     </p>
                                 @endif
                             @else

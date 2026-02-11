@@ -27,42 +27,8 @@
             <x-transactions.tabs :tab="$tab" :stats="$stats" />
         </div>
 
-        {{-- Filter Section --}}
-        <x-filter-section
-            title="Filter Transactions"
-            :filters="[
-                [
-                    'id' => 'workflow_id',
-                    'label' => 'TS# (Workflow ID)',
-                    'type' => 'text',
-                    'placeholder' => 'e.g., TS0001...',
-                ],
-                [
-                    'id' => 'transaction_code',
-                    'label' => 'Document Tracking Number',
-                    'type' => 'text',
-                    'placeholder' => 'Search by code...'
-                ],
-                [
-                    'id' => 'transaction_type',
-                    'label' => 'Transaction Type',
-                    'type' => 'text',
-                    'placeholder' => 'Filter by type...'
-                ],
-                [
-                    'id' => 'date_from',
-                    'label' => 'From Date',
-                    'type' => 'date',
-                ],
-                [
-                    'id' => 'date_to',
-                    'label' => 'To Date',
-                    'type' => 'date',
-                ],
-            ]"
-            :showActiveFilters="true"
-            :showResultsCount="false"
-        />
+        {{-- Filter Form --}}
+        @include('transactions.partials._filter_form', ['tab' => $tab])
 
         {{-- Transactions Table --}}
         <x-card class="overflow-hidden">
@@ -96,7 +62,6 @@
 
     {{-- Modals --}}
     <x-transactions.confirm-receive-modal />
-    <x-transactions.return-to-skipped-modal />
     <x-transactions.reminder-modal />
 @endsection
 
