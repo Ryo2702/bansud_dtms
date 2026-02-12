@@ -73,33 +73,6 @@
         @endif
     </td>
 
-    {{-- Time Calculation Method --}}
-    <td class="px-4 py-3">
-        @if($transaction->workflow && $transaction->workflow->time_calculation_method)
-            @php
-                $timeMethod = $transaction->workflow->time_calculation_method;
-                $timeColor = match($timeMethod) {
-                    'office_days' => 'bg-blue-100 text-blue-800',
-                    'calendar_days' => 'bg-purple-100 text-purple-800',
-                    'working_hours' => 'bg-indigo-100 text-indigo-800',
-                    default => 'bg-gray-100 text-gray-800',
-                };
-                $timeIcon = match($timeMethod) {
-                    'office_days' => 'briefcase',
-                    'calendar_days' => 'calendar',
-                    'working_hours' => 'clock',
-                    default => 'clock',
-                };
-            @endphp
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $timeColor }}">
-                <i data-lucide="{{ $timeIcon }}" class="w-3 h-3 mr-1"></i>
-                {{ $timeCalculationLabels[$timeMethod] ?? ucwords(str_replace('_', ' ', $timeMethod)) }}
-            </span>
-        @else
-            <span class="text-sm text-gray-400">-</span>
-        @endif
-    </td>
-
     {{-- Requested By --}}
     <td class="px-4 py-3">
         @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
@@ -113,27 +86,6 @@
             <div class="text-xs text-gray-500">{{ $transaction->creator->email ?? '' }}</div>
         @endif
     </td>
-
-    {{-- Workflow --}}
-    <td class="px-4 py-3">
-        @if ($transaction->current_workflow_step !== null)
-            <div class="text-sm">
-                <span class="font-medium">{{ $displayStep }}</span> / {{ $totalSteps }}
-                @if (str_starts_with($transaction->current_state, 'returned_to_'))
-                    <div class="text-xs text-red-600 mt-1">
-                        <i data-lucide="corner-down-left" class="w-3 h-3 inline"></i>
-                        Awaiting resubmission
-                    </div>
-                @endif
-            </div>
-            <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
-                <div class="bg-blue-600 h-2 rounded-full" style="width: {{ round(($displayStep / $totalSteps) * 100, 2) }}%"></div>
-            </div>
-        @else
-            <span class="text-sm text-gray-500">N/A</span>
-        @endif
-    </td>
-
     {{-- Status --}}
     <td class="px-4 py-3">
         @php
@@ -188,16 +140,6 @@
     <td class="px-4 py-3" data-created_at="{{ $transaction->created_at->toIso8601String() }}">
         <div class="text-sm">{{ $transaction->created_at->format('M d, Y') }}</div>
         <div class="text-xs text-gray-500">{{ $transaction->created_at->format('h:i A') }}</div>
-    </td>
-
-    {{-- Due Date --}}
-    <td class="px-4 py-3" data-due_date="{{ $transaction->due_date ? $transaction->due_date->toIso8601String() : '' }}">
-        @if ($transaction->due_date)
-            <div class="text-sm">{{ $transaction->due_date->format('M d, Y') }}</div>
-            <div class="text-xs text-gray-500">{{ $transaction->due_date->format('h:i A') }}</div>
-        @else
-            <span class="text-sm text-gray-500">-</span>
-        @endif
     </td>
 
     {{-- Process Time Status --}}

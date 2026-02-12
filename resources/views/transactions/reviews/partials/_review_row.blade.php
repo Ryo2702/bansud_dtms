@@ -34,9 +34,6 @@
         @include('transactions.reviews.partials._origin_department', ['review' => $review])
     </td>
     <td class="px-4 py-3">
-        @include('transactions.reviews.partials._workflow_progress', ['transaction' => $review->transaction])
-    </td>
-    <td class="px-4 py-3">
         @include('transactions.reviews.partials._current_step', ['transaction' => $review->transaction])
     </td>
     <td class="px-4 py-3">
@@ -44,9 +41,6 @@
     </td>
     <td class="px-4 py-3">
         @include('transactions.reviews.partials._date_filed', ['date' => $review->transaction->created_at])
-    </td>
-    <td class="px-4 py-3">
-        @include('transactions.reviews.partials._expected_release', ['transaction' => $review->transaction])
     </td>
     <td class="px-4 py-3">
         @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])

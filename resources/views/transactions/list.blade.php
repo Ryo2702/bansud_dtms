@@ -40,7 +40,7 @@
                 </div>
             @else
                 <x-data-table
-                    :headers="['TS#', 'Code', 'Type', 'Classification', 'Time Method', 'Requested By', 'Workflow', 'Status', 'Current Step', 'Urgency', 'Created', 'Due Date', 'Process Time', 'Actions']"
+                    :headers="['TS#', 'Code', 'Type', 'Classification', 'Requested By', 'Status', 'Current Step', 'Urgency', 'Created', 'Process Time', 'Actions']"
                 >
                     @foreach ($transactions as $transaction)
                         <x-transactions.table-row
