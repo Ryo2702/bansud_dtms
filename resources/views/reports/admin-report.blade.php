@@ -59,6 +59,17 @@
                 </select>
             </div>
 
+            {{-- Classification Filter --}}
+            <div>
+                <label for="classification" class="block text-sm font-medium text-gray-700 mb-1">Classification</label>
+                <select name="classification" id="classification" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">All Classifications</option>
+                    <option value="simple" {{ request('classification') == 'simple' ? 'selected' : '' }}>Simple</option>
+                    <option value="complex" {{ request('classification') == 'complex' ? 'selected' : '' }}>Complex</option>
+                    <option value="highly_technical" {{ request('classification') == 'highly_technical' ? 'selected' : '' }}>Highly Technical</option>
+                </select>
+            </div>
+
             {{-- Origin Department Filter (Where transaction was created) --}}
             <div>
                 <label for="origin_department_id" class="block text-sm font-medium text-gray-700 mb-1">Origin Department</label>
@@ -133,8 +144,10 @@
                 <label for="period" class="block text-sm font-medium text-gray-700 mb-1">Period</label>
                 <select name="period" id="period" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     <option value="">Whole Year</option>
-                    <option value="jan-jun" {{ request('period') == 'jan-jun' ? 'selected' : '' }}>January to June</option>
-                    <option value="jul-dec" {{ request('period') == 'jul-dec' ? 'selected' : '' }}>July to December</option>
+                    <option value="q1" {{ request('period') == 'q1' ? 'selected' : '' }}>Q1 (January - March)</option>
+                    <option value="q2" {{ request('period') == 'q2' ? 'selected' : '' }}>Q2 (April - June)</option>
+                    <option value="q3" {{ request('period') == 'q3' ? 'selected' : '' }}>Q3 (July - September)</option>
+                    <option value="q4" {{ request('period') == 'q4' ? 'selected' : '' }}>Q4 (October - December)</option>
                 </select>
             </div>
 
@@ -195,9 +208,12 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Document Tracking Number</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classification</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offices Involved</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created By</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer Department</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Process Status</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Overall Process Time</th>
@@ -225,10 +241,13 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Review ID</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Document Tracking Number</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classification</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reviewer Department</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Origin Department</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Offices Involved</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Document Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Approve Type</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Process Status</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Overall Process Time</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requested By</th>
@@ -271,15 +290,18 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusOptions = {
         created: [
             { value: '', label: 'All' },
+            { value: 'draft', label: 'Draft' },
+            { value: 'in_progress', label: 'In Progress' },
             { value: 'completed', label: 'Completed' },
-            { value: 'returned', label: 'Returned' },
-            { value: 'cancelled', label: 'Cancelled' }
+            { value: 'cancelled', label: 'Cancelled' },
+            { value: 'overdue', label: 'Overdue' }
         ],
         reviewed: [
             { value: '', label: 'All' },
             { value: 'pending', label: 'Pending' },
             { value: 'returned', label: 'Returned' },
-            { value: 'approved', label: 'Approved' }
+            { value: 'approved', label: 'Approved' },
+            { value: 'cancelled', label: 'Cancelled' }
         ]
     };
 
@@ -327,6 +349,7 @@ document.addEventListener('DOMContentLoaded', function() {
             report_type: reportType,
             report_status: reportStatus,
             transaction_type_id: document.getElementById('transaction_type_id').value,
+            classification: document.getElementById('classification').value,
             origin_department_id: document.getElementById('origin_department_id').value,
             reviewer_department_id: document.getElementById('reviewer_department_id').value,
             date_from: document.getElementById('date_from').value,
@@ -347,6 +370,10 @@ document.addEventListener('DOMContentLoaded', function() {
             .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
             .join('&');
 
+        // Debug: Log the filters being sent
+        console.log('Filters being sent:', filters);
+        console.log('Query string:', queryString);
+
         // Fetch report data
         fetch(`{{ route('reports.index') }}?${queryString}`, {
             headers: {
@@ -354,10 +381,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 'Accept': 'application/json'
             }
         })
-        .then(response => response.json())
+        .then(response => {
+            console.log('Response status:', response.status);
+            return response.json();
+        })
         .then(data => {
             loadingIndicator.classList.add('hidden');
-            console.log('Report data:', data);
+            console.log('Report data received:', data);
+            console.log('Report type:', reportType);
+            
+            // Debug: Check the actual data structure
+            if (reportType === 'reviewed') {
+                console.log('Reviewed transactions data:', data.reviewed_transactions);
+                console.log('Stats:', data.reviewed_transactions?.stats);
+                console.log('Reviews count:', data.reviewed_transactions?.reviews?.length);
+            }
+            
             displayReportResults(data, reportType);
             exportBtn.disabled = false;
         })
@@ -484,19 +523,19 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('createdCount').textContent = `${transactions.length} transaction(s)`;
 
         const statusBadges = {
+            draft: 'bg-gray-100 text-gray-800',
+            in_progress: 'bg-blue-100 text-blue-800',
             completed: 'bg-green-100 text-green-800',
-            returned: 'bg-orange-100 text-orange-800',
             cancelled: 'bg-red-100 text-red-800',
-            pending: 'bg-yellow-100 text-yellow-800',
-            in_progress: 'bg-blue-100 text-blue-800'
+            overdue: 'bg-red-100 text-red-800'
         };
 
         const statusLabels = {
+            draft: 'Draft',
+            in_progress: 'In Progress',
             completed: 'Completed',
-            returned: 'Returned',
             cancelled: 'Cancelled',
-            pending: 'Pending',
-            in_progress: 'In Progress'
+            overdue: 'Overdue'
         };
 
         tbody.innerHTML = transactions.map(tx => {
@@ -512,16 +551,25 @@ document.addEventListener('DOMContentLoaded', function() {
                 'overdue': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>'
             };
 
+            const classificationBadges = {
+                'simple': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Simple</span>',
+                'complex': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Complex</span>',
+                'highly_technical': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Highly Technical</span>'
+            };
+
             return `
                 <tr class="hover:bg-gray-50">
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.id}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${tx.transaction_code}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.type || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${classificationBadges[tx.classification] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.origin_department || tx.department || 'N/A'}</td>
                     <td class="px-6 py-4 text-sm text-gray-900">
                         <div class="max-w-xs truncate" title="${officesInvolved}">${officesInvolved}</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.created_by || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.reviewer || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.reviewer_department || 'N/A'}</td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">
                             ${statusLabel}
@@ -566,6 +614,32 @@ document.addEventListener('DOMContentLoaded', function() {
             'overdue': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>'
         };
 
+        const classificationBadges = {
+            'simple': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Simple</span>',
+            'complex': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Complex</span>',
+            'highly_technical': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Highly Technical</span>'
+        };
+
+        const approveTypeBadges = {
+            'review': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Review</span>',
+            'validate': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Validate</span>',
+            'approve': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approve</span>',
+            'certify': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-teal-100 text-teal-800">Certify</span>',
+            'return_revision': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Return Revision</span>',
+            'resubmit': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Resubmit</span>'
+        };
+
+        const returnReasonBadges = {
+            'incomplete_documents': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Incomplete Docs</span>',
+            'incorrect_information': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Incorrect Info</span>',
+            'missing_signatures': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Missing Signatures</span>',
+            'compliance_issues': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Compliance Issues</span>',
+            'budget_concerns': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-pink-100 text-pink-800">Budget Concerns</span>',
+            'policy_violation': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Policy Violation</span>',
+            'technical_errors': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-indigo-100 text-indigo-800">Technical Errors</span>',
+            'other': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">Other</span>'
+        };
+
         tbody.innerHTML = reviews.map(review => {
             const officesInvolved = review.offices_involved && review.offices_involved.length > 0
                 ? review.offices_involved.join(', ')
@@ -576,8 +650,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.id}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${review.transaction_code}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.type || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${classificationBadges[review.classification] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.reviewer || 'N/A'}</td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.origin_department || review.department || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.reviewer_department || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${review.origin_department || 'N/A'}</td>
                     <td class="px-6 py-4 text-sm text-gray-900">
                         <div class="max-w-xs truncate" title="${officesInvolved}">${officesInvolved}</div>
                     </td>
@@ -586,6 +662,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             ${review.status_label || review.status}
                         </span>
                     </td>
+                    <td class="px-6 py-4 whitespace-nowrap">${approveTypeBadges[review.approve_type] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}</td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         ${processStatusBadge[review.process_status] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>'}
                     </td>
