@@ -112,12 +112,6 @@
                             <dd class="font-medium capitalize">
                                 {{ str_replace('_', ' ', $reviewer->transaction->current_state ?? 'N/A') }}</dd>
                         </div>
-                        @if ($reviewer->due_date)
-                            <div>
-                                <dt class="text-sm text-gray-500">Due Date & Time</dt>
-                                <dd class="font-medium">{{ $reviewer->due_date->format('M d, Y h:i A') }}</dd>
-                            </div>
-                        @endif
                         @php
                             // Get current department's process time from workflow progress
                             $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
@@ -294,31 +288,6 @@
                             <dt class="text-sm text-gray-500">Assigned Date</dt>
                             <dd class="text-sm">{{ $reviewer->created_at->format('M d, Y h:i A') }}</dd>
                         </div>
-                        @if ($reviewer->due_date)
-                            <div>
-                                <dt class="text-sm text-gray-500">Due Date</dt>
-                                <dd class="text-sm {{ is_past($reviewer->due_date) ? 'text-error font-bold' : '' }}">
-                                    {{ $reviewer->due_date->format('M d, Y h:i A') }}
-                                    @if (!is_past($reviewer->due_date))
-                                        <div class="mt-1">
-                                            <span
-                                                class="badge badge-sm {{ is_today($reviewer->due_date) ? 'badge-warning' : 'badge-info' }} gap-1">
-                                                <i data-lucide="clock" class="w-3 h-3"></i>
-                                                <span
-                                                    id="sidebar-countdown">{{ $reviewer->due_date->diffForHumans() }}</span>
-                                            </span>
-                                        </div>
-                                    @else
-                                        <div class="mt-1">
-                                            <span class="badge badge-sm badge-error gap-1">
-                                                <i data-lucide="alert-circle" class="w-3 h-3"></i>
-                                                Past Due
-                                            </span>
-                                        </div>
-                                    @endif
-                                </dd>
-                            </div>
-                        @endif
                         <div>
                             <dt class="text-sm text-gray-500">Iteration</dt>
                             <dd>
