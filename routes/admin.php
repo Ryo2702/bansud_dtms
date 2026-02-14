@@ -69,6 +69,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/grace-period/process', [\App\Http\Controllers\Admin\TimeControlController::class, 'processGracePeriods'])->name('grace-period.process');
             Route::post('/grace-period/recalculate', [\App\Http\Controllers\Admin\TimeControlController::class, 'recalculateGracePeriods'])->name('grace-period.recalculate');
             Route::post('/office-days/update', [\App\Http\Controllers\Admin\TimeControlController::class, 'updateOfficeDays'])->name('office-days.update');
+            Route::post('/hour-limit/toggle', [\App\Http\Controllers\Admin\TimeControlController::class, 'toggleHourLimit'])->name('hour-limit.toggle');
+            Route::get('/custom-days', [\App\Http\Controllers\Admin\TimeControlController::class, 'getCustomDays'])->name('custom-days.get');
+            Route::post('/custom-days/toggle', [\App\Http\Controllers\Admin\TimeControlController::class, 'toggleCustomDay'])->name('custom-days.toggle');
         });
 
         Route::prefix('workflows')->name('workflows.')->group(function () {

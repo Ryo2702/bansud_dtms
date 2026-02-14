@@ -40,8 +40,18 @@
                             $processingTimeMinutes += (int) ($step['expected_processing_time'] ?? 0);
                         }
                     }
-                    $processingTimeDays = (int) floor($processingTimeMinutes / (24 * 60));
-                    $processingTimeHours = (int) floor(($processingTimeMinutes % (24 * 60)) / 60);
+                    
+                    // Use office hours calculation from workflow
+                    $workflow = $transaction->workflow;
+                    $businessStart = $workflow ? $workflow->getBusinessHoursStart() : '08:00';
+                    $businessEnd = $workflow ? $workflow->getBusinessHoursEnd() : '17:00';
+                    $startTime = \Carbon\Carbon::parse($businessStart);
+                    $endTime = \Carbon\Carbon::parse($businessEnd);
+                    $officeHoursPerDay = $startTime->diffInHours($endTime);
+                    $minutesPerOfficeDay = $officeHoursPerDay * 60;
+                    
+                    $processingTimeDays = (int) floor($processingTimeMinutes / $minutesPerOfficeDay);
+                    $processingTimeHours = (int) floor(($processingTimeMinutes % $minutesPerOfficeDay) / 60);
                     $processingTimeMins = (int) ($processingTimeMinutes % 60);
 
                     // Determine status from database or calculate
@@ -79,8 +89,8 @@
                         @else
                             @php
                                 $delayMinutes = $totalProcessMinutes - $processingTimeMinutes;
-                                $delayDays = (int) floor($delayMinutes / (24 * 60));
-                                $delayHours = (int) floor(($delayMinutes % (24 * 60)) / 60);
+                                $delayDays = (int) floor($delayMinutes / $minutesPerOfficeDay);
+                                $delayHours = (int) floor(($delayMinutes % $minutesPerOfficeDay) / 60);
                                 $delayMins = (int) ($delayMinutes % 60);
                             @endphp
                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-600 text-white">
@@ -153,8 +163,8 @@
                         }
 
                         $expectedMinutes = $step['expected_processing_time'] ?? 0;
-                        $expectedDays = (int) floor($expectedMinutes / (24 * 60));
-                        $expectedHours = (int) floor(($expectedMinutes % (24 * 60)) / 60);
+                        $expectedDays = (int) floor($expectedMinutes / $minutesPerOfficeDay);
+                        $expectedHours = (int) floor(($expectedMinutes % $minutesPerOfficeDay) / 60);
                         $expectedMins = (int) ($expectedMinutes % 60);
 
                         // Use actual_processing_minutes from database if available, otherwise calculate
@@ -167,8 +177,8 @@
                             // Use database value (more accurate)
                             $actualMinutes = (int) $step['actual_processing_minutes'];
                             $actualSeconds = $actualMinutes * 60;
-                            $actualDays = (int) floor($actualMinutes / (24 * 60));
-                            $actualHours = (int) floor(($actualMinutes % (24 * 60)) / 60);
+                            $actualDays = (int) floor($actualMinutes / $minutesPerOfficeDay);
+                            $actualHours = (int) floor(($actualMinutes % $minutesPerOfficeDay) / 60);
                             $actualMins = (int) ($actualMinutes % 60);
                             $actualSecs = (int) ($actualSeconds % 60);
 
@@ -240,8 +250,8 @@
                             @if(isset($step['started_at']) && $actualMinutes > $expectedMinutes)
                                 @php
                                     $stepDelayMinutes = $actualMinutes - $expectedMinutes;
-                                    $stepDelayDays = (int) floor($stepDelayMinutes / (24 * 60));
-                                    $stepDelayHours = (int) floor(($stepDelayMinutes % (24 * 60)) / 60);
+                                    $stepDelayDays = (int) floor($stepDelayMinutes / $minutesPerOfficeDay);
+                                    $stepDelayHours = (int) floor(($stepDelayMinutes % $minutesPerOfficeDay) / 60);
                                     $stepDelayMins = (int) ($stepDelayMinutes % 60);
                                 @endphp
                                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">

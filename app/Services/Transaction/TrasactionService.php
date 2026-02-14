@@ -348,7 +348,7 @@ class TrasactionService
             'received_status' => 'pending',
             'due_date' => $dueDate,
             'expected_processing_minutes' => $expectedMinutes,
-            'iteration_number' => $transaction->revision_number,
+            'iteration_number' => $transaction->fresh()->revision_number ?: 1,
         ]);
 
         // Set grace period for auto-receive

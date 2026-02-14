@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomNonWorkingDay;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -102,10 +103,12 @@ class TimeController
     {
         // Validate days are 0-6
         $validDays = array_filter($days, fn($day) => is_numeric($day) && $day >= 0 && $day <= 6);
-        $uniqueDays = array_values(array_unique($validDays));
+        $uniqueDays = array_values(array_unique(array_map('intval', $validDays)));
         sort($uniqueDays);
 
-        Cache::forever(self::OFFICE_DAYS_KEY, $uniqueDays);
+        // Clear cache first to ensure clean update
+        Cache::forget(self::OFFICE_DAYS_KEY);
+        Cache::forever(self::OFFICE_DAYS_KEY, json_encode($uniqueDays));
     }
 
     /**
@@ -117,8 +120,13 @@ class TimeController
     public static function isOfficeDay(?Carbon $date = null): bool
     {
         $date = $date ?? self::now();
+        
+        // Check if date is marked as custom non-working day
+        if (self::isCustomNonWorkingDay($date)) {
+            return false;
+        }
+        
         $officeDays = self::getOfficeDays();
-
         return in_array($date->dayOfWeek, $officeDays);
     }
 
@@ -135,7 +143,7 @@ class TimeController
 
         do {
             $date->addDay();
-        } while (!in_array($date->dayOfWeek, $officeDays));
+        } while (!in_array($date->dayOfWeek, $officeDays) || self::isCustomNonWorkingDay($date));
 
         return $date;
     }
@@ -153,7 +161,7 @@ class TimeController
 
         do {
             $date->subDay();
-        } while (!in_array($date->dayOfWeek, $officeDays));
+        } while (!in_array($date->dayOfWeek, $officeDays) || self::isCustomNonWorkingDay($date));
 
         return $date;
     }
@@ -173,7 +181,7 @@ class TimeController
 
         while ($addedDays < $days) {
             $date->addDay();
-            if (in_array($date->dayOfWeek, $officeDays)) {
+            if (in_array($date->dayOfWeek, $officeDays) && !self::isCustomNonWorkingDay($date)) {
                 $addedDays++;
             }
         }
@@ -195,7 +203,7 @@ class TimeController
         $current = $startDate->copy();
 
         while ($current->lte($endDate)) {
-            if (in_array($current->dayOfWeek, $officeDays)) {
+            if (in_array($current->dayOfWeek, $officeDays) && !self::isCustomNonWorkingDay($current)) {
                 $days++;
             }
             $current->addDay();
@@ -224,5 +232,49 @@ class TimeController
             'office_days' => self::getOfficeDays(),
             'day_of_week' => $systemTime->dayName,
         ];
+    }
+
+    /**
+     * Check if a date is a custom non-working day
+     *
+     * @param Carbon|null $date
+     * @return bool
+     */
+    public static function isCustomNonWorkingDay(?Carbon $date = null): bool
+    {
+        $date = $date ?? self::now();
+        return CustomNonWorkingDay::isNonWorkingDay($date);
+    }
+
+    /**
+     * Get custom non-working days for a specific month
+     *
+     * @param int $year
+     * @param int $month
+     * @return array
+     */
+    public static function getCustomNonWorkingDaysForMonth(int $year, int $month): array
+    {
+        return CustomNonWorkingDay::getForMonth($year, $month);
+    }
+
+    /**
+     * Toggle a custom non-working day
+     *
+     * @param string $date
+     * @param string|null $description
+     * @return bool True if added, false if removed
+     */
+    public static function toggleCustomNonWorkingDay(string $date, ?string $description = null): bool
+    {
+        $carbonDate = Carbon::parse($date);
+        
+        if (CustomNonWorkingDay::isNonWorkingDay($carbonDate)) {
+            CustomNonWorkingDay::removeDay($date);
+            return false;
+        } else {
+            CustomNonWorkingDay::addDay($date, $description);
+            return true;
+        }
     }
 }

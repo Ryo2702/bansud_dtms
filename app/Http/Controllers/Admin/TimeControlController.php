@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CustomNonWorkingDay;
 use App\Models\GracePeriodConfig;
 use App\Services\GracePeriodService;
 use App\Services\TimeController;
@@ -22,9 +23,19 @@ class TimeControlController extends Controller
         // Get default grace period config
         $defaultGracePeriod = 60; // 1 hour default
 
+        // Get current month's custom non-working days
+        $currentDate = TimeController::now();
+        $customNonWorkingDays = TimeController::getCustomNonWorkingDaysForMonth(
+            $currentDate->year,
+            $currentDate->month
+        );
+
         return view('admin.time-control.index', [
             'timeInfo' => $timeInfo,
             'defaultGracePeriod' => $defaultGracePeriod,
+            'customNonWorkingDays' => $customNonWorkingDays,
+            'currentYear' => $currentDate->year,
+            'currentMonth' => $currentDate->month,
         ]);
     }
 
@@ -348,6 +359,117 @@ class TimeControlController extends Controller
 
             return redirect()->route('admin.time-control.index')
                 ->with('error', 'Failed to update office days: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Toggle the 9-hour daily limit check
+     */
+    public function toggleHourLimit(Request $request)
+    {
+        try {
+            $disable = $request->has('disable_hour_limit') && $request->disable_hour_limit == '1';
+            
+            if ($disable) {
+                cache()->put('disable_hour_limit', true, now()->addDays(30));
+                $message = '9-hour limit validation DISABLED. Transactions exceeding 9 hours can now be created.';
+            } else {
+                cache()->forget('disable_hour_limit');
+                $message = '9-hour limit validation ENABLED. Transactions exceeding 9 hours will be blocked.';
+            }
+
+            Log::info('Hour limit validation toggled', [
+                'disabled' => $disable,
+                'user_id' => auth()->id(),
+                'user_name' => auth()->user()->name,
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('success', $message);
+        } catch (\Exception $e) {
+            Log::error('Failed to toggle hour limit', [
+                'error' => $e->getMessage(),
+                'user_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('admin.time-control.index')
+                ->with('error', 'Failed to toggle hour limit: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Get custom non-working days for a specific month (AJAX)
+     */
+    public function getCustomDays(Request $request)
+    {
+        $request->validate([
+            'year' => 'required|integer|min:2020|max:2100',
+            'month' => 'required|integer|min:1|max:12',
+        ]);
+
+        try {
+            $customDays = TimeController::getCustomNonWorkingDaysForMonth(
+                (int) $request->year,
+                (int) $request->month
+            );
+
+            return response()->json([
+                'success' => true,
+                'customDays' => $customDays,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Toggle a custom non-working day
+     */
+    public function toggleCustomDay(Request $request)
+    {
+        $request->validate([
+            'date' => 'required|date',
+            'description' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $added = TimeController::toggleCustomNonWorkingDay(
+                $request->date,
+                $request->description
+            );
+
+            $date = Carbon::parse($request->date);
+
+            Log::info('Custom non-working day toggled', [
+                'date' => $request->date,
+                'action' => $added ? 'added' : 'removed',
+                'description' => $request->description,
+                'user_id' => auth()->id(),
+            ]);
+
+            $message = $added
+                ? "Added {$date->format('M d, Y')} as non-working day"
+                : "Removed {$date->format('M d, Y')} from non-working days";
+
+            return response()->json([
+                'success' => true,
+                'added' => $added,
+                'message' => $message,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Failed to toggle custom non-working day', [
+                'error' => $e->getMessage(),
+                'date' => $request->date,
+                'user_id' => auth()->id(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update: ' . $e->getMessage(),
+            ], 500);
         }
     }
 }

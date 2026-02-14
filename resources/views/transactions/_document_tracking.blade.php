@@ -361,8 +361,17 @@
                                     <dt class="text-xs text-gray-500 mb-1">Expected Process Time</dt>
                                     <dd class="text-sm font-medium text-gray-900">
                                         @php
-                                            $days = (int) floor($processingMinutes / (24 * 60));
-                                            $hours = (int) floor(($processingMinutes % (24 * 60)) / 60);
+                                            // Get office hours from workflow
+                                            $workflow = $transaction->workflow;
+                                            $businessStart = $workflow ? $workflow->getBusinessHoursStart() : '08:00';
+                                            $businessEnd = $workflow ? $workflow->getBusinessHoursEnd() : '17:00';
+                                            $startTime = \Carbon\Carbon::parse($businessStart);
+                                            $endTime = \Carbon\Carbon::parse($businessEnd);
+                                            $officeHoursPerDay = $startTime->diffInHours($endTime);
+                                            $minutesPerOfficeDay = $officeHoursPerDay * 60;
+                                            
+                                            $days = (int) floor($processingMinutes / $minutesPerOfficeDay);
+                                            $hours = (int) floor(($processingMinutes % $minutesPerOfficeDay) / 60);
                                             $mins = (int) ($processingMinutes % 60);
                                         @endphp
                                         @if($processingMinutes > 0)
@@ -383,8 +392,8 @@
                                     <dt class="text-xs text-gray-500 mb-1">Actual Transaction Time</dt>
                                     <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-red-600' : 'text-green-600' }}">
                                         @php
-                                            $actualDays = (int) floor($actualProcessingMinutes / (24 * 60));
-                                            $actualHours = (int) floor(($actualProcessingMinutes % (24 * 60)) / 60);
+                                            $actualDays = (int) floor($actualProcessingMinutes / $minutesPerOfficeDay);
+                                            $actualHours = (int) floor(($actualProcessingMinutes % $minutesPerOfficeDay) / 60);
                                             $actualMins = (int) ($actualProcessingMinutes % 60);
                                         @endphp
                                         @if($actualDays > 0)

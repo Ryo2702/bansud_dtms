@@ -38,6 +38,19 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
             
+            // Track daily session start time for hour limit
+            $today = now()->format('Y-m-d');
+            $sessionKey = "daily_session_start_{$user->id}_{$today}";
+            
+            // Only set if not already set today
+            if (!session()->has($sessionKey)) {
+                session()->put($sessionKey, now()->toDateTimeString());
+                session()->put('daily_limit_start', now()->toDateTimeString());
+            } else {
+                // Restore the existing session start time
+                session()->put('daily_limit_start', session($sessionKey));
+            }
+            
             RateLimiter::clear($key);
 
             return redirect()->route('dashboard');

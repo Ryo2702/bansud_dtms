@@ -18,6 +18,8 @@ class TransactionReviewer extends Model
         'is_overdue',
         'reviewed_at',
         'iteration_number',
+        'revision_number',
+        'selection_type',
         'review_return_reason',
         'review_return_reason_category',
         'remarks',
@@ -38,6 +40,7 @@ class TransactionReviewer extends Model
         'return_approved_by',
         'return_reason',
         'return_type',
+        'return_source',
         'is_post_completion_return',
         'post_completion_requested_by',
         'post_completion_requested_at',
@@ -83,6 +86,7 @@ class TransactionReviewer extends Model
         'has_been_returned' => 'boolean',
         'auto_received' => 'boolean',
         'pause_history' => 'array',
+        'revision_number' => 'integer',
     ];
 
     public function transaction(): BelongsTo
@@ -414,5 +418,39 @@ class TransactionReviewer extends Model
     public function getRouteKey()
     {
         return encodeId($this->id);
+    }
+
+    public function incrementRevision(int $by = 1): void
+    {
+        $this->increment('revision_number', $by);
+        $this->refresh();
+    }
+
+    public function isResubmission(): bool
+    {
+        return $this->iteration_number > 1;
+    }
+
+    public function wasSeletectedAsPrevious() 
+    {
+        return $this->selection_type === 'previous';
+    }
+
+    public function isReturned(){
+        return in_array($this->status, ['returned', 're_submit']);
+    }
+     /**
+     * Get selection type label
+     */
+    public function getSelectionTypeLabel(): string
+    {
+        return match($this->selection_type) {
+            'original' => 'Original Workflow',
+            'previous' => 'Previous Step Return',
+            'specific' => 'Specific Step Return',
+            'auto' => 'Auto-assigned',
+            'manual' => 'Manually Assigned',
+            default => 'N/A'
+        };
     }
 }

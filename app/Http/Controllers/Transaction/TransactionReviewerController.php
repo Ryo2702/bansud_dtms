@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Transaction;
 
 use App\Actions\TransactionReview\ApproveReviewAction;
-use App\Actions\TransactionReview\ReturnReviewAction;
+use App\Actions\TransactionReview\ReturnTransactionAction;
 use App\Queries\TransactionReview\PendingReviewsQuery;
 use App\Queries\TransactionReview\ReviewedByMeQuery;
 use App\Queries\TransactionReview\AllReviewsQuery;
@@ -37,7 +37,7 @@ class TransactionReviewerController extends Controller
     public function __construct(
         protected WorkflowEngineService $workflowEngine,
         protected ApproveReviewAction $approveAction,
-        protected ReturnReviewAction $returnAction,
+        protected ReturnTransactionAction $returnAction,
         protected PendingReviewsQuery $pendingReviewsQuery,
         protected ReviewedByMeQuery $reviewedByMeQuery,
         protected AllReviewsQuery $allReviewsQuery,
@@ -88,11 +88,13 @@ class TransactionReviewerController extends Controller
         // 2. Pending reviews returned from next step
         // 3. Reviews that current user returned (re_submit status) - to track what they sent back
         // BUT exclude transactions where the user is the creator
+        // AND only show if received (not pending receive)
         $resubmissionQueryPending = $this->pendingReviewsQuery->get($user, $filters->toArray())
             ->where(function($q) {
                 $q->where('iteration_number', '>', 1)
                   ->orWhere('return_source', 'from_next_step');
             })
+            ->where('received_status', 'received') // Only show resubmissions that have been received
             ->whereHas('transaction', function($q) use ($user) {
                 $q->where('created_by', '!=', $user->id); // Exclude if user is creator
             });
@@ -340,7 +342,7 @@ class TransactionReviewerController extends Controller
     }
 
     /**
-     * Return the transaction to previous step
+     * Return the transaction to a selected previous reviewer
      */
     public function return(ReturnReviewRequest $request, TransactionReviewer $reviewer)
     {
@@ -368,9 +370,19 @@ class TransactionReviewerController extends Controller
 
         try {
             $this->returnAction->execute($reviewer, $user, $validated);
+            
+            // Get target details for success message
+            if ($validated['return_target_reviewer_id'] === 'origin') {
+                $targetName = $reviewer->transaction->creator->name ?? 'original submitter';
+                $targetDept = $reviewer->transaction->originDepartment->name ?? 'origin department';
+            } else {
+                $targetReviewer = \App\Models\TransactionReviewer::find($validated['return_target_reviewer_id']);
+                $targetName = $targetReviewer->reviewer->name ?? 'previous reviewer';
+                $targetDept = $targetReviewer->department->name ?? 'department';
+            }
 
             return redirect()->route('transactions.reviews.index')
-                ->with('success', 'Transaction returned for resubmission. The submitter will be notified.');
+                ->with('success', "Transaction returned to {$targetName} ({$targetDept}). They have been notified.");
         } catch (\Exception $e) {
             return redirect()->route('transactions.reviews.index')
                 ->with('error', 'Failed to return transaction: ' . $e->getMessage());
@@ -388,5 +400,72 @@ class TransactionReviewerController extends Controller
             ->get();
 
         return view('transactions.reviews.history', compact('transaction', 'reviewHistory'));
+    }
+
+    /**
+     * Get urgent queue data (AJAX endpoint)
+     */
+    public function urgentQueue(Request $request)
+    {
+        $user = $request->user();
+
+        // Get pending reviews for this user
+        $pendingReviews = TransactionReviewer::with([
+            'transaction.workflow',
+            'transaction.originDepartment'
+        ])
+            ->where('status', 'pending')
+            ->where('received_status', 'received')
+            ->whereHas('transaction', function($q) {
+                $q->where('transaction_status', '!=', 'cancelled');
+            });
+
+        if (!$user->isAdmin()) {
+            $pendingReviews->where('reviewer_id', $user->id);
+        }
+
+        $pendingReviews = $pendingReviews->get();
+
+        // Calculate urgency for each review
+        $urgentQueue = [];
+        $now = system_now();
+
+        foreach ($pendingReviews as $review) {
+            if (!$review->started_processing_at) {
+                continue;
+            }
+
+            $expectedMinutes = $review->expected_processing_minutes ?? 30;
+            $elapsedMinutes = $review->started_processing_at->diffInMinutes($now);
+            $remainingMinutes = $expectedMinutes - $elapsedMinutes;
+            $percentUsed = $expectedMinutes > 0 ? ($elapsedMinutes / $expectedMinutes) * 100 : 0;
+
+            // Check if urgent: remaining time <= 0 OR percentage >= 80%
+            if ($remainingMinutes <= 0 || $percentUsed >= 80) {
+                $urgentQueue[] = [
+                    'reviewer_id' => $review->id,
+                    'transaction_id' => $review->transaction_id,
+                    'transaction_code' => $review->transaction->transaction_code,
+                    'transaction_type' => $review->transaction->workflow->transaction_name ?? 'N/A',
+                    'origin_department' => $review->transaction->originDepartment->name ?? 'N/A',
+                    'created_at' => $review->transaction->created_at->toIso8601String(),
+                    'expected_minutes' => $expectedMinutes,
+                    'elapsed_minutes' => $elapsedMinutes,
+                    'remaining_minutes' => $remainingMinutes,
+                    'percent_used' => round($percentUsed, 1),
+                    'review_url' => route('transactions.reviews.review', $review),
+                ];
+            }
+        }
+
+        // Sort by remaining time (ascending) - most urgent first
+        usort($urgentQueue, function($a, $b) {
+            return $a['remaining_minutes'] <=> $b['remaining_minutes'];
+        });
+
+        return response()->json([
+            'urgent' => $urgentQueue,
+            'count' => count($urgentQueue),
+        ]);
     }
 }

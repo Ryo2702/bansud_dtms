@@ -47,7 +47,17 @@ class ProcessingTimeService
         }
 
         // Calculate time spent in this session
-        $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+        $totalElapsedMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+        
+        // Calculate non-working day minutes to exclude
+        $nonWorkingMinutes = $this->calculateNonWorkingMinutes(
+            $reviewer->started_processing_at,
+            $now,
+            $reviewer
+        );
+        
+        // Session time excludes non-working days
+        $sessionMinutes = max(0, $totalElapsedMinutes - $nonWorkingMinutes);
 
         // Accumulate the time (add to previous accumulated time)
         $reviewer->accumulated_processing_minutes += $sessionMinutes;
@@ -55,7 +65,7 @@ class ProcessingTimeService
         // Set action taken time
         $reviewer->action_taken_at = $now;
 
-        // Calculate actual processing time (excluding pauses)
+        // Calculate actual processing time (excluding pauses and non-working days)
         $actualMinutes = max(0, $reviewer->accumulated_processing_minutes - $reviewer->total_paused_minutes);
         $reviewer->actual_processing_minutes = $actualMinutes;
 
@@ -80,7 +90,16 @@ class ProcessingTimeService
 
         // If processing has started, accumulate the time before pausing
         if ($reviewer->started_processing_at) {
-            $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+            $totalElapsedMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+            
+            // Exclude non-working day minutes
+            $nonWorkingMinutes = $this->calculateNonWorkingMinutes(
+                $reviewer->started_processing_at,
+                $now,
+                $reviewer
+            );
+            
+            $sessionMinutes = max(0, $totalElapsedMinutes - $nonWorkingMinutes);
             $reviewer->accumulated_processing_minutes += $sessionMinutes;
         }
 
@@ -148,7 +167,17 @@ class ProcessingTimeService
     {
         // Calculate and save any time spent before reset
         if ($reviewer->started_processing_at && !$reviewer->action_taken_at) {
-            $sessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes(system_now());
+            $now = system_now();
+            $totalElapsedMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+            
+            // Exclude non-working day minutes
+            $nonWorkingMinutes = $this->calculateNonWorkingMinutes(
+                $reviewer->started_processing_at,
+                $now,
+                $reviewer
+            );
+            
+            $sessionMinutes = max(0, $totalElapsedMinutes - $nonWorkingMinutes);
             $reviewer->accumulated_processing_minutes += $sessionMinutes;
         }
 
@@ -164,7 +193,56 @@ class ProcessingTimeService
     }
 
     /**
-     * Get effective processing time (excluding pauses)
+     * Check if current time should be paused due to non-working day
+     * Applies only to office_days workflows
+     */
+    public function shouldPauseForNonWorkingDay(TransactionReviewer $reviewer): bool
+    {
+        // Only apply to office_days workflows
+        $workflow = $reviewer->transaction->workflow;
+        if (!$workflow || $workflow->time_calculation_method !== 'office_days') {
+            return false;
+        }
+
+        // Check if today is a non-working day
+        return isNonWorkingDay();
+    }
+
+    /**
+     * Calculate non-working day minutes between two dates
+     * This excludes weekends and holidays from time calculation
+     */
+    protected function calculateNonWorkingMinutes(Carbon $startTime, Carbon $endTime, TransactionReviewer $reviewer): int
+    {
+        $workflow = $reviewer->transaction->workflow;
+        if (!$workflow || $workflow->time_calculation_method !== 'office_days') {
+            return 0; // No exclusion for calendar_days
+        }
+
+        $holidays = TimeCalculationService::getDefaultHolidays($startTime->year);
+        if ($startTime->year !== $endTime->year) {
+            $holidays = array_merge($holidays, TimeCalculationService::getDefaultHolidays($endTime->year));
+        }
+
+        return TimeCalculationService::calculateMinutes(
+            $startTime,
+            $endTime,
+            'calendar_days', // Get total minutes first
+            [],
+            null,
+            null
+        ) - TimeCalculationService::calculateMinutes(
+            $startTime,
+            $endTime,
+            'office_days', // Then get working minutes
+            $holidays,
+            null,
+            null
+        );
+    }
+
+    /**
+     * Get effective processing time (excluding pauses and non-working days)
      * This is the actual work time
      */
     public function getEffectiveProcessingMinutes(TransactionReviewer $reviewer): ?int
@@ -176,7 +254,21 @@ class ProcessingTimeService
 
         // If currently processing, calculate current effective time
         if ($reviewer->started_processing_at) {
-            $currentSessionMinutes = (int) $reviewer->started_processing_at->diffInMinutes(system_now());
+            $now = system_now();
+            
+            // Calculate total elapsed time
+            $totalElapsedMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+            
+            // Calculate non-working day minutes to exclude
+            $nonWorkingMinutes = $this->calculateNonWorkingMinutes(
+                $reviewer->started_processing_at,
+                $now,
+                $reviewer
+            );
+            
+            // Current session = elapsed - non-working
+            $currentSessionMinutes = max(0, $totalElapsedMinutes - $nonWorkingMinutes);
+            
             $totalMinutes = $reviewer->accumulated_processing_minutes + $currentSessionMinutes;
             return max(0, $totalMinutes - $reviewer->total_paused_minutes);
         }
@@ -219,7 +311,17 @@ class ProcessingTimeService
 
         // Add current session time if processing
         if ($reviewer->started_processing_at && !$reviewer->action_taken_at && !$reviewer->is_processing_paused) {
-            $total += (int) $reviewer->started_processing_at->diffInMinutes(system_now());
+            $now = system_now();
+            $totalElapsedMinutes = (int) $reviewer->started_processing_at->diffInMinutes($now);
+            
+            // Exclude non-working day minutes
+            $nonWorkingMinutes = $this->calculateNonWorkingMinutes(
+                $reviewer->started_processing_at,
+                $now,
+                $reviewer
+            );
+            
+            $total += max(0, $totalElapsedMinutes - $nonWorkingMinutes);
         }
 
         return $total;

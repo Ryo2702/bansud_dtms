@@ -116,12 +116,42 @@
                             // Get current department's process time from workflow progress
                             $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
                             $expectedMinutes = $currentStep['expected_processing_minutes'] ?? null;
+                            
+                            // Check if processing is paused
+                            $isPausedForNonWorkingDay = false;
+                            $isPausedForReturn = $reviewer->is_processing_paused ?? false;
+                            
+                            if ($reviewer->received_status === 'received' && $reviewer->started_processing_at) {
+                                $workflow = $reviewer->transaction->workflow;
+                                $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+                                
+                                // Check if paused for non-working day
+                                if ($timeMethod === 'office_days' && isNonWorkingDay()) {
+                                    $isPausedForNonWorkingDay = true;
+                                }
+                            }
 
                             // Only calculate processing time if transaction has been received and processing started
                             if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
-                                // Calculate deadline based on when processing actually started
-                                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-                                $isProcessOverdue = system_now()->greaterThan($deadline);
+                                // Calculate deadline based on workflow time calculation method (respects office_days)
+                                $workflow = $reviewer->transaction->workflow;
+                                $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+                                $holidays = $timeMethod === 'office_days' ? \App\Services\TimeCalculationService::getDefaultHolidays($reviewer->started_processing_at->year) : [];
+                                
+                                $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                                    $expectedMinutes,
+                                    $timeMethod,
+                                    $holidays
+                                );
+                                
+                                // For office_days, check effective processing time vs expected
+                                if ($timeMethod === 'office_days') {
+                                    $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                                    $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                                    $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
+                                } else {
+                                    $isProcessOverdue = system_now()->greaterThan($deadline);
+                                }
                             }
                         @endphp
                         @if (isset($deadline))
@@ -130,8 +160,18 @@
                                 <dd class="space-y-1">
                                     <div class="font-medium text-sm">{{ $deadline->format('M d, Y h:i A') }}</div>
                                     <div class="text-xs text-gray-500 mb-1">Allocated: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
-                                    <div>
-                                        @if ($isProcessOverdue)
+                                    <div class="flex flex-wrap gap-2">
+                                        @if ($isPausedForNonWorkingDay)
+                                            <span class="badge badge-warning gap-1">
+                                                <i data-lucide="pause-circle" class="w-3 h-3"></i>
+                                                <span class="font-semibold">⏸️ Paused (Non-Working Day)</span>
+                                            </span>
+                                        @elseif ($isPausedForReturn)
+                                            <span class="badge badge-warning gap-1">
+                                                <i data-lucide="pause-circle" class="w-3 h-3"></i>
+                                                <span class="font-semibold">⏸️ Paused (Returned)</span>
+                                            </span>
+                                        @elseif ($isProcessOverdue)
                                             <span class="badge badge-error gap-1">
                                                 <i data-lucide="alert-triangle" class="w-3 h-3"></i>
                                                 <span class="font-semibold">Processing time exceeded by <span id="process-countdown">{{ $deadline->diffForHumans(null, true) }}</span></span>
@@ -499,13 +539,6 @@
                 isProcessOverdue: {{ $isProcessOverdue ? 'true' : 'false' }},
             @endif
         };
-
-        // Store route URLs for form actions
-        const returnForm = document.getElementById('return-form');
-        if (returnForm) {
-            returnForm.dataset.returnPreviousUrl = '{{ route('transactions.reviews.return-previous', $reviewer) }}';
-            returnForm.dataset.returnOriginUrl = '{{ route('transactions.reviews.return', $reviewer) }}';
-        }
     </script>
     @vite(['resources/js/pages/review-transaction.js'])
 @endsection

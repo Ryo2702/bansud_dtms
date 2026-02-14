@@ -36,31 +36,20 @@ if (!function_exists('formatRemainingTime')) {
 
 if (!function_exists('isNonWorkingDay')) {
     /**
-     * Check if a given date is a non-working day (weekend or holiday)
-     * For office_days calculation method
+     * Check if a given date is a non-working day
+     * Uses TimeController to check configurable office days and custom non-working days
      *
      * @param \Carbon\Carbon|null $date The date to check (defaults to today)
-     * @return bool True if it's a weekend or holiday
+     * @return bool True if it's a non-working day
      */
     function isNonWorkingDay($date = null)
     {
         $date = $date ?? system_now();
 
-        // Check if weekend (Saturday or Sunday)
-        if ($date->isWeekend()) {
-            return true;
-        }
-
-        // Get holidays from TimeCalculationService
-        $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($date->year);
-        $dateString = $date->format('Y-m-d');
-
-        // Check if today is a holiday
-        if (in_array($dateString, $holidays)) {
-            return true;
-        }
-
-        return false;
+        // Use TimeController::isOfficeDay() which checks:
+        // 1. Configurable office days (respects admin settings)
+        // 2. Custom non-working days (holidays marked in calendar)
+        return !\App\Services\TimeController::isOfficeDay($date);
     }
 }
 

@@ -13,9 +13,23 @@
         $isPaused = $reviewer->is_processing_paused ?? false;
         
         if (!$isPaused && $reviewer->started_processing_at) {
-            $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-            $isProcessOverdue = system_now()->greaterThan($deadline);
-            $timeUntilDeadline = $deadline->diffForHumans();
+            // Check workflow time calculation method
+            $workflow = $reviewer->transaction->workflow;
+            $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+            
+            if ($timeMethod === 'office_days') {
+                // For office_days, check effective processing time
+                $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
+                $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
+                $timeUntilDeadline = \App\Services\TimeCalculationService::formatMinutes($minutesRemaining) . ' remaining';
+            } else {
+                // For calendar_days, use simple calculation
+                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
+                $isProcessOverdue = system_now()->greaterThan($deadline);
+                $timeUntilDeadline = $deadline->diffForHumans();
+            }
         }
     @endphp
     
@@ -184,8 +198,24 @@
             $isOverdue = false; // Initialize to avoid undefined variable error
 
             if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
-                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-                $isOverdue = system_now()->greaterThan($deadline);
+                // Check workflow time calculation method
+                $workflow = $reviewer->transaction->workflow;
+                $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+                $holidays = $timeMethod === 'office_days' ? \App\Services\TimeCalculationService::getDefaultHolidays($reviewer->started_processing_at->year) : [];
+                
+                $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                    $expectedMinutes,
+                    $timeMethod,
+                    $holidays
+                );
+                
+                if ($timeMethod === 'office_days') {
+                    $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                    $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                    $isOverdue = $effectiveMinutes > $expectedMinutes;
+                } else {
+                    $isOverdue = system_now()->greaterThan($deadline);
+                }
             }
         @endphp
         @if(isset($deadline))

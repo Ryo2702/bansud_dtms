@@ -3,6 +3,16 @@
     $isReceivedByReviewer = $review->received_status === 'received';
     $isPaused = $review->is_processing_paused ?? false;
     $hasBeenReturned = $review->has_been_returned ?? false;
+    
+    // Check if paused for non-working day
+    $isPausedForNonWorkingDay = false;
+    if ($isReceivedByReviewer && !$isPaused) {
+        $workflow = $review->transaction->workflow;
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        if ($timeMethod === 'office_days' && isNonWorkingDay()) {
+            $isPausedForNonWorkingDay = true;
+        }
+    }
 
     if (!$isReceivedByReviewer) {
         $statusConfig = [
@@ -13,13 +23,23 @@
             'detail' => 'Awaiting receipt',
             'additionalInfo' => null
         ];
+    } elseif ($isPausedForNonWorkingDay) {
+        // Show paused for non-working day
+        $statusConfig = [
+            'bg' => 'bg-orange-100',
+            'text' => 'text-orange-800',
+            'icon' => 'pause-circle',
+            'label' => '⏸️ Paused',
+            'detail' => 'Non-Working Day',
+            'additionalInfo' => 'Timer stopped'
+        ];
     } elseif ($isPaused) {
         // Show paused status (e.g., returned to originator)
         $statusConfig = [
             'bg' => 'bg-yellow-100',
             'text' => 'text-yellow-800',
             'icon' => 'pause-circle',
-            'label' => 'Paused',
+            'label' => '⏸️ Paused',
             'detail' => 'Waiting for resubmission',
             'additionalInfo' => $hasBeenReturned ? '(Returned)' : null
         ];
@@ -55,14 +75,27 @@
             'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null
         ];
     } else {
-        // In progress - calculate countdown
+        // In progress - calculate countdown respecting office_days if applicable
         $now = system_now();
         $stepStartTime = $review->started_processing_at;
         $expectedMinutes = $review->expected_processing_minutes ?? 30;
-        $stepDueTime = $stepStartTime->copy()->addMinutes($expectedMinutes);
-
-        $minutesRemaining = (int) floor($now->diffInMinutes($stepDueTime, false));
-        $isOverdue = $minutesRemaining < 0;
+        
+        // Check if workflow uses office_days
+        $workflow = $review->transaction->workflow;
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        
+        if ($timeMethod === 'office_days') {
+            // For office_days, use effective processing time
+            $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+            $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($review) ?? 0;
+            $minutesRemaining = $expectedMinutes - $effectiveMinutes;
+            $isOverdue = $effectiveMinutes > $expectedMinutes;
+        } else {
+            // For calendar_days, use simple time calculation
+            $stepDueTime = $stepStartTime->copy()->addMinutes($expectedMinutes);
+            $minutesRemaining = (int) floor($now->diffInMinutes($stepDueTime, false));
+            $isOverdue = $minutesRemaining < 0;
+        }
 
         if ($isOverdue) {
             $overdueMinutes = abs($minutesRemaining);

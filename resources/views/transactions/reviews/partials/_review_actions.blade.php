@@ -73,47 +73,54 @@
             <p class="text-sm text-gray-600 mb-4">
                 Send this transaction back for corrections or further review.
             </p>
-            <form id="return-form"
-                data-return-previous-url="{{ route('transactions.reviews.return-previous', $reviewer) }}"
-                data-return-origin-url="{{ route('transactions.reviews.return', $reviewer) }}">
+            <form action="{{ route('transactions.reviews.return', $reviewer) }}" method="POST" id="return-form">
                 @csrf
 
-                {{-- Return Type Selection --}}
+                {{-- Return Target Selection (Dropdown) --}}
                 <div class="mb-4">
                     <label class="block mb-2">
                         <span class="font-medium">Return To <span class="text-red-500">*</span></span>
                     </label>
-                    <div class="space-y-2">
-                        @if ($reviewer->transaction->current_workflow_step > 1)
-                        <label class="flex items-start gap-3 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="return_type" value="previous" class="h-4 w-4 text-yellow-500 mt-1">
-                            <div>
-                                <div class="font-medium">Previous Step</div>
-                                <div class="text-xs text-gray-500">Send back to the previous reviewer for corrections</div>
-                            </div>
-                        </label>
+                    @php
+                        // Get all approved reviewers before current step
+                        $availableReviewers = $reviewer->transaction->reviewers()
+                            ->where('status', 'approved')
+                            ->where('revision_number', '<', $reviewer->revision_number)
+                            ->with(['reviewer', 'department'])
+                            ->orderBy('created_at', 'desc')
+                            ->get();
+                    @endphp
+                    
+                    <select name="return_target_reviewer_id" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
+                        <option value="">Select where to return...</option>
+                        
+                        {{-- Return to Origin Option --}}
+                        <option value="origin" 
+                            data-revision="origin"
+                            data-department="{{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}">
+                            Return to Origin - {{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}
+                        </option>
+                        
+                        @if($availableReviewers->isNotEmpty())
+                            <optgroup label="Previous Reviewers">
+                                @foreach($availableReviewers as $targetReviewer)
+                                    <option value="{{ $targetReviewer->id }}" 
+                                        data-revision="{{ $targetReviewer->revision_number }}"
+                                        data-department="{{ $targetReviewer->department->name }}">
+                                        {{ $targetReviewer->reviewer->name }} - {{ $targetReviewer->department->name }} 
+                                        (Rev. #{{ $targetReviewer->revision_number }})
+                                    </option>
+                                @endforeach
+                            </optgroup>
                         @endif
-                        <label class="flex items-start gap-3 p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="return_type" value="origin" class="h-4 w-4 text-yellow-500 mt-1">
-                            <div>
-                                <div class="font-medium">Origin (Submitter)</div>
-                                <div class="text-xs text-gray-500">Return to the original submitter for major revisions</div>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
-                {{-- Action Type (for origin return only) --}}
-                <div class="mb-4" id="actionTypeField" style="display: none;">
-                    <label class="block mb-2">
-                        <span class="font-medium">Return Action <span class="text-red-500">*</span></span>
-                    </label>
-                    <select name="approve_type" class="w-full border rounded-md px-3 py-2 text-red-600 focus:outline-none focus:ring-2 focus:ring-red-400" required>
-                        <option value="">Select return action...</option>
-                        <option value="return_revision">Return for Minor Revisions</option>
-                        <option value="resubmit">Return for Complete Resubmission</option>
                     </select>
-                    <p class="text-sm text-gray-500 mt-2">Choose how the submitter should address the issues</p>
+                    <p class="text-sm text-gray-500 mt-2">
+                        @if($availableReviewers->isNotEmpty())
+                            Select to return to origin or a previous reviewer. Current revision: #{{ $reviewer->revision_number }}
+                        @else
+                            Select "Return to Origin" to send this transaction back to the originating department.
+                        @endif
+                    </p>
                 </div>
 
                 {{-- Return/Rejection Reason Category --}}

@@ -199,7 +199,12 @@ class Workflow extends Model
             $totalMinutes += $step['expected_processing_minutes'] ?? 0;
         }
 
-        $totalDays = $totalMinutes / 1440; // Convert minutes to days
+        // Always use office days: use configured business hours
+        $startTime = \Carbon\Carbon::parse($this->getBusinessHoursStart());
+        $endTime = \Carbon\Carbon::parse($this->getBusinessHoursEnd());
+        $officeHoursPerDay = $startTime->diffInHours($endTime);
+        $minutesPerOfficeDay = $officeHoursPerDay * 60;
+        $totalDays = $totalMinutes / $minutesPerOfficeDay;
 
         if ($totalDays > 7) {
             return 'highly_technical';
@@ -237,7 +242,13 @@ class Workflow extends Model
         foreach ($this->getWorkflowSteps() as $step) {
             $totalMinutes += $step['expected_processing_minutes'] ?? 0;
         }
-        return round($totalMinutes / 1440, 1);
+        
+        // Always use office days calculation
+        $startTime = \Carbon\Carbon::parse($this->getBusinessHoursStart());
+        $endTime = \Carbon\Carbon::parse($this->getBusinessHoursEnd());
+        $officeHoursPerDay = $startTime->diffInHours($endTime);
+        $minutesPerOfficeDay = $officeHoursPerDay * 60;
+        return round($totalMinutes / $minutesPerOfficeDay, 1);
     }
 
     public function getTimeDifficulty(): string

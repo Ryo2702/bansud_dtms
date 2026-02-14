@@ -20,7 +20,41 @@ class ReturnReviewRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'approve_type' => 'required|in:return_revision,resubmit',
+            'return_target_reviewer_id' => [
+                'required',
+                function ($attribute, $value, $fail) {
+                    // Allow "origin" as a special value for returning to origin
+                    if ($value === 'origin') {
+                        return;
+                    }
+
+                    // Otherwise, validate as a reviewer ID
+                    $targetReviewer = \App\Models\TransactionReviewer::find($value);
+                    
+                    if (!$targetReviewer) {
+                        $fail('The selected reviewer is invalid.');
+                        return;
+                    }
+
+                    $currentReviewerId = $this->route('reviewer')->id;
+                    $currentReviewer = \App\Models\TransactionReviewer::find($currentReviewerId);
+
+                    // Validate target belongs to same transaction
+                    if ($targetReviewer->transaction_id !== $currentReviewer->transaction_id) {
+                        $fail('Invalid target reviewer for this transaction.');
+                    }
+
+                    // Validate target was approved
+                    if ($targetReviewer->status !== 'approved') {
+                        $fail('Can only return to reviewers who have approved this transaction.');
+                    }
+
+                    // Validate revision number - target must be lower than current
+                    if ($targetReviewer->revision_number >= $currentReviewer->revision_number) {
+                        $fail('Cannot return to a reviewer with equal or higher revision number.');
+                    }
+                },
+            ],
             'return_reason' => 'nullable|string|max:1000',
             'return_reason_category' => 'required|in:incomplete_documents,incorrect_information,missing_signatures,compliance_issues,budget_concerns,policy_violation,technical_errors,other',
             'resubmission_deadline' => 'nullable|date|after:today',
@@ -33,7 +67,7 @@ class ReturnReviewRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'approve_type' => 'return type',
+            'return_target_reviewer_id' => 'return target',
             'return_reason' => 'return reason',
             'return_reason_category' => 'return category',
             'resubmission_deadline' => 'resubmission deadline',
@@ -46,8 +80,8 @@ class ReturnReviewRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'approve_type.required' => 'Please select a return type.',
-            'approve_type.in' => 'The selected return type is invalid.',
+            'return_target_reviewer_id.required' => 'Please select a reviewer to return to.',
+            'return_target_reviewer_id.exists' => 'The selected reviewer is invalid.',
             'return_reason.max' => 'Return reason cannot exceed 1000 characters.',
             'return_reason_category.required' => 'Please select a return category.',
             'return_reason_category.in' => 'The selected return category is invalid.',

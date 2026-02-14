@@ -6,6 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use App\Models\User;
 use App\Models\AssignStaff;
+use App\Models\Workflow;
+use App\Services\DailyHourLimitService;
 
 class TransactionRequest extends FormRequest
 {
@@ -87,7 +89,47 @@ class TransactionRequest extends FormRequest
                     $validator->errors()->add('requested_by', 'Invalid format for requested by field.');
                 }
             }
+
+            // Check daily hour limit only for new transactions (POST requests)
+            if ($this->isMethod('POST')) {
+                $this->validateDailyHourLimit($validator);
+            }
         });
+    }
+
+    /**
+     * Validate daily hour limit
+     */
+    protected function validateDailyHourLimit($validator): void
+    {
+        $workflowId = $this->input('workflow_id');
+        
+        if (!$workflowId) {
+            return; // Will be caught by required validation
+        }
+
+        $workflow = Workflow::find($workflowId);
+        
+        if (!$workflow || !$workflow->expected_processing_time) {
+            return; // No processing time defined
+        }
+
+        $user = $this->user();
+        $processingMinutes = $workflow->expected_processing_time;
+
+        $limitCheck = DailyHourLimitService::canCreateTransaction($user, $processingMinutes);
+
+        if (!$limitCheck['allowed']) {
+            $accumulated = DailyHourLimitService::formatMinutes($limitCheck['accumulated']);
+            $totalAfter = DailyHourLimitService::formatMinutes($limitCheck['total_after']);
+            $maxLimit = DailyHourLimitService::formatMinutes(DailyHourLimitService::MAX_DAILY_MINUTES);
+
+            $validator->errors()->add(
+                'workflow_id', 
+                "Daily hour limit exceeded. You have already used {$accumulated} today, " .
+                "and this would total {$totalAfter}. The daily limit is {$maxLimit}."
+            );
+        }
     }
 
     /**

@@ -113,8 +113,8 @@
                                         foreach ($steps as $step) {
                                             $totalMinutes += $step['expected_processing_minutes'] ?? 0;
                                         }
-                                        // Convert to total days for sorting
-                                        $totalDays = round($totalMinutes / 1440, 1);
+                                        // Use workflow's method to calculate days (respects office_days vs calendar_days)
+                                        $totalDays = $workflow->getTotalEstimatedDays();
 
                                         // Calculate classification dynamically
                                         $calculatedClassification = $workflow->getCalculatedClassification();

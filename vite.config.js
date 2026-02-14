@@ -13,6 +13,7 @@ export default defineConfig({
                 'resources/js/messages.js',
                 'resources/js/transactions-list.js',
                 'resources/js/pages/review-transaction.js',
+                'resources/js/urgent-queue.js',
             ],
             refresh: true,
         }),

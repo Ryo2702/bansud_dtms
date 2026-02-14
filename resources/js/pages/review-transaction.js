@@ -145,136 +145,28 @@ function initializeReturnForm() {
     const returnForm = document.getElementById('return-form');
     if (!returnForm) return;
 
-    // Toggle action type field based on return type selection
-    const returnTypeRadios = document.querySelectorAll('input[name="return_type"]');
-    const actionTypeField = document.getElementById('actionTypeField');
-
-    returnTypeRadios.forEach(radio => {
-        radio.addEventListener('change', function() {
-            if (this.value === 'origin') {
-                // Show and require action type field for origin returns
-                actionTypeField.style.display = 'block';
-                const selectField = actionTypeField.querySelector('select');
-                selectField.setAttribute('required', 'required');
-                selectField.value = ''; // Reset selection
-            } else {
-                // Hide and don't require action type for previous step returns
-                actionTypeField.style.display = 'none';
-                const selectField = actionTypeField.querySelector('select');
-                selectField.removeAttribute('required');
-                selectField.value = ''; // Clear selection
-            }
-        });
-    });
-
     // Handle form submission
     returnForm.addEventListener('submit', function(e) {
         e.preventDefault();
         console.log('Return form submitted');
 
-        const returnType = document.querySelector('input[name="return_type"]:checked');
-        if (!returnType) {
-            alert('Please select where to return the transaction.');
+        const targetReviewerSelect = returnForm.querySelector('select[name="return_target_reviewer_id"]');
+        if (!targetReviewerSelect || !targetReviewerSelect.value) {
+            alert('Please select a reviewer to return the transaction to.');
             return;
         }
-        console.log('Return type:', returnType.value);
 
-        const formData = new FormData(returnForm);
-        const csrfToken = returnForm.querySelector('input[name="_token"]').value;
-        let actionUrl = '';
-        let confirmMessage = '';
+        const selectedOption = targetReviewerSelect.options[targetReviewerSelect.selectedIndex];
+        const targetDepartment = selectedOption.dataset.department;
+        const targetRevision = selectedOption.dataset.revision;
+        
+        const confirmMessage = `Are you sure you want to RETURN this transaction to ${targetDepartment} (Revision #${targetRevision})?\n\nThe selected reviewer will be notified and must receive and process it again.`;
 
-        if (returnType.value === 'previous') {
-            // Return to previous step
-            actionUrl = returnForm.dataset.returnPreviousUrl;
-            confirmMessage = 'Are you sure you want to RETURN this transaction to the previous step? The previous reviewer will need to receive and process it again.';
-
-            console.log('Action URL:', actionUrl);
-            console.log('Confirm message:', confirmMessage);
-
-            // Create a new form with the correct field names
-            const previousForm = document.createElement('form');
-            previousForm.method = 'POST';
-            previousForm.action = actionUrl;
-
-            // Add CSRF token
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = '_token';
-            csrfInput.value = csrfToken;
-            previousForm.appendChild(csrfInput);
-
-            // Add return_reason_category
-            const categoryInput = document.createElement('input');
-            categoryInput.type = 'hidden';
-            categoryInput.name = 'return_reason_category';
-            categoryInput.value = formData.get('return_reason_category');
-            previousForm.appendChild(categoryInput);
-
-            // Add return_reason
-            const reasonInput = document.createElement('input');
-            reasonInput.type = 'hidden';
-            reasonInput.name = 'return_reason';
-            reasonInput.value = formData.get('return_reason');
-            previousForm.appendChild(reasonInput);
-
-            if (confirm(confirmMessage)) {
-                console.log('User confirmed, submitting form...');
-                document.body.appendChild(previousForm);
-                previousForm.submit();
-            } else {
-                console.log('User cancelled');
-            }
+        if (confirm(confirmMessage)) {
+            console.log('User confirmed, submitting form...');
+            returnForm.submit();
         } else {
-            // Return to origin
-            actionUrl = returnForm.dataset.returnOriginUrl;
-
-            // Validate approve_type is selected
-            const approveType = formData.get('approve_type');
-            if (!approveType) {
-                alert('Please select a return action (Return for Minor Revisions or Return for Complete Resubmission).');
-                return;
-            }
-
-            confirmMessage = 'Are you sure you want to RETURN this transaction to the original submitter? They will be notified and must resubmit.';
-
-            // Create a new form with the correct field names
-            const originForm = document.createElement('form');
-            originForm.method = 'POST';
-            originForm.action = actionUrl;
-
-            // Add CSRF token
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = '_token';
-            csrfInput.value = csrfToken;
-            originForm.appendChild(csrfInput);
-
-            // Add approve_type
-            const approveTypeInput = document.createElement('input');
-            approveTypeInput.type = 'hidden';
-            approveTypeInput.name = 'approve_type';
-            approveTypeInput.value = formData.get('approve_type');
-            originForm.appendChild(approveTypeInput);
-
-            // Add return_reason_category
-            const categoryInput = document.createElement('input');
-            categoryInput.type = 'hidden';
-            categoryInput.name = 'return_reason_category';
-            categoryInput.value = formData.get('return_reason_category');
-            originForm.appendChild(categoryInput);
-
-            // Add return_reason
-            const reasonInput = document.createElement('input');
-            reasonInput.type = 'hidden';
-            reasonInput.name = 'return_reason';
-            reasonInput.value = formData.get('return_reason');
-            originForm.appendChild(reasonInput);
-
-            if (confirm(confirmMessage)) {
-                document.body.appendChild(originForm);
-                originForm.submit();
-            }
+            console.log('User cancelled');
         }
     });
 }

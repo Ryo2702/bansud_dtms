@@ -183,7 +183,8 @@ class ApproveReviewAction
             ->first();
 
         if ($nextReviewerUser) {
-            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : $transaction->revision_number;
+            // Use current transaction revision_number (already incremented if needed)
+            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : ($transaction->fresh()->revision_number ?: 1);
 
             $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,

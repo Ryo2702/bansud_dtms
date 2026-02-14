@@ -138,6 +138,9 @@ return new class extends Migration
 
             $table->timestamps();
 
+            $table->integer('revision_number')->default(1); // Add this
+            $table->string('selection_type')->nullable(); // Add this: 'original', 'previous', 'specific', 'auto', 'manual'
+    
             $table->integer('iteration_number')->default(1);
             $table->text('review_return_reason')->nullable();
 

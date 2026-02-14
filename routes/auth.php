@@ -55,10 +55,10 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('reviews')->name('reviews.')->group(function () {
             Route::get('/', [TransactionReviewerController::class, 'index'])->name('index');
             Route::get('/overdue', [TransactionReviewerController::class, 'overdue'])->name('overdue');
+            Route::get('/urgent-queue', [TransactionReviewerController::class, 'urgentQueue'])->name('urgent-queue');
             Route::get('/{reviewer}/review', [TransactionReviewerController::class, 'review'])->name('review');
             Route::post('/{reviewer}/approve', [TransactionReviewerController::class, 'approve'])->name('approve');
             Route::post('/{reviewer}/return', [TransactionReviewerController::class, 'return'])->name('return');
-            Route::post('/{reviewer}/return-previous', [\App\Http\Controllers\Transaction\TransactionReviewerManagementController::class, 'returnToPreviousStep'])->name('return-previous');
             Route::post('/{reviewer}/receive', [TransactionReceiveController::class, 'receive'])->name('receive');
             Route::post('/{reviewer}/resubmit', [TransactionReceiveController::class, 'resubmit'])->name('resubmit');
             Route::post('/{reviewer}/next-reviewer/receive', [TransactionReceiveController::class, 'nextReviewerReceive'])->name('next-reviewer-receive');

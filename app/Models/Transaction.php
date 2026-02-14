@@ -50,8 +50,13 @@ class Transaction extends Model
             'total_processing_minutes' => 'integer',
             'steps_beyond_processing' => 'integer',
             'steps_overdue' => 'integer',
+            'revision_number' => 'integer',
         ];
     }
+
+    protected $attributes = [
+        'revision_number' => 0,
+    ];
 
     public function workflow()
     {
@@ -305,18 +310,27 @@ class Transaction extends Model
     /**
      * Increment revision number
      */
-    public function incrementRevision(): void
+    public function incrementRevision(int $by = 1): void
     {
-        $this->increment('revision_number');
+        $this->increment('revision_number', $by);
+        $this->refresh();
+    }
+
+    public function isResubmission(): bool
+    {
+        return $this->revision_number > 0;
+    }
+
+    public static function IncrementCount(): int {
+        return static::whereDate('created_at', system_now())->count();
     }
 
     //transactionn tracking number
     public static function generateTransactionCode(string $prefix = 'DTN'){
         $date = system_now()->format('Ymd');
-        $random = strtoupper(substr(uniqid(), -4));
-        $count = static::whereDate('created_at', system_now()->toDateString())->count() + 1;
+        $count = static::IncrementCount() + 1;
 
-        return sprintf('%s-%s-%04d-%s', $prefix, $date, $count, $random);
+        return sprintf('%s-%s-%05d', $prefix, $date, $count);
     }
 
     /**

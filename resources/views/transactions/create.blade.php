@@ -82,6 +82,42 @@
                     {{-- Combined Workflow Information & Progress --}}
                     <x-card title="Workflow Information & Progress" id="workflowInfoProgressCard" style="display: none;">
                         <div class="space-y-4">
+                            {{-- Daily Hour Limit Progress --}}
+                            @if($dailyLimitInfo['enabled'])
+                            <div class="bg-gradient-to-r from-orange-50 to-yellow-50 p-4 rounded-lg border-2 border-orange-200">
+                                <h3 class="text-sm font-bold text-orange-900 mb-2 flex items-center gap-2">
+                                    <i data-lucide="timer" class="w-4 h-4"></i>
+                                    Daily Hour Limit Status
+                                </h3>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs text-gray-700">
+                                        <span>Used Today:</span>
+                                        <span class="font-bold" id="dailyUsedTime">
+                                            {{ floor($dailyLimitInfo['accumulated_minutes'] / 60) }}h {{ floor($dailyLimitInfo['accumulated_minutes'] % 60) }}m
+                                        </span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                                        <div class="bg-gradient-to-r from-blue-500 to-blue-600 h-3 transition-all duration-300" 
+                                             id="dailyLimitProgressBar"
+                                             style="width: {{ min(100, ($dailyLimitInfo['accumulated_minutes'] / $dailyLimitInfo['max_minutes']) * 100) }}%">
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-between text-xs text-gray-700">
+                                        <span>Remaining:</span>
+                                        <span class="font-bold text-green-700" id="dailyRemainingTime">
+                                            {{ floor($dailyLimitInfo['remaining_minutes'] / 60) }}h {{ floor($dailyLimitInfo['remaining_minutes'] % 60) }}m
+                                        </span>
+                                    </div>
+                                    @if($dailyLimitInfo['session_start'])
+                                    <div class="text-xs text-gray-600 mt-2 pt-2 border-t border-orange-200">
+                                        <i data-lucide="log-in" class="w-3 h-3 inline"></i>
+                                        Session started: {{ \Carbon\Carbon::parse($dailyLimitInfo['session_start'])->format('h:i A') }}
+                                    </div>
+                                    @endif
+                                </div>
+                            </div>
+                            @endif
+
                             {{-- Workflow Details --}}
                             <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border-2 border-blue-200">
                                 <h3 class="text-lg font-bold text-blue-900 mb-3 flex items-center gap-2">
@@ -249,11 +285,20 @@
                 </div>
                 <x-card>
                     <div class="space-y-3">
-                        <button type="submit"
-                            class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2">
+                        <button type="submit" id="submitTransactionBtn"
+                            class="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 disabled:bg-gray-400 disabled:cursor-not-allowed">
                             <i data-lucide="send" class="w-4 h-4"></i>
                             Submit Transaction
                         </button>
+                        <div id="hourLimitWarning" class="hidden bg-red-50 border border-red-300 rounded-lg p-3">
+                            <div class="flex items-start gap-2">
+                                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5"></i>
+                                <div class="text-sm text-red-800">
+                                    <strong>Daily Hour Limit Reached</strong>
+                                    <p class="mt-1">Cannot create transaction. The total processing time exceeds the 9-hour daily limit.</p>
+                                </div>
+                            </div>
+                        </div>
                         <a href="{{ route('transactions.my') }}"
                             class="block w-full px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 text-center">
                             Cancel
@@ -308,12 +353,14 @@
         const workflowsData = @json($workflowsData);
         const departments = @json($departments);
         const documentTags = @json($documentTags);
+        const dailyLimitInfo = @json($dailyLimitInfo);
 
         let currentWorkflowData = null;
         let workflowId = null;
 
         console.log('=== Workflows Data ===', workflowsData);
         console.log('=== Departments ===', departments);
+        console.log('=== Daily Limit Info ===', dailyLimitInfo);
 
         // Handle transaction type selection change
         window.handleTransactionTypeChange = function() {
@@ -485,7 +532,10 @@
             // Update summary (include origin in count)
             document.getElementById('totalStepsCount').textContent = workflow.steps.length + 1;
             document.getElementById('totalDepartments').textContent = departmentsSet.size;
-            document.getElementById('totalEstimatedTime').textContent = formatTime(totalHours);
+            
+            // Use workflow's expected_processing_time directly (no recalculation)
+            const totalMinutesForSummary = currentWorkflowData.expected_processing_time || 0;
+            document.getElementById('totalEstimatedTime').textContent = formatExactTime(totalMinutesForSummary);
             document.getElementById('totalDocumentTags').textContent = documentTagsSet.size;
             summaryContainer.style.display = 'block';
 
@@ -558,20 +608,147 @@
             const totalSteps = workflow.steps ? workflow.steps.length + 1 : 1; // +1 for origin
             document.getElementById('sidebarStepCount').textContent = totalSteps;
 
-            // Calculate total estimated time
-            let totalMinutes = 0;
-            if (workflow.steps && workflow.steps.length > 0) {
-                workflow.steps.forEach(step => {
-                    totalMinutes += parseInt(step.expected_processing_minutes) || 0;
-                });
-            }
+            // Use the workflow's expected_processing_time directly (no recalculation)
+            const totalMinutes = workflow.expected_processing_time || 0;
+            document.getElementById('estimatedTime').textContent = formatExactTime(totalMinutes);
+            
+            // Check 9-hour limit
             const totalHours = totalMinutes / 60;
-            document.getElementById('estimatedTime').textContent = formatTime(totalHours);
+            checkHourLimit(totalHours);
 
             // Re-initialize lucide icons
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }
+        }
+
+        function checkHourLimit(totalHours) {
+            const submitBtn = document.getElementById('submitTransactionBtn');
+            const warningDiv = document.getElementById('hourLimitWarning');
+            const warningMessage = warningDiv.querySelector('p');
+            
+            // Check if hour limit is enabled
+            if (!dailyLimitInfo.enabled) {
+                // Enable submit button
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                warningDiv.classList.add('hidden');
+                return;
+            }
+            
+            // Calculate total minutes if this transaction is created
+            const workflowMinutes = currentWorkflowData?.expected_processing_time || 0;
+            const accumulatedMinutes = dailyLimitInfo.accumulated_minutes || 0;
+            const maxMinutes = dailyLimitInfo.max_minutes || 540; // 9 hours
+
+            // Multi-day workflows should not count against the daily cap
+            const isMultiDayWorkflow = workflowMinutes > maxMinutes;
+            const totalAfterMinutes = isMultiDayWorkflow
+                ? accumulatedMinutes
+                : accumulatedMinutes + workflowMinutes;
+            
+            console.log('Hour Limit Check:', {
+                workflowMinutes,
+                accumulatedMinutes,
+                totalAfterMinutes,
+                maxMinutes,
+                exceeds: totalAfterMinutes > maxMinutes
+            });
+            
+            // Allow first transaction of the day regardless of size (multi-day workflows)
+            // Only enforce limit when there's already accumulated time
+            const shouldBlock = !isMultiDayWorkflow && totalAfterMinutes > maxMinutes && accumulatedMinutes > 0;
+            
+            if (shouldBlock) {
+                // Disable submit button
+                submitBtn.disabled = true;
+                submitBtn.classList.add('bg-gray-400', 'cursor-not-allowed');
+                submitBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                
+                // Update warning message with details
+                const accumulated = formatMinutes(accumulatedMinutes);
+                const totalAfter = formatMinutes(totalAfterMinutes);
+                const maxLimit = formatMinutes(maxMinutes);
+                
+                warningMessage.innerHTML = `You have already used <strong>${accumulated}</strong> today, ` +
+                    `and this would total <strong>${totalAfter}</strong>. The daily limit is <strong>${maxLimit}</strong>.`;
+                
+                // Show warning
+                warningDiv.classList.remove('hidden');
+                
+                // Update daily limit display
+                updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, false);
+                
+                // Re-initialize lucide icons for warning
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            } else {
+                // Enable submit button
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                
+                // Hide warning
+                warningDiv.classList.add('hidden');
+                
+                // Update daily limit display
+                updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, true);
+            }
+        }
+        
+        function updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, allowed) {
+            if (!dailyLimitInfo.enabled) return;
+            
+            const progressBar = document.getElementById('dailyLimitProgressBar');
+            const remainingTimeEl = document.getElementById('dailyRemainingTime');
+            
+            if (progressBar) {
+                const percentage = Math.min(100, (totalAfterMinutes / maxMinutes) * 100);
+                progressBar.style.width = percentage + '%';
+                
+                // Change color based on usage
+                if (percentage > 100) {
+                    progressBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-3 transition-all duration-300';
+                } else if (percentage > 80) {
+                    progressBar.className = 'bg-gradient-to-r from-orange-500 to-orange-600 h-3 transition-all duration-300';
+                } else {
+                    progressBar.className = 'bg-gradient-to-r from-blue-500 to-blue-600 h-3 transition-all duration-300';
+                }
+            }
+            
+            if (remainingTimeEl) {
+                const remaining = Math.max(0, maxMinutes - totalAfterMinutes);
+                const hours = Math.floor(remaining / 60);
+                const mins = Math.floor(remaining % 60);
+                remainingTimeEl.textContent = `${hours}h ${mins}m`;
+                
+                if (!allowed) {
+                    remainingTimeEl.classList.remove('text-green-700');
+                    remainingTimeEl.classList.add('text-red-700');
+                } else {
+                    remainingTimeEl.classList.remove('text-red-700');
+                    remainingTimeEl.classList.add('text-green-700');
+                }
+            }
+        }
+        
+        function formatMinutes(minutes) {
+            if (!minutes || minutes === 0) return '0m';
+            
+            const hours = Math.floor(minutes / 60);
+            const mins = Math.floor(minutes % 60);
+            
+            let result = '';
+            if (hours > 0) {
+                result += `${hours}h`;
+            }
+            if (mins > 0) {
+                result += (result ? ' ' : '') + `${mins}m`;
+            }
+            
+            return result || '0m';
         }
 
         function updateRequiredDocumentsDisplay(workflow) {
@@ -617,11 +794,40 @@
             }
         }
 
+        function formatExactTime(minutes) {
+            if (!minutes || minutes === 0) return '-';
+
+            const totalSeconds = minutes * 60;
+            const hours = Math.floor(minutes / 60);
+            const mins = Math.floor(minutes % 60);
+            const secs = Math.floor(totalSeconds % 60);
+            
+            const days = Math.floor(hours / 24);
+            const remainingHours = hours % 24;
+
+            let result = '';
+            if (days > 0) {
+                result += `${days}d`;
+            }
+            if (remainingHours > 0) {
+                result += (result ? ' ' : '') + `${remainingHours}h`;
+            }
+            if (mins > 0) {
+                result += (result ? ' ' : '') + `${mins}m`;
+            }
+            if (secs > 0) {
+                result += (result ? ' ' : '') + `${secs}s`;
+            }
+
+            return result || '-';
+        }
+
         function formatTime(hours) {
             if (!hours || hours === 0) return '-';
 
-            const days = Math.floor(hours / 8);
-            const remainingHours = hours % 8;
+            // Use 9 hours per office day (configurable business hours)
+            const days = Math.floor(hours / 9);
+            const remainingHours = hours % 9;
 
             if (days > 0 && remainingHours > 0) {
                 return `${days}d ${remainingHours.toFixed(1)}h`;
@@ -635,10 +841,13 @@
         function formatMinutesDisplay(minutes) {
             if (!minutes || minutes === 0) return 'Not specified';
 
+            const totalSeconds = minutes * 60;
             const hours = Math.floor(minutes / 60);
-            const remainingMinutes = minutes % 60;
-            const days = Math.floor(hours / 8);
-            const remainingHours = hours % 8;
+            const remainingMinutes = Math.floor(minutes % 60);
+            const seconds = Math.floor(totalSeconds % 60);
+            
+            const days = Math.floor(hours / 24);
+            const remainingHours = hours % 24;
 
             let display = '';
             if (days > 0) {
@@ -649,6 +858,9 @@
             }
             if (remainingMinutes > 0) {
                 display += (display ? ' ' : '') + `${remainingMinutes} min${remainingMinutes > 1 ? 's' : ''}`;
+            }
+            if (seconds > 0) {
+                display += (display ? ' ' : '') + `${seconds} sec${seconds > 1 ? 's' : ''}`;
             }
 
             return display || 'Not specified';

@@ -7,7 +7,7 @@
         <div class="mb-6">
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
-                    <h1 class="text-3xl font-bold">My Reviews</h1>
+                    <h1 class="text-3xl font-bold">Reviews</h1>
                     <p class="text-gray-600 mt-1">Transactions received for your review</p>
                 </div>
                 <div class="flex gap-2">
@@ -213,8 +213,10 @@
 
     {{-- Modals --}}
     @include('transactions.reviews.partials._modals')
+    @include('transactions.reviews.partials._urgent_queue_modal')
 
     @push('scripts')
         @include('transactions.reviews.partials._scripts')
+        @vite(['resources/js/urgent-queue.js'])
     @endpush
 @endsection

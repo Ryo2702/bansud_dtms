@@ -11,6 +11,7 @@ use App\Repositories\TransactionRepository;
 use App\Repositories\WorkflowRepository;
 use App\Services\Transaction\TrasactionService;
 use App\Services\Transaction\ReviewerActionService;
+use App\Services\DailyHourLimitService;
 use App\Traits\Transaction\SortsTransactionQueries;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -97,6 +98,15 @@ class TransactionController extends Controller
         // Get all data needed for transaction creation from repository
         $data = $this->workflowRepository->getTransactionCreationData($user);
 
+        // Get daily hour limit information
+        $dailyLimitInfo = [
+            'enabled' => DailyHourLimitService::isEnabled(),
+            'max_minutes' => DailyHourLimitService::MAX_DAILY_MINUTES,
+            'accumulated_minutes' => DailyHourLimitService::getAccumulatedMinutesToday($user),
+            'remaining_minutes' => DailyHourLimitService::getRemainingMinutes($user),
+            'session_start' => DailyHourLimitService::getSessionStartTime($user)?->format('Y-m-d H:i:s'),
+        ];
+
         // Classification labels for display
         $classificationLabels = [
             'simple' => 'Simple',
@@ -111,7 +121,8 @@ class TransactionController extends Controller
 
         return view('transactions.create', compact(
             'classificationLabels',
-            'timeCalculationLabels'
+            'timeCalculationLabels',
+            'dailyLimitInfo'
         ) + $data);
     }
 
@@ -211,6 +222,17 @@ class TransactionController extends Controller
         // Check if user has access to view this transaction
         $user = $request->user();
         $canView = false;
+
+        // Check if user is a reviewer for this transaction (pending review)
+        $reviewer = $transaction->reviewers()
+            ->where('reviewer_id', $user->id)
+            ->where('status', 'pending')
+            ->first();
+
+        // If user is an active reviewer, redirect to review page
+        if ($reviewer) {
+            return redirect()->route('transactions.reviews.review', $reviewer);
+        }
 
         // Admin can view all
         if ($user->isAdmin()) {

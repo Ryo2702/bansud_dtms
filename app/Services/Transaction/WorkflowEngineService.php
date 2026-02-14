@@ -130,8 +130,9 @@ class WorkflowEngineService
             } elseif ($nextState === 'cancelled') {
                 $updateData['transaction_status'] = 'cancelled';
             } elseif (str_starts_with($nextState, 'returned_to_')) {
-                // Increment revision on return
+                // Increment revision on return (atomic update + refresh)
                 $transaction->incrementRevision();
+                // Transaction is now refreshed with updated revision_number
             }
 
             $transaction->update($updateData);

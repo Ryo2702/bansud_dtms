@@ -1,0 +1,455 @@
+<?php
+
+namespace App\Actions\TransactionReview;
+
+use App\Helpers\NotificationHelper;
+use App\Models\Transaction;
+use App\Models\TransactionReviewer;
+use App\Models\User;
+use App\Services\ProcessingTimeService;
+use App\Services\Transaction\WorkflowEngineService;
+
+class ReturnTransactionAction
+{
+    public function __construct(
+        protected ProcessingTimeService $processingTimeService,
+        protected WorkflowEngineService $workflowEngine
+    ) {}
+
+    /**
+     * Execute the return action based on selected return target
+     */
+    public function execute(TransactionReviewer $reviewer, User $user, array $data): void
+    {
+        $transaction = $reviewer->transaction;
+        $returnTargetReviewerId = $data['return_target_reviewer_id'];
+
+        // Handle "return to origin" case
+        if ($returnTargetReviewerId === 'origin') {
+            $this->executeReturnToOrigin($reviewer, $user, $data);
+            return;
+        }
+
+        // Get the target reviewer to return to
+        $targetReviewer = TransactionReviewer::find($returnTargetReviewerId);
+        
+        if (!$targetReviewer) {
+            throw new \Exception('Target reviewer not found.');
+        }
+
+        // Validate the target reviewer belongs to this transaction
+        if ($targetReviewer->transaction_id !== $transaction->id) {
+            throw new \Exception('Invalid target reviewer for this transaction.');
+        }
+
+        // Validate target reviewer's revision number
+        if ($targetReviewer->revision_number >= $reviewer->revision_number) {
+            throw new \Exception('Cannot return to a reviewer with equal or higher revision number.');
+        }
+
+        // Pause processing and record time spent
+        $this->processingTimeService->pauseProcessing($reviewer);
+
+        // Determine selection type based on target reviewer
+        $selectionType = $this->determineSelectionType($targetReviewer, $transaction);
+
+        // Update current reviewer status
+        $reviewer->update([
+            'status' => 'returned',
+            'return_type' => $this->determineReturnType($targetReviewer, $transaction),
+            'reviewed_at' => system_now(),
+            'return_reason' => $data['return_reason'],
+            'return_reason_category' => $data['return_reason_category'],
+            'has_been_returned' => true,
+        ]);
+
+        // Update transaction processing time
+        $this->processingTimeService->updateTransactionProcessingTime($transaction);
+
+        // Get target step information
+        $targetDepartmentId = $targetReviewer->department_id;
+        $targetDepartmentName = $targetReviewer->department->name;
+        $sanitizedName = $this->sanitizeDepartmentName($targetDepartmentName);
+        $targetState = "pending_{$sanitizedName}_review";
+
+        // Find the step number for the target department
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $targetStepNumber = 1;
+        
+        foreach ($steps as $index => $step) {
+            if ($step['department_id'] == $targetDepartmentId) {
+                $targetStepNumber = $index + 1;
+                break;
+            }
+        }
+
+        // Update transaction state to target step
+        $transaction->update([
+            'current_state' => $targetState,
+            'current_workflow_step' => $targetStepNumber,
+            'department_id' => $targetDepartmentId,
+        ]);
+
+        // Log the return action
+        \App\Models\TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $reviewer->transaction->current_state,
+            'to_state' => $targetState,
+            'action' => 'return_to_step',
+            'action_by' => $user->id,
+            'remarks' => $data['return_reason'] . " (Returned to: {$targetReviewer->reviewer->name} - {$targetDepartmentName})",
+        ]);
+
+        // Refresh transaction
+        $transaction->refresh();
+
+        // Create new reviewer record for the target reviewer with incremented revision
+        $newRevisionNumber = $reviewer->revision_number + 1;
+        $this->assignTargetReviewer($transaction, $targetReviewer, $newRevisionNumber, $selectionType);
+
+        // Send notification
+        $transaction->refresh();
+        $newReviewer = $transaction->currentReviewer;
+        if ($newReviewer && $newReviewer->reviewer) {
+            NotificationHelper::notifyTransactionReturned(
+                $transaction,
+                $newReviewer->reviewer,
+                $data['return_reason'] . " (Revision #{$newRevisionNumber})"
+            );
+        }
+    }
+
+    /**
+     * Execute return to origin (return to the creator/originating department)
+     */
+    protected function executeReturnToOrigin(TransactionReviewer $reviewer, User $user, array $data): void
+    {
+        $transaction = $reviewer->transaction;
+
+        // Pause processing and record time spent
+        $this->processingTimeService->pauseProcessing($reviewer);
+
+        // Update current reviewer status
+        $reviewer->update([
+            'status' => 'returned',
+            'return_type' => 'return_to_originator',
+            'reviewed_at' => system_now(),
+            'return_reason' => $data['return_reason'],
+            'return_reason_category' => $data['return_reason_category'],
+            'has_been_returned' => true,
+        ]);
+
+        // Update transaction processing time
+        $this->processingTimeService->updateTransactionProcessingTime($transaction);
+
+        // Return to origin department (first step)
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $firstStep = $steps[0] ?? null;
+
+        if (!$firstStep) {
+            throw new \Exception('Workflow steps not found.');
+        }
+
+        $originDepartmentId = $transaction->origin_department_id ?? $firstStep['department_id'];
+        $originDepartment = \App\Models\Department::find($originDepartmentId);
+        $sanitizedName = $this->sanitizeDepartmentName($originDepartment->name);
+        $targetState = "pending_{$sanitizedName}_review";
+
+        // Update transaction to first step
+        $transaction->update([
+            'current_state' => $targetState,
+            'current_workflow_step' => 1,
+            'department_id' => $originDepartmentId,
+        ]);
+
+        // Log the return action
+        \App\Models\TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $reviewer->transaction->current_state,
+            'to_state' => $targetState,
+            'action' => 'return_to_origin',
+            'action_by' => $user->id,
+            'remarks' => $data['return_reason'] . " (Returned to origin: {$originDepartment->name})",
+        ]);
+
+        // Get the original first reviewer if exists, otherwise get department head or default reviewer
+        $originalFirstReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+            ->where('department_id', $originDepartmentId)
+            ->orderBy('created_at', 'asc')
+            ->first();
+
+        // If no previous reviewer from origin exists, we need to assign based on the first step configuration
+        if (!$originalFirstReviewer) {
+            // Get the reviewer for the first step based on selection criteria
+            $reviewerForOrigin = $this->getReviewerForOriginStep($transaction, $originDepartment, $firstStep);
+            
+            if (!$reviewerForOrigin) {
+                throw new \Exception('Could not determine reviewer for origin department.');
+            }
+            
+            // Create a temporary reviewer object for assignment
+            $originalFirstReviewer = (object) [
+                'reviewer_id' => $reviewerForOrigin->id,
+                'department_id' => $originDepartmentId,
+                'iteration_number' => 1,
+            ];
+        }
+
+        // Create new reviewer record for origin with incremented revision
+        $newRevisionNumber = $reviewer->revision_number + 1;
+        $this->assignOriginReviewer($transaction, $originalFirstReviewer, $newRevisionNumber, $firstStep);
+
+        // Send notification to creator/origin
+        $transaction->refresh();
+        $newReviewer = $transaction->currentReviewer;
+        if ($newReviewer && $newReviewer->reviewer) {
+            NotificationHelper::notifyTransactionReturned(
+                $transaction,
+                $newReviewer->reviewer,
+                $data['return_reason'] . " (Revision #{$newRevisionNumber})"
+            );
+        }
+    }
+
+    /**
+     * Get reviewer for the origin step based on workflow configuration
+     */
+    protected function getReviewerForOriginStep(Transaction $transaction, $originDepartment, array $firstStep): ?\App\Models\User
+    {
+        $selectionCriteria = $firstStep['selection_criteria'] ?? 'department_head';
+        
+        // Get the department
+        if (is_numeric($originDepartment)) {
+            $department = \App\Models\Department::find($originDepartment);
+        } else {
+            $department = $originDepartment;
+        }
+        
+        if (!$department) {
+            return null;
+        }
+        
+        // Determine reviewer based on selection criteria
+        switch ($selectionCriteria) {
+            case 'creator':
+                return $transaction->creator;
+                
+            case 'department_head':
+                return $department->head;
+                
+            case 'requester':
+                return $transaction->requester ?? $transaction->creator;
+                
+            case 'specific_user':
+                $userId = $firstStep['specific_user_id'] ?? null;
+                return $userId ? \App\Models\User::find($userId) : $department->head;
+                
+            default:
+                return $department->head;
+        }
+    }
+
+    /**
+     * Assign reviewer to origin step with new revision number
+     */
+    protected function assignOriginReviewer(
+        Transaction $transaction,
+        $originalReviewer,
+        int $revisionNumber,
+        array $firstStep
+    ): void {
+        $expectedProcessingMinutes = $firstStep['expected_processing_minutes'] ?? 30;
+        $dueDate = system_now()->copy()->addMinutes($expectedProcessingMinutes);
+
+        // Create new reviewer with incremented revision number
+        $newReviewer = TransactionReviewer::create([
+            'transaction_id' => $transaction->id,
+            'reviewer_id' => $originalReviewer->reviewer_id,
+            'department_id' => $originalReviewer->department_id,
+            'requested_by' => $transaction->requested_by,
+            'status' => 'pending',
+            'received_status' => 'pending',
+            'approve_type' => $firstStep['action_type'] ?? 'review',
+            'due_date' => $dueDate,
+            'expected_processing_minutes' => $expectedProcessingMinutes,
+            'iteration_number' => $originalReviewer->iteration_number ?? 1,
+            'revision_number' => $revisionNumber,
+            'selection_type' => 'origin',
+            'previous_reviewer_id' => null,
+            'return_source' => 'from_later_step',
+        ]);
+
+        // Set grace period for auto-receive
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($newReviewer);
+
+        $transaction->update([
+            'department_id' => $originalReviewer->department_id,
+        ]);
+    }
+
+    /**
+     * Determine the selection type based on target reviewer
+     */
+    protected function determineSelectionType(TransactionReviewer $targetReviewer, Transaction $transaction): string
+    {
+        $currentStep = $transaction->current_workflow_step;
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        
+        // Find target step
+        $targetStepNumber = 1;
+        foreach ($steps as $index => $step) {
+            if ($step['department_id'] == $targetReviewer->department_id) {
+                $targetStepNumber = $index + 1;
+                break;
+            }
+        }
+
+        // Check if returning to previous step (immediately before current)
+        if ($targetStepNumber === $currentStep - 1) {
+            return 'previous';
+        }
+
+        // Check if returning to first step (origin)
+        if ($targetStepNumber === 1) {
+            return 'origin';
+        }
+
+        // Otherwise, it's a specific step
+        return 'specific';
+    }
+
+    /**
+     * Determine the return type based on target reviewer
+     */
+    protected function determineReturnType(TransactionReviewer $targetReviewer, Transaction $transaction): string
+    {
+        $currentStep = $transaction->current_workflow_step;
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        
+        // Find target step
+        $targetStepNumber = 1;
+        foreach ($steps as $index => $step) {
+            if ($step['department_id'] == $targetReviewer->department_id) {
+                $targetStepNumber = $index + 1;
+                break;
+            }
+        }
+
+        // Check if returning to previous step
+        if ($targetStepNumber === $currentStep - 1) {
+            return 'return_to_previous';
+        }
+
+        // Check if returning to first step (origin)
+        if ($targetStepNumber === 1) {
+            return 'return_to_originator';
+        }
+
+        // Otherwise, it's a specific step
+        return 'return_to_specific_step';
+    }
+
+    /**
+     * Sanitize department name for state naming
+     */
+    protected function sanitizeDepartmentName(string $name): string
+    {
+        return strtolower(str_replace([' ', '/', '-', '&', ',', '.', '(', ')'], '_', trim($name)));
+    }
+
+    /**
+     * Assign reviewer to target step with new revision number
+     */
+    protected function assignTargetReviewer(
+        Transaction $transaction,
+        TransactionReviewer $targetReviewer,
+        int $revisionNumber,
+        string $selectionType
+    ): void {
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        
+        // Find the target step details
+        $targetStep = null;
+        foreach ($steps as $step) {
+            if ($step['department_id'] == $targetReviewer->department_id) {
+                $targetStep = $step;
+                break;
+            }
+        }
+
+        if (!$targetStep) {
+            throw new \Exception('Target step not found in workflow.');
+        }
+
+        $expectedProcessingMinutes = $targetStep['expected_processing_minutes'] ?? 30;
+        $dueDate = system_now()->copy()->addMinutes($expectedProcessingMinutes);
+
+        // Find the previous reviewer (the one before the target in the original workflow)
+        $targetStepIndex = null;
+        foreach ($steps as $index => $step) {
+            if ($step['department_id'] == $targetReviewer->department_id) {
+                $targetStepIndex = $index;
+                break;
+            }
+        }
+
+        $previousReviewerId = null;
+        if ($targetStepIndex !== null && $targetStepIndex > 0) {
+            $prevStepIndex = $targetStepIndex - 1;
+            if (isset($steps[$prevStepIndex])) {
+                $prevDeptId = $steps[$prevStepIndex]['department_id'];
+                $prevReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+                    ->where('department_id', $prevDeptId)
+                    ->where('status', 'approved')
+                    ->latest('reviewed_at')
+                    ->first();
+                
+                if ($prevReviewer) {
+                    $previousReviewerId = $prevReviewer->reviewer_id;
+                }
+            }
+        }
+
+        // Create new reviewer with incremented revision number and selection type
+        $newReviewer = TransactionReviewer::create([
+            'transaction_id' => $transaction->id,
+            'reviewer_id' => $targetReviewer->reviewer_id,
+            'department_id' => $targetReviewer->department_id,
+            'requested_by' => $transaction->requested_by,
+            'status' => 'pending',
+            'received_status' => 'pending',
+            'approve_type' => $targetStep['action_type'] ?? 'review',
+            'due_date' => $dueDate,
+            'expected_processing_minutes' => $expectedProcessingMinutes,
+            'iteration_number' => $targetReviewer->iteration_number,
+            'revision_number' => $revisionNumber,
+            'selection_type' => $selectionType,
+            'previous_reviewer_id' => $previousReviewerId,
+            'return_source' => $this->determineReturnSource($transaction),
+        ]);
+
+        // Set grace period for auto-receive
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($newReviewer);
+
+        $transaction->update([
+            'department_id' => $targetReviewer->department_id,
+        ]);
+    }
+
+    /**
+     * Determine return source based on current step
+     */
+    protected function determineReturnSource(Transaction $transaction): string
+    {
+        $currentStep = $transaction->current_workflow_step;
+        $totalSteps = $transaction->total_workflow_steps;
+
+        if ($currentStep === $totalSteps) {
+            return 'from_last_step';
+        } elseif ($currentStep === $totalSteps - 1) {
+            return 'from_next_to_last_step';
+        } else {
+            return 'from_later_step';
+        }
+    }
+}

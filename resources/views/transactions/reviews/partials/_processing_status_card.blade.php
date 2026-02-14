@@ -5,9 +5,21 @@
     $isPaused = $reviewer->is_processing_paused ?? false;
     $hasBeenReturned = $reviewer->has_been_returned ?? false;
     
+    // Check if paused for non-working day
+    $isPausedForNonWorkingDay = false;
+    if ($reviewer->received_status === 'received' && $reviewer->started_processing_at && !$isPaused) {
+        $workflow = $reviewer->transaction->workflow;
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        if ($timeMethod === 'office_days' && isNonWorkingDay()) {
+            $isPausedForNonWorkingDay = true;
+        }
+    }
+    
     // Calculate current status
     if ($reviewer->received_status === 'pending') {
         $status = 'not_received';
+    } elseif ($isPausedForNonWorkingDay) {
+        $status = 'paused_non_working_day';
     } elseif ($isPaused) {
         $status = 'paused';
     } elseif (!$reviewer->started_processing_at) {
@@ -17,9 +29,21 @@
         $isOverdue = $reviewer->actual_processing_minutes > $expectedMinutes;
         $status = $isOverdue ? 'completed_overdue' : 'completed_on_time';
     } else {
-        // In progress
-        $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-        $isProcessOverdue = system_now()->greaterThan($deadline);
+        // In progress - respect office_days if applicable
+        $workflow = $reviewer->transaction->workflow;
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        
+        if ($timeMethod === 'office_days') {
+            // For office_days, check effective processing time
+            $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+            $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+            $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
+        } else {
+            // For calendar_days, use simple time calculation
+            $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
+            $isProcessOverdue = system_now()->greaterThan($deadline);
+        }
+        
         $status = $isProcessOverdue ? 'in_progress_overdue' : 'in_progress_on_time';
     }
 @endphp
@@ -42,6 +66,38 @@
                             <i data-lucide="clock" class="w-4 h-4"></i>
                             <span class="font-medium">Expected Processing Time: {{ $expectedMinutes }} minutes</span>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+        @elseif($status === 'paused_non_working_day')
+            {{-- Processing Paused for Non-Working Day --}}
+            <div class="flex items-start gap-4">
+                <div class="flex-shrink-0">
+                    <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center">
+                        <i data-lucide="calendar-off" class="w-8 h-8 text-orange-600"></i>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-2xl font-bold text-orange-900 mb-2">⏸️ Timer Paused - Non-Working Day</h3>
+                    <p class="text-gray-600 mb-3">The processing timer is automatically paused because today is {{ now()->isWeekend() ? 'a weekend' : 'a holiday' }}. Only working hours are counted.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div class="bg-orange-50 border border-orange-200 rounded-lg p-3">
+                            <div class="text-xs text-orange-700 mb-1">Effective Work Time</div>
+                            @php
+                                $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                                $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                            @endphp
+                            <div class="text-xl font-bold text-orange-900">{{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }}</div>
+                        </div>
+                        <div class="bg-orange-50 border border-orange-200 rounded-lg p-3">
+                            <div class="text-xs text-orange-700 mb-1">Expected Time</div>
+                            <div class="text-xl font-bold text-orange-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
+                        </div>
+                    </div>
+                    <div class="mt-3 flex items-center gap-2 text-sm text-orange-800 bg-orange-50 border border-orange-200 rounded p-2">
+                        <i data-lucide="info" class="w-4 h-4"></i>
+                        <span>Timer will automatically resume on the next working day (Mon-Fri, 8AM-5PM)</span>
                     </div>
                 </div>
             </div>

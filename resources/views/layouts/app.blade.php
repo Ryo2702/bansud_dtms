@@ -68,24 +68,6 @@
 
 
                 <div class="navbar-end flex items-center gap-2">
-                    <!-- Search Bar -->
-                    <div class="relative hidden md:block">
-                        <form action="{{ route('transactions.search') }}" method="POST" class="flex items-center">
-                            @csrf
-                            <div class="relative">
-                                <input type="text"
-                                       name="tracking_number"
-                                       placeholder="Search tracking number..."
-                                       class="w-64 px-4 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                       required>
-                                <button type="submit"
-                                        class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors"
-                                        title="Search Transaction">
-                                    <i data-lucide="search" class="w-5 h-5"></i>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
 
                     <!-- Message bell (shows pop-up toasts) -->
                     {{-- <div class="relative">
@@ -134,12 +116,31 @@
                         </div>
                     </div>
 
-                </div>
+                    <!-- Search Bar -->
+                    <div
+                        class="absolute top-6 left-1/2 transform -translate-x-1/2 hidden md:block z-20 w-full max-w-2xl mt-10 mb-6">
+                        <form action="{{ route('transactions.search') }}" method="POST"
+                            class="flex items-center bg-white border border-gray-200 rounded-lg shadow-md px-3 py-2">
+                            @csrf
+                            <div class="relative flex-1">
+                                <input type="text" name="tracking_number"
+                                    placeholder="Search Document Tracking Number..."
+                                    class="w-full px-4 py-3 pr-10 text-base bg-white border-2 border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required>
+                                <button type="submit"
+                                    class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-blue-600 transition-colors"
+                                    title="Search Transaction">
+                                    <i data-lucide="search" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
 
+                </div>
             </div>
 
             <!-- Main Content Area -->
-            <main class="flex-1 p-6 overflow-y-auto bg-dtms-bg">
+            <main class="flex-1 p-6 md:pt-20 overflow-y-auto bg-dtms-bg relative">
                 @yield('content')
             </main>
         </div>
@@ -175,21 +176,17 @@
     {{-- Initialize route definitions for JavaScript modules --}}
     <script>
         window.routes = {
-            notificationsList: '{{ route("notifications.list") }}',
-            notificationsCounts: '{{ route("notifications.counts") }}',
-            notificationsMarkRead: '{{ route("notifications.mark-read") }}',
-            notificationsMarkAllRead: '{{ route("notifications.mark-all-read") }}',
-            messagesRecent: '{{ route("messages.recent") }}',
-            messagesCount: '{{ route("messages.count") }}'
+            notificationsList: '{{ route('notifications.list') }}',
+            notificationsCounts: '{{ route('notifications.counts') }}',
+            notificationsMarkRead: '{{ route('notifications.mark-read') }}',
+            notificationsMarkAllRead: '{{ route('notifications.mark-all-read') }}',
+            messagesRecent: '{{ route('messages.recent') }}',
+            messagesCount: '{{ route('messages.count') }}'
         };
     </script>
 
     {{-- Load modular JavaScript files --}}
-    @vite([
-        'resources/js/sidebar.js',
-        'resources/js/notifications.js',
-        'resources/js/messages.js'
-    ])
+    @vite(['resources/js/sidebar.js', 'resources/js/notifications.js', 'resources/js/messages.js'])
 </body>
 
 </html>

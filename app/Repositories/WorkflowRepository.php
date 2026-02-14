@@ -111,6 +111,7 @@ class WorkflowRepository
                 'classification' => $workflow->classification,
                 'time_calculation_method' => $workflow->time_calculation_method,
                 'allow_step_skipping' => $workflow->allow_step_skipping,
+                'expected_processing_time' => $workflow->expected_processing_time,
                 'steps' => $workflowSteps,
                 'document_tags' => $workflow->documentTags
             ];
