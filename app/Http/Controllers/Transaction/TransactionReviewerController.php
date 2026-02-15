@@ -390,19 +390,6 @@ class TransactionReviewerController extends Controller
     }
 
     /**
-     * Get review history for a transaction
-     */
-    public function history(Transaction $transaction)
-    {
-        $reviewHistory = $transaction->reviewers()
-            ->with(['reviewer', 'department', 'previousReviewer'])
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        return view('transactions.reviews.history', compact('transaction', 'reviewHistory'));
-    }
-
-    /**
      * Get urgent queue data (AJAX endpoint)
      */
     public function urgentQueue(Request $request)

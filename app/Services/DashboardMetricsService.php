@@ -157,12 +157,12 @@ class DashboardMetricsService
             $rows = DB::table('transaction_reviewers')
                 ->join('users', 'transaction_reviewers.reviewer_id', '=', 'users.id')
                 ->select(
-                    'users.name as reviewer_name',
+                    DB::raw("CONCAT(users.first_name, ' ', users.last_name) as reviewer_name"),
                     DB::raw('count(*) as review_count')
                 )
-                ->whereNotNull('transaction_reviewers.action')
-                ->where('transaction_reviewers.updated_at', '>=', system_now()->subDays(30))
-                ->groupBy('transaction_reviewers.reviewer_id', 'users.name')
+                ->whereNotNull('transaction_reviewers.reviewed_at')
+                ->where('transaction_reviewers.reviewed_at', '>=', system_now()->subDays(30))
+                ->groupBy('transaction_reviewers.reviewer_id', 'users.first_name', 'users.last_name')
                 ->orderBy('review_count', 'desc')
                 ->limit(10)
                 ->get();

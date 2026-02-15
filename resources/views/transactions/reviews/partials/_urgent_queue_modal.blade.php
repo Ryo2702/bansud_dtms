@@ -6,7 +6,7 @@
             <div class="flex items-center justify-between px-6 py-4 border-b border-red-200 bg-red-50">
                 <div>
                     <h2 id="urgentQueueTitle" class="text-xl font-bold text-red-800">Urgent Review Queue</h2>
-                    <p class="text-sm text-red-700">Immediate action required. Complete reviews in priority order.</p>
+                    <p class="text-sm text-red-700">Click a transaction to select it, then click REVIEW to proceed.</p>
                 </div>
                 <div class="text-sm font-semibold text-red-800">
                     <span id="urgentQueueCount">0</span> urgent

@@ -11,6 +11,11 @@
                     <p class="text-gray-600 mt-1">Transactions received for your review</p>
                 </div>
                 <div class="flex gap-2">
+                    <button onclick="manualRefresh()" 
+                        class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 mr-2"></i>
+                        Refresh
+                    </button>
                     <a href="{{ route('transactions.list') }}"
                         class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-100">
                         <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
@@ -213,10 +218,10 @@
 
     {{-- Modals --}}
     @include('transactions.reviews.partials._modals')
-    @include('transactions.reviews.partials._urgent_queue_modal')
+   
 
     @push('scripts')
         @include('transactions.reviews.partials._scripts')
-        @vite(['resources/js/urgent-queue.js'])
+
     @endpush
 @endsection

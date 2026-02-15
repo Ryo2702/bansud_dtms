@@ -12,10 +12,20 @@
         $expectedMinutes = $currentStep['expected_processing_minutes'] ?? ($reviewer->expected_processing_minutes ?? 30);
         $isPaused = $reviewer->is_processing_paused ?? false;
         
-        if (!$isPaused && $reviewer->started_processing_at) {
+        // Initialize variables
+        $isProcessOverdue = false;
+        $timeUntilDeadline = null;
+        $deadline = null;
+        $effectiveMinutes = null;
+        
+        // Calculate processing status even when paused (for display purposes)
+        if ($reviewer->started_processing_at || $reviewer->original_started_processing_at) {
             // Check workflow time calculation method
             $workflow = $reviewer->transaction->workflow;
             $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+            
+            // Determine which start time to use
+            $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
             
             if ($timeMethod === 'office_days') {
                 // For office_days, check effective processing time
@@ -24,11 +34,17 @@
                 $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
                 $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
                 $timeUntilDeadline = \App\Services\TimeCalculationService::formatMinutes($minutesRemaining) . ' remaining';
-            } else {
-                // For calendar_days, use simple calculation
-                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-                $isProcessOverdue = system_now()->greaterThan($deadline);
-                $timeUntilDeadline = $deadline->diffForHumans();
+                
+                // For office_days, calculate a projected deadline for display
+                if ($startTime) {
+                    $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year);
+                    $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                        $expectedMinutes,
+                        $timeMethod,
+                        $holidays,
+                        $startTime
+                    );
+                }
             }
         }
     @endphp
@@ -39,7 +55,7 @@
             <div class="flex items-start gap-3">
                 <i data-lucide="pause-circle" class="w-6 h-6 flex-shrink-0"></i>
                 <div class="flex-1">
-                    <h3 class="font-bold text-lg">⏸️ Processing Timer Paused</h3>
+                    <h3 class="font-bold text-lg">Processing Timer Paused</h3>
                     <div class="text-sm mt-1 space-y-1">
                         <p>The processing timer is currently paused because this transaction was returned for corrections.</p>
                         <p class="font-medium">Time spent before pause: {{ $reviewer->accumulated_processing_minutes ?? 0 }} minutes</p>
@@ -54,13 +70,18 @@
             <div class="flex items-start gap-3">
                 <i data-lucide="alert-triangle" class="w-6 h-6 flex-shrink-0"></i>
                 <div class="flex-1">
-                    <h3 class="font-bold text-lg">⚠️ Processing Time Overdue</h3>
+                    <h3 class="font-bold text-lg">Processing Time Overdue</h3>
                     <div class="text-sm mt-1 space-y-1">
                         <p><strong>Status:</strong> <span class="badge badge-error">OVERDUE</span></p>
-                        <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
-                        <p class="font-medium">Exceeded by {{ $deadline->diffForHumans(null, true) }}</p>
+                        @if($deadline)
+                            <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
+                            <p class="font-medium">Exceeded by {{ $deadline->diffForHumans(null, true) }}</p>
+                        @elseif(isset($effectiveMinutes) && isset($expectedMinutes))
+                            <p class="font-medium">Effective time: {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }} / Expected: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</p>
+                            <p class="font-medium">Exceeded by {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes - $expectedMinutes) }}</p>
+                        @endif
                         @if($reviewer->has_been_returned)
-                            <p class="text-xs mt-2">📝 Note: This is a resubmitted transaction (paused time excluded from calculation)</p>
+                            <p class="text-xs mt-2">This is a resubmitted transaction (paused time excluded from calculation)</p>
                         @endif
                     </div>
                 </div>
@@ -75,8 +96,13 @@
                     <h3 class="font-bold text-lg">✅ Processing On Time</h3>
                     <div class="text-sm mt-1 space-y-1">
                         <p><strong>Status:</strong> <span class="badge badge-success">ON TIME</span></p>
-                        <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
-                        <p class="font-medium">{{ $timeUntilDeadline }}</p>
+                        @if($deadline)
+                            <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
+                            <p class="font-medium">{{ $timeUntilDeadline }}</p>
+                        @elseif(isset($effectiveMinutes) && isset($expectedMinutes))
+                            <p class="font-medium">Effective time: {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }} / Expected: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</p>
+                            <p class="font-medium">{{ $timeUntilDeadline ?? 'On track' }}</p>
+                        @endif
                         <p class="text-xs text-gray-700 mt-2">✓ Expected processing time: {{ $expectedMinutes }} minutes</p>
                         @if($reviewer->has_been_returned)
                             <p class="text-xs">📝 Note: This is a resubmitted transaction (paused time excluded from calculation)</p>
@@ -193,50 +219,59 @@
 
         {{-- Processing Deadline Status --}}
         @php
-            $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
-            $expectedMinutes = $currentStep['expected_processing_minutes'] ?? null;
-            $isOverdue = false; // Initialize to avoid undefined variable error
+            // Reuse the deadline and overdue status calculated earlier if they exist
+            $deadlineForDisplay = $deadline ?? null;
+            $isOverdueForDisplay = $isProcessOverdue ?? false;
+            
+            // Only recalculate if we don't have the values yet
+            if (!isset($deadline) && $reviewer->received_status === 'received' && ($reviewer->started_processing_at || $reviewer->original_started_processing_at)) {
+                $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
+                $expectedMinutesForCalc = $currentStep['expected_processing_minutes'] ?? null;
 
-            if ($expectedMinutes && $reviewer->received_status === 'received' && $reviewer->started_processing_at) {
-                // Check workflow time calculation method
-                $workflow = $reviewer->transaction->workflow;
-                $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-                $holidays = $timeMethod === 'office_days' ? \App\Services\TimeCalculationService::getDefaultHolidays($reviewer->started_processing_at->year) : [];
-                
-                $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
-                    $expectedMinutes,
-                    $timeMethod,
-                    $holidays
-                );
-                
-                if ($timeMethod === 'office_days') {
-                    $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-                    $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
-                    $isOverdue = $effectiveMinutes > $expectedMinutes;
-                } else {
-                    $isOverdue = system_now()->greaterThan($deadline);
+                if ($expectedMinutesForCalc) {
+                    // Check workflow time calculation method
+                    $workflow = $reviewer->transaction->workflow;
+                    $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+                    $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
+                    
+                    if ($timeMethod === 'office_days') {
+                        $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year);
+                        $deadlineForDisplay = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                            $expectedMinutesForCalc,
+                            $timeMethod,
+                            $holidays,
+                            $startTime
+                        );
+                        
+                        $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+                        $effectiveMinutesCalc = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                        $isOverdueForDisplay = $effectiveMinutesCalc > $expectedMinutesForCalc;
+                    } else {
+                        $deadlineForDisplay = $startTime->copy()->addMinutes($expectedMinutesForCalc);
+                        $isOverdueForDisplay = system_now()->greaterThan($deadlineForDisplay);
+                    }
                 }
             }
         @endphp
-        @if(isset($deadline))
-        <div class="bg-white rounded p-3 border {{ $isOverdue ? 'border-red-200' : 'border-blue-100' }}">
+        @if(isset($deadlineForDisplay) && $deadlineForDisplay)
+        <div class="bg-white rounded p-3 border {{ $isOverdueForDisplay ? 'border-red-200' : 'border-blue-100' }}">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="calendar-clock" class="w-3 h-3"></i>
                 Expected Completion
             </dt>
-            <dd class="font-medium text-sm {{ $isOverdue ? 'text-red-600' : 'text-gray-900' }}">
-                {{ $deadline->format('M d, Y h:i A') }}
+            <dd class="font-medium text-sm {{ $isOverdueForDisplay ? 'text-red-600' : 'text-gray-900' }}">
+                {{ $deadlineForDisplay->format('M d, Y h:i A') }}
             </dd>
             <div class="mt-1">
-                @if($isOverdue)
+                @if($isOverdueForDisplay)
                     <span class="badge badge-error text-xs gap-1">
                         <i data-lucide="alert-triangle" class="w-3 h-3"></i>
-                        Overdue by {{ $deadline->diffForHumans(null, true) }}
+                        Overdue by {{ $deadlineForDisplay->diffForHumans(null, true) }}
                     </span>
                 @else
                     <span class="badge badge-success text-xs gap-1">
                         <i data-lucide="check-circle" class="w-3 h-3"></i>
-                        {{ $deadline->diffForHumans() }}
+                        {{ $deadlineForDisplay->diffForHumans() }}
                     </span>
                 @endif
             </div>

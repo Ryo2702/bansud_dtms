@@ -302,16 +302,13 @@
         // Get all notification badges
         const badges = document.querySelectorAll('.inline-flex.items-center.justify-center');
 
-        // Apply pop animation and bold styling to each badge
         badges.forEach(badge => {
-            // Make text bold
+
             badge.style.fontWeight = 'bold';
 
-            // Add pop animation
             badge.style.animation = 'popUp 0.3s ease-out';
         });
 
-        // Add animation keyframes
         const style = document.createElement('style');
         style.textContent = `
             @keyframes popUp {

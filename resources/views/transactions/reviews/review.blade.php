@@ -230,7 +230,7 @@
                 </x-card>
 
                 {{-- Processing Status Card - Prominent Status Display --}}
-                @include('transactions.reviews.partials._processing_status_card', ['reviewer' => $reviewer, 'workflowProgress' => $workflowProgress ?? []])
+                {{-- @include('transactions.reviews.partials._processing_status_card', ['reviewer' => $reviewer, 'workflowProgress' => $workflowProgress ?? []]) --}}
 
                 {{-- Processing Time Tracking --}}
                 @include('transactions.reviews.partials._processing_time_details', ['reviewer' => $reviewer])

@@ -74,7 +74,12 @@ import {
     FastForward,
     RotateCcw,
     RefreshCw,
-    AlertTriangle
+    AlertTriangle,
+    Loader,
+    CheckCheck,
+    Circle,
+    CircleDashed,
+    FileBarChart
 } from "lucide";
 
 createIcons({
@@ -150,7 +155,12 @@ createIcons({
         FastForward,
         RotateCcw,
         RefreshCw,
-        AlertTriangle
+        AlertTriangle,
+        Loader,
+        CheckCheck,
+        Circle,
+        CircleDashed,
+        FileBarChart
     },
 });
 

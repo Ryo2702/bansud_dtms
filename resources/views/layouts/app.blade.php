@@ -116,11 +116,11 @@
                         </div>
                     </div>
 
-                    <!-- Search Bar -->
+                    <!-- Search Bar Desktop -->
                     <div
-                        class="absolute top-6 left-1/2 transform -translate-x-1/2 hidden md:block z-20 w-full max-w-2xl mt-10 mb-6">
+                        class="fixed top-18 left-1/2 transform -translate-x-1/2 hidden md:block z-30 w-full max-w-2xl px-4">
                         <form action="{{ route('transactions.search') }}" method="POST"
-                            class="flex items-center bg-white border border-gray-200 rounded-lg shadow-md px-3 py-2">
+                            class="flex items-center bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2">
                             @csrf
                             <div class="relative flex-1">
                                 <input type="text" name="tracking_number"
@@ -139,8 +139,26 @@
                 </div>
             </div>
 
+            <!-- Search Bar Mobile -->
+            <div class="block md:hidden bg-white border-b border-gray-200 px-4 py-2 mb-4">
+                <form action="{{ route('transactions.search') }}" method="POST"
+                    class="flex items-center bg-white border border-gray-200 rounded-lg shadow-md px-2 py-1">
+                    @csrf
+                    <div class="relative flex-1">
+                        <input type="text" name="tracking_number" placeholder="Search Tracking Number..."
+                            class="w-full px-3 py-2 pr-9 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            required>
+                        <button type="submit"
+                            class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-blue-600 transition-colors"
+                            title="Search Transaction">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
             <!-- Main Content Area -->
-            <main class="flex-1 p-6 md:pt-20 overflow-y-auto bg-dtms-bg relative">
+            <main class="flex-1 p-6 md:pt-40 overflow-y-auto bg-dtms-bg relative mt-12 md:mt-0">
                 @yield('content')
             </main>
         </div>
@@ -171,6 +189,9 @@
         </div>
     </x-modal>
 
+    @unless(request()->routeIs('transactions.reviews.review') || (auth()->check() && auth()->user()->hasRole('Admin')))
+        @include('transactions.reviews.partials._urgent_queue_modal')
+    @endunless
     @stack('scripts')
 
     {{-- Initialize route definitions for JavaScript modules --}}
@@ -186,7 +207,7 @@
     </script>
 
     {{-- Load modular JavaScript files --}}
-    @vite(['resources/js/sidebar.js', 'resources/js/notifications.js', 'resources/js/messages.js'])
+    @vite(['resources/js/sidebar.js', 'resources/js/notifications.js', 'resources/js/messages.js', 'resources/js/urgent-queue.js'])
 </body>
 
 </html>

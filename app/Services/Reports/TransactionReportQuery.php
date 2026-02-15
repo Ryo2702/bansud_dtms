@@ -187,6 +187,11 @@ class TransactionReportQuery
         // Get iteration number
         $iterationNumber = $tx->revision_number ?: 1;
 
+        // Get the latest reviewer information
+        $latestReviewer = $tx->reviewers->sortByDesc('created_at')->first();
+        $reviewerName = $latestReviewer ? $latestReviewer->reviewer?->full_name : null;
+        $reviewerDepartment = $latestReviewer ? $latestReviewer->department?->name : null;
+
         return [
             'id' => $tx->id,
             'transaction_code' => $tx->transaction_code,
@@ -196,6 +201,8 @@ class TransactionReportQuery
             'origin_department' => $tx->originDepartment?->name ?? $tx->department?->name,
             'offices_involved' => $officesInvolved,
             'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
+            'reviewer' => $reviewerName,
+            'reviewer_department' => $reviewerDepartment,
             'status' => $tx->transaction_status,
             'process_status' => $processStatus,
             'processing_time' => $processingTime,
@@ -272,6 +279,7 @@ class TransactionReportQuery
             'type' => $review->transaction?->workflow?->transactionType?->name,
             'classification' => $review->transaction?->workflow?->classification,
             'reviewer' => $review->reviewer?->full_name,
+            'reviewer_department' => $review->department?->name,
             'department' => $review->department?->name,
             'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
             'offices_involved' => array_values($officesInvolved),

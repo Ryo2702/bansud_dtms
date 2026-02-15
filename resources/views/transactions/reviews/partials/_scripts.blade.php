@@ -347,4 +347,209 @@
         updateGracePeriodCountdowns();
         setInterval(updateGracePeriodCountdowns, 1000);
     }
+
+    // Process Time Countdown Timer
+    function updateProcessTimeCountdowns() {
+        const countdownElements = document.querySelectorAll('.process-time-countdown');
+
+        countdownElements.forEach(element => {
+            const stepDueStr = element.getAttribute('data-step-due');
+            const stepStartStr = element.getAttribute('data-step-start');
+            const processingMinutes = parseInt(element.getAttribute('data-processing-minutes') || '0');
+
+            // Skip if no valid data
+            if (!stepStartStr || !processingMinutes) {
+                return;
+            }
+
+            const stepStart = new Date(stepStartStr);
+            const stepDue = stepDueStr ? new Date(stepDueStr) : new Date(stepStart.getTime() + processingMinutes * 60000);
+            const now = new Date();
+
+            // Calculate time elapsed and remaining
+            const elapsedMs = now - stepStart;
+            const remainingMs = stepDue - now;
+            
+            const statusLabel = element.querySelector('.process-time-status');
+            const detailLabel = element.querySelector('.process-time-detail');
+            const badgeContainer = element.querySelector('.process-time-label');
+
+            if (!statusLabel || !detailLabel || !badgeContainer) {
+                return;
+            }
+
+            // Update countdown
+            if (remainingMs <= 0) {
+                // Overdue
+                const overdueMs = Math.abs(remainingMs);
+                const overdueDays = Math.floor(overdueMs / (1000 * 60 * 60 * 24));
+                const overdueHours = Math.floor((overdueMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const overdueMinutes = Math.floor((overdueMs % (1000 * 60 * 60)) / (1000 * 60));
+
+                let overdueText = '';
+                if (overdueDays > 0) {
+                    overdueText = `${overdueDays}d ${overdueHours}h overdue`;
+                } else if (overdueHours > 0) {
+                    overdueText = `${overdueHours}h ${overdueMinutes}m overdue`;
+                } else {
+                    overdueText = `${overdueMinutes}m overdue`;
+                }
+
+                // Update UI to overdue state
+                statusLabel.textContent = 'Overdue';
+                detailLabel.textContent = overdueText;
+                
+                // Update badge styling
+                badgeContainer.className = 'process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800';
+                
+                // Update icon
+                const icon = badgeContainer.querySelector('i');
+                if (icon) {
+                    icon.setAttribute('data-lucide', 'alert-triangle');
+                }
+            } else {
+                // Still on time
+                const remainingDays = Math.floor(remainingMs / (1000 * 60 * 60 * 24));
+                const remainingHours = Math.floor((remainingMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const remainingMinutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+
+                let remainingText = '';
+                if (remainingDays > 0) {
+                    remainingText = `${remainingDays}d ${remainingHours}h left`;
+                } else if (remainingHours > 0) {
+                    remainingText = `${remainingHours}h ${remainingMinutes}m left`;
+                } else {
+                    remainingText = `${remainingMinutes}m left`;
+                }
+
+                // Update UI to on-time state
+                statusLabel.textContent = 'On Time';
+                detailLabel.textContent = remainingText;
+                
+                // Update badge styling
+                badgeContainer.className = 'process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800';
+                
+                // Update icon
+                const icon = badgeContainer.querySelector('i');
+                if (icon) {
+                    icon.setAttribute('data-lucide', 'check-circle');
+                }
+            }
+
+            // Re-create Lucide icons
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        });
+    }
+
+    // Update process time countdowns every minute
+    if (document.querySelectorAll('.process-time-countdown').length > 0) {
+        updateProcessTimeCountdowns();
+        setInterval(updateProcessTimeCountdowns, 60000); // Update every 60 seconds
+    }
+
+    // AJAX Auto-refresh functionality
+    let autoRefreshInterval = null;
+    let isRefreshing = false;
+
+    function refreshReviewsList() {
+        if (isRefreshing) {
+            return; // Prevent concurrent refreshes
+        }
+
+        isRefreshing = true;
+        const currentUrl = window.location.href;
+        const tableContainer = document.querySelector('x-data-table, .data-table, table')?.closest('.bg-white, x-card, .card');
+
+        if (!tableContainer) {
+            isRefreshing = false;
+            return;
+        }
+
+        // Show loading indicator
+        const loadingIndicator = document.createElement('div');
+        loadingIndicator.className = 'absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-50';
+        loadingIndicator.innerHTML = `
+            <div class="flex flex-col items-center gap-2">
+                <svg class="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-sm text-gray-600">Updating...</span>
+            </div>
+        `;
+        
+        const cardParent = tableContainer.closest('.bg-white, x-card, .card');
+        if (cardParent) {
+            cardParent.style.position = 'relative';
+            cardParent.appendChild(loadingIndicator);
+        }
+
+        fetch(currentUrl, {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'text/html',
+            },
+        })
+        .then(response => response.text())
+        .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            
+            // Extract the table content from the response
+            const newTableContainer = doc.querySelector('x-data-table, .data-table, table')?.closest('.bg-white, x-card, .card');
+            
+            if (newTableContainer && tableContainer) {
+                // Replace the table content
+                tableContainer.innerHTML = newTableContainer.innerHTML;
+                
+                // Re-initialize Lucide icons
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+                
+                // Restart countdown timers
+                updateProcessTimeCountdowns();
+                updateGracePeriodCountdowns();
+                
+                // Update tab badges
+                const newStats = doc.querySelectorAll('.inline-flex.items-center.justify-center.px-2.py-0\\.5');
+                const currentStats = document.querySelectorAll('.inline-flex.items-center.justify-center.px-2.py-0\\.5');
+                
+                newStats.forEach((newStat, index) => {
+                    if (currentStats[index]) {
+                        currentStats[index].textContent = newStat.textContent;
+                        currentStats[index].className = newStat.className;
+                    }
+                });
+            }
+            
+            // Remove loading indicator
+            loadingIndicator.remove();
+            isRefreshing = false;
+        })
+        .catch(error => {
+            console.error('Failed to refresh reviews list:', error);
+            loadingIndicator.remove();
+            isRefreshing = false;
+        });
+    }
+
+    // Enable auto-refresh every 2 minutes
+    function startAutoRefresh() {
+        if (autoRefreshInterval) {
+            clearInterval(autoRefreshInterval);
+        }
+        autoRefreshInterval = setInterval(refreshReviewsList, 120000); // Refresh every 2 minutes
+    }
+
+    // Start auto-refresh on page load
+    startAutoRefresh();
+
+    // Manual refresh button (optional - can be added to the UI)
+    window.manualRefresh = function() {
+        refreshReviewsList();
+    };
 </script>

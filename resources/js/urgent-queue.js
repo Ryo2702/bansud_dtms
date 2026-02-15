@@ -4,12 +4,23 @@
         return;
     }
 
+    // Don't show urgent queue modal if already on a review page
+    const path = window.location.pathname;
+    const isOnReviewPage = /\/transactions\/reviews\/\d+/.test(path) || 
+                           document.querySelector('[data-review-page]') !== null;
+    
+    if (isOnReviewPage) {
+        console.log('Urgent queue disabled: already on review page');
+        return;
+    }
+
     const listElement = document.getElementById('urgentQueueList');
     const reviewButton = document.getElementById('urgentQueueReviewBtn');
     const countElement = document.getElementById('urgentQueueCount');
 
     let isFetching = false;
     let queue = [];
+    let selectedIndex = 0; // Track which transaction is selected
 
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -48,10 +59,14 @@
                 const remaining = Number(item.remaining_minutes ?? 0);
                 const remainingLabel = formatMinutes(remaining);
                 const percentLabel = `${percent.toFixed(1)}%`;
-                const highlightClass = index === 0 ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white';
+                const isSelected = index === selectedIndex;
+                const highlightClass = isSelected 
+                    ? 'border-red-600 bg-red-100 ring-2 ring-red-500' 
+                    : 'border-gray-200 bg-white hover:border-red-300 hover:bg-red-50';
 
                 return `
-                    <div class="border ${highlightClass} rounded-lg p-4">
+                    <div class="border ${highlightClass} rounded-lg p-4 cursor-pointer transition-all" data-transaction-index="${index}">
+                        ${isSelected ? '<div class="absolute top-2 right-2"><span class="badge badge-error badge-sm">SELECTED</span></div>' : ''}
                         <div class="flex items-start justify-between gap-4">
                             <div>
                                 <div class="text-sm text-gray-500">Transaction</div>
@@ -76,7 +91,18 @@
             })
             .join('');
 
-        reviewButton.setAttribute('href', queue[0]?.review_url ?? '#');
+        // Add click handlers to each transaction item
+        listElement.querySelectorAll('[data-transaction-index]').forEach((el) => {
+            el.addEventListener('click', () => {
+                const index = parseInt(el.dataset.transactionIndex);
+                if (index !== selectedIndex) {
+                    selectedIndex = index;
+                    renderQueue();
+                }
+            });
+        });
+
+        reviewButton.setAttribute('href', queue[selectedIndex]?.review_url ?? '#');
 
         modal.classList.remove('hidden');
         document.body.classList.add('urgent-queue-active');
