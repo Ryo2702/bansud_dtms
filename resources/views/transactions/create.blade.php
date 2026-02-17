@@ -43,22 +43,6 @@
                 <div class="space-y-6">
                     {{-- Transaction Type Selection --}}
                     <x-card title="Transaction Type">
-                        {{-- Debug Output --}}
-                        @if (config('app.debug'))
-                            <div class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded text-xs">
-                                <strong>Debug Info:</strong><br>
-                                Workflows Count: {{ $workflows->count() }}<br>
-                                WorkflowsData Count: {{ count($workflowsData) }}<br>
-                                @if ($workflows->count() > 0)
-                                    <strong>First Workflow:</strong><br>
-                                    ID: {{ $workflows->first()->id }}<br>
-                                    Name: {{ $workflows->first()->transactionType?->name ?? 'N/A' }}<br>
-                                    Has in WorkflowsData:
-                                    {{ isset($workflowsData[$workflows->first()->id]) ? 'Yes' : 'No' }}
-                                @endif
-                            </div>
-                        @endif
-
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">
                                 Select Transaction Type <span class="text-red-500">*</span>
@@ -82,42 +66,6 @@
                     {{-- Combined Workflow Information & Progress --}}
                     <x-card title="Workflow Information & Progress" id="workflowInfoProgressCard" style="display: none;">
                         <div class="space-y-4">
-                            {{-- Daily Hour Limit Progress --}}
-                            @if($dailyLimitInfo['enabled'])
-                            <div class="bg-gradient-to-r from-orange-50 to-yellow-50 p-4 rounded-lg border-2 border-orange-200">
-                                <h3 class="text-sm font-bold text-orange-900 mb-2 flex items-center gap-2">
-                                    <i data-lucide="timer" class="w-4 h-4"></i>
-                                    Daily Hour Limit Status
-                                </h3>
-                                <div class="space-y-2">
-                                    <div class="flex justify-between text-xs text-gray-700">
-                                        <span>Used Today:</span>
-                                        <span class="font-bold" id="dailyUsedTime">
-                                            {{ floor($dailyLimitInfo['accumulated_minutes'] / 60) }}h {{ floor($dailyLimitInfo['accumulated_minutes'] % 60) }}m
-                                        </span>
-                                    </div>
-                                    <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                                        <div class="bg-gradient-to-r from-blue-500 to-blue-600 h-3 transition-all duration-300" 
-                                             id="dailyLimitProgressBar"
-                                             style="width: {{ min(100, ($dailyLimitInfo['accumulated_minutes'] / $dailyLimitInfo['max_minutes']) * 100) }}%">
-                                        </div>
-                                    </div>
-                                    <div class="flex justify-between text-xs text-gray-700">
-                                        <span>Remaining:</span>
-                                        <span class="font-bold text-green-700" id="dailyRemainingTime">
-                                            {{ floor($dailyLimitInfo['remaining_minutes'] / 60) }}h {{ floor($dailyLimitInfo['remaining_minutes'] % 60) }}m
-                                        </span>
-                                    </div>
-                                    @if($dailyLimitInfo['session_start'])
-                                    <div class="text-xs text-gray-600 mt-2 pt-2 border-t border-orange-200">
-                                        <i data-lucide="log-in" class="w-3 h-3 inline"></i>
-                                        Session started: {{ \Carbon\Carbon::parse($dailyLimitInfo['session_start'])->format('h:i A') }}
-                                    </div>
-                                    @endif
-                                </div>
-                            </div>
-                            @endif
-
                             {{-- Workflow Details --}}
                             <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border-2 border-blue-200">
                                 <h3 class="text-lg font-bold text-blue-900 mb-3 flex items-center gap-2">

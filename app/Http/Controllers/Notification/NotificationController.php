@@ -237,10 +237,13 @@ class NotificationController extends Controller
             }
 
             // Get recent notifications that should appear as message toasts
-            // Types: 'pending' (new review arrival), 'received' (confirmation by reviewer)
+            // Types: 'pending' (new review arrival), 'received' (confirmation by reviewer), 'overdue' (reminders)
             $recentMessages = Notification::where('user_id', $user->id)
                 ->where('is_read', false)
-                ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
+                ->where(function($query) {
+                    $query->whereIn('type', ['pending', 'received', 'approved', 'returned', 'overdue'])
+                          ->orWhere('action_type', 'reminder');
+                })
                 ->where('created_at', '>=', system_now()->subMinutes(5)) // Only last 5 minutes
                 ->latest('created_at')
                 ->limit(5)
@@ -249,7 +252,9 @@ class NotificationController extends Controller
                     $type = 'comment'; // Default icon type
 
                     // Map notification type to message type
-                    if ($notification->type === 'pending') {
+                    if ($notification->action_type === 'reminder' || $notification->type === 'overdue') {
+                        $type = 'update'; // Orange/Yellow icon for reminders
+                    } elseif ($notification->type === 'pending') {
                         $type = 'comment'; // Blue icon - new transaction arrival
                     } elseif ($notification->type === 'received') {
                         $type = 'update'; // Yellow icon - confirmation/update
@@ -262,11 +267,16 @@ class NotificationController extends Controller
                     return [
                         'id' => $notification->id,
                         'type' => $type,
+                        'action_type' => $notification->action_type,
                         'title' => $notification->title,
                         'content' => $notification->message,
+                        'message' => $notification->message,
                         'sender' => $notification->actor?->name ?? 'System',
+                        'actor_name' => $notification->actor?->name,
                         'time' => $notification->created_at->diffForHumans(),
+                        'created_at' => $notification->created_at,
                         'transaction_code' => $notification->transaction?->transaction_code,
+                        'data' => $notification->data,
                     ];
                 });
 
@@ -300,10 +310,13 @@ class NotificationController extends Controller
                 ], 401);
             }
 
-            // Count recent unread messages (last 5 minutes)
+            // Count recent unread messages (last 5 minutes) including reminders
             $count = Notification::where('user_id', $user->id)
                 ->where('is_read', false)
-                ->whereIn('type', ['pending', 'received', 'approved', 'returned'])
+                ->where(function($query) {
+                    $query->whereIn('type', ['pending', 'received', 'approved', 'returned', 'overdue'])
+                          ->orWhere('action_type', 'reminder');
+                })
                 ->where('created_at', '>=', system_now()->subMinutes(5))
                 ->count();
 

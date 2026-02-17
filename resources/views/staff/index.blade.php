@@ -15,28 +15,10 @@
                     Add Staff
                 </button>
             </div>
-
-            {{-- Filter Buttons --}}
-            <div class="flex gap-2 mt-4">
-                <a href="{{ route('staff.index') }}"
-                   class="btn {{ !$showArchived ? 'btn-primary' : 'btn-ghost' }}">
-                    <i data-lucide="users" class="w-4 h-4 mr-2"></i>
-                    Active Staff
-                </a>
-                <a href="{{ route('staff.index', ['archived' => 1]) }}"
-                   class="btn {{ $showArchived ? 'btn-primary' : 'btn-ghost' }}">
-                    <i data-lucide="archive" class="w-4 h-4 mr-2"></i>
-                    Archived Staff
-                </a>
-            </div>
-
-
             <x-data-table :headers="[
                     'ID',
                     ['label' => 'First Name', 'key' => 'first_name', 'sortable' => true],
                     ['label' => 'Last Name', 'key' => 'last_name', 'sortable' => true],
-                    ['label' => 'Position', 'key' => 'position', 'sortable' => true],
-                    'Status',
                     ['label' => 'Created', 'key' => 'created_at', 'sortable' => true],
                     'Actions'
                 ]" :paginator="$staffs">
@@ -150,11 +132,6 @@
                 <div class="mb-4">
                     <x-form.input name="last_name" id="edit_last_name" label="Last Name"
                         placeholder="e.g., Dela Cruz" required class="w-full" />
-                </div>
-
-                <div class="mb-4">
-                    <x-form.input name="position" id="edit_position" label="Position" placeholder="Enter Position"
-                        class="w-full" />
                 </div>
             </form>
 

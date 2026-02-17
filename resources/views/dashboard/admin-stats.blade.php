@@ -17,8 +17,12 @@
     
     // Reviewer-based statuses (from transaction_reviewers table)
     $totalReturned = \App\Models\TransactionReviewer::where('status', 'returned')->count();
-    $totalApproved = \App\Models\TransactionReviewer::where('status', 'approved')->count();
     
+    //Level of urgency (from transactions table)
+    $totalNormal = \App\Models\Transaction::where('level_of_urgency', 'normal')->count();
+    $totalUrgent = \App\Models\Transaction::where('level_of_urgency', 'urgent')->count();
+    $totalImmediate = \App\Models\Transaction::where('level_of_urgency', 'highly_urgent')->count();
+
     // Classifications (from workflows table)
     $totalSimple = \App\Models\Transaction::whereHas('workflow', function($q) {
         $q->where('classification', 'simple');
@@ -29,10 +33,6 @@
     $totalHighlyTechnical = \App\Models\Transaction::whereHas('workflow', function($q) {
         $q->where('classification', 'highly_technical');
     })->count();
-    
-    // Other stats
-    $totalArchived = \App\Models\Workflow::where('is_archived', true)->count();
-    $totalReviewed = \App\Models\TransactionReviewer::distinct('transaction_id')->count('transaction_id');
 @endphp
 
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -40,7 +40,7 @@
         title="Total Transactions" 
         :value="$totalTransactions" 
         icon="file-text" 
-        color="emerald"
+        color="green"
         description="Created transactions" 
     />
 
@@ -48,7 +48,7 @@
         title="Heads / Departments" 
         :value="$totalHeads . '/' . $totalDepartments" 
         icon="building-2" 
-        color="violet"
+        color="purple"
         description="Active heads and departments" 
     />
 
@@ -75,60 +75,27 @@
         color="red"
         description="Cancelled transactions" 
     />
-
-    <x-stat-card 
-        title="Approved" 
-        :value="$totalApproved" 
-        icon="check-circle" 
-        color="green"
-        description="Approved transactions" 
-    />
-
     <x-stat-card 
         title="Completed" 
         :value="$totalCompleted" 
         icon="check-check" 
-        color="emerald"
+        color="green"
         description="Completed transactions" 
     />
 
     <x-stat-card 
-        title="Simple" 
-        :value="$totalSimple" 
-        icon="circle" 
-        color="cyan"
-        description="Simple classification" 
-    />
-
-    <x-stat-card 
-        title="Complex" 
-        :value="$totalComplex" 
-        icon="circle-dashed" 
-        color="amber"
-        description="Complex classification" 
-    />
-
-    <x-stat-card 
-        title="Highly Technical" 
-        :value="$totalHighlyTechnical" 
-        icon="zap" 
-        color="purple"
-        description="Highly technical classification" 
-    />
-
-    <x-stat-card 
-        title="Archived Workflows" 
-        :value="$totalArchived" 
-        icon="archive" 
-        color="gray"
-        description="Archived workflows" 
-    />
-
-    <x-stat-card 
-        title="Reviewed" 
-        :value="$totalReviewed" 
-        icon="eye" 
+        title="Classifications" 
+        :value="$totalSimple + $totalComplex + $totalHighlyTechnical" 
+        icon="layers" 
         color="indigo"
-        description="Total reviewed transactions" 
+        description="Simple: {{ $totalSimple }} | Complex: {{ $totalComplex }} | Technical: {{ $totalHighlyTechnical }}" 
+    />
+
+    <x-stat-card 
+        title="Urgency Levels" 
+        :value="$totalNormal + $totalUrgent + $totalImmediate" 
+        icon="clock" 
+        color="yellow"
+        description="Normal: {{ $totalNormal }} | Urgent: {{ $totalUrgent }} | Immediate: {{ $totalImmediate }}" 
     />
 </div>

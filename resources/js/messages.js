@@ -37,6 +37,8 @@ function showMessageToast(message) {
     const borderColor = message.type === 'comment' ? 'border-blue-500' :
                        message.type === 'update' ? 'border-yellow-500' :
                        message.type === 'success' ? 'border-green-500' :
+                       message.action_type === 'reminder' ? 'border-orange-500' :
+                       message.type === 'overdue' ? 'border-red-500' :
                        'border-blue-500';
 
     toast.classList.add(borderColor);
@@ -44,11 +46,15 @@ function showMessageToast(message) {
     const iconColor = message.type === 'comment' ? 'bg-blue-100 text-blue-600' :
                      message.type === 'update' ? 'bg-yellow-100 text-yellow-600' :
                      message.type === 'success' ? 'bg-green-100 text-green-600' :
+                     message.action_type === 'reminder' ? 'bg-orange-100 text-orange-600' :
+                     message.type === 'overdue' ? 'bg-red-100 text-red-600' :
                      'bg-blue-100 text-blue-600';
 
     const icon = message.type === 'comment' ? 'message-circle' :
                 message.type === 'update' ? 'alert-circle' :
                 message.type === 'success' ? 'check-circle' :
+                message.action_type === 'reminder' ? 'bell' :
+                message.type === 'overdue' ? 'alert-triangle' :
                 'bell';
 
     toast.innerHTML = `
@@ -68,8 +74,11 @@ function showMessageToast(message) {
                     </div>
                     <p class="text-sm text-gray-700 mb-1">${message.content || message.message || 'You have a new transaction update'}</p>
                     ${message.transaction_code ? `<p class="text-xs font-medium text-blue-600 mb-1">Transaction: ${message.transaction_code}</p>` : ''}
+                    ${message.data?.transaction_code ? `<p class="text-xs font-medium text-blue-600 mb-1">Transaction: ${message.data.transaction_code}</p>` : ''}
                     ${message.sender ? `<p class="text-xs text-gray-500">From: ${message.sender}</p>` : ''}
-                    <p class="text-xs text-gray-400 mt-1">${message.time || 'Just now'}</p>
+                    ${message.data?.sender_name ? `<p class="text-xs text-gray-500">From: ${message.data.sender_name}</p>` : ''}
+                    ${message.actor_name ? `<p class="text-xs text-gray-500">From: ${message.actor_name}</p>` : ''}
+                    <p class="text-xs text-gray-400 mt-1">${message.time || formatTime(message.created_at) || 'Just now'}</p>
                 </div>
             </div>
         </div>
@@ -245,11 +254,8 @@ function initMessages() {
         }, 1000);
     });
 
-    // Initialize message badge count
-    fetchMessageCount();
-
-    // Poll for new messages every 15 seconds (more frequent for real-time updates)
-    setInterval(fetchMessageCount, 15000);
+    // Initialize message badge coun0 seconds (faster for reminders)
+    setInterval(fetchMessageCount, 10000);
 
     // Update when page becomes visible
     document.addEventListener('visibilitychange', function() {
@@ -261,3 +267,7 @@ function initMessages() {
 
     debugLog('Message system initialized successfully');
 }
+
+// Make fetch functions available globally so they can be called after sending reminders
+window.fetchMessageCount = fetchMessageCount;
+window.fetchAndShowMessages = fetchAndShowMessages; 

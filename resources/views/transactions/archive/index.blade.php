@@ -34,6 +34,12 @@
                     <span>Cancelled</span>
                     <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['cancelled'] ?? 0) > 0 ? 'bg-red-500' : 'bg-gray-400' }} rounded-full">{{ $stats['cancelled'] }}</span>
                 </a>
+                <a href="{{ route('transactions.archive.index', array_merge(request()->except('status'), ['status' => 'returned'])) }}"
+                    class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ request('status') === 'returned' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                    <i data-lucide="corner-down-left" class="w-4 h-4"></i>
+                    <span>Returned</span>
+                    <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['returned'] ?? 0) > 0 ? 'bg-purple-500' : 'bg-gray-400' }} rounded-full">{{ $stats['returned'] }}</span>
+                </a>
             </div>
         </div>
 
@@ -96,6 +102,8 @@
                                     <span class="badge badge-success">Completed</span>
                                 @elseif ($transaction->transaction_status === 'cancelled')
                                     <span class="badge badge-error">Cancelled</span>
+                                @elseif (str_starts_with($transaction->current_state ?? '', 'returned_to_'))
+                                    <span class="badge badge-warning">Returned</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-sm text-gray-600">

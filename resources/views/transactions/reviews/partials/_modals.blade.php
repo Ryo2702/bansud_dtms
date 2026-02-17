@@ -252,3 +252,6 @@
         </x-slot>
     </form>
 </x-modal>
+
+{{-- Reminder Modal for sending reminders --}}
+<x-transactions.reminder-modal />

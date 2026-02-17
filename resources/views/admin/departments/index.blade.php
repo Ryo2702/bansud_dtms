@@ -104,15 +104,6 @@
                     class="input input-bordered" />
             </div>
 
-            {{-- Description Field --}}
-            <div class="form-control">
-                <label class="label">
-                    <span class="label-text font-medium">Description</span>
-                </label>
-                <textarea id="description" name="description" rows="3" placeholder="Enter department description"
-                    class="textarea textarea-bordered"></textarea>
-            </div>
-
             {{-- Logo Field --}}
             <div class="form-control">
                 <label class="label">
@@ -185,16 +176,6 @@
                 <input type="text" id="edit_name" name="title" required placeholder="e.g., Human Resources"
                     class="input input-bordered" />
             </div>
-
-            {{-- Description Field --}}
-            <div class="form-control">
-                <label class="label">
-                    <span class="label-text font-medium">Description</span>
-                </label>
-                <textarea id="edit_description" name="description" rows="3" placeholder="Enter department description"
-                    class="textarea textarea-bordered"></textarea>
-            </div>
-
             {{-- Logo Field --}}
             <div class="form-control">
                 <label class="label">

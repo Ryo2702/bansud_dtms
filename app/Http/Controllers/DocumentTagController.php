@@ -70,6 +70,8 @@ class DocumentTagController extends Controller
             'slug' => 'nullable|string|max:255|unique:document_tags,slug',
             'department_ids' => 'nullable|array',
             'department_ids.*' => 'exists:departments,id',
+            'departments' => 'nullable|array',
+            'departments.*' => 'exists:departments,id',
         ]);
 
         try {
@@ -84,28 +86,16 @@ class DocumentTagController extends Controller
                 $count++;
             }
 
-            // Determine if created by head or admin
-            $user = Auth::user();
-            $createdByHead = false;
-            $createdByAdmin = false;
-
-            if ($user && $user->hasRole('Admin')) {
-                $createdByAdmin = true;
-            } elseif ($user && $user->hasRole('Department Head')) {
-                $createdByHead = true;
-            }
-
             $documentTag = DocumentTag::create([
                 'name' => $request->input('name'),
                 'slug' => $slug,
-                'status' => $request->has('status') ? true : false,
-                'created_by_head' => $createdByHead,
-                'created_by_admin' => $createdByAdmin,
+                'status' => $request->input('status', false) ? 1 : 0,
             ]);
 
-            // Sync departments (many-to-many)
-            if ($request->has('department_ids')) {
-                $departmentIds = array_filter($request->input('department_ids', []));
+            // Sync departments (many-to-many) - support both parameter names
+            $departmentIds = $request->input('departments') ?? $request->input('department_ids', []);
+            if (!empty($departmentIds)) {
+                $departmentIds = array_filter($departmentIds);
                 $documentTag->departments()->sync($departmentIds);
             }
 
@@ -188,13 +178,15 @@ class DocumentTagController extends Controller
             'name' => 'required|string|max:255',
             'department_ids' => 'nullable|array',
             'department_ids.*' => 'exists:departments,id',
+            'departments' => 'nullable|array',
+            'departments.*' => 'exists:departments,id',
             'status' => 'boolean',
         ]);
 
         try {
             $data = [
                 'name' => $request->input('name'),
-                'status' => $request->boolean('status', true),
+                'status' => $request->input('status', true) ? 1 : 0,
             ];
 
             // Only update slug if name changed
@@ -211,8 +203,9 @@ class DocumentTagController extends Controller
 
             $documentTag->update($data);
 
-            // Sync departments (many-to-many)
-            $departmentIds = array_filter($request->input('department_ids', []));
+            // Sync departments (many-to-many) - support both parameter names
+            $departmentIds = $request->input('departments') ?? $request->input('department_ids', []);
+            $departmentIds = array_filter($departmentIds);
             $documentTag->departments()->sync($departmentIds);
 
             // Return JSON for AJAX/modal request
@@ -220,7 +213,7 @@ class DocumentTagController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Document tag updated successfully.',
-                    'data' => $documentTag->load('departments')
+                    'tag' => $documentTag->load('departments')
                 ]);
             }
 

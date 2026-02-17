@@ -172,15 +172,17 @@ class StatController extends Controller
                     $query->whereNull('roles.name')
                           ->orWhere('roles.name', '!=', 'Admin');
                 })
-                ->whereIn('transactions.transaction_status', ['completed', 'resubmitted', 'cancelled'])
                 ->groupBy('transactions.transaction_status')
                 ->orderByDesc('total')
                 ->get();
 
             $statusMap = [
+                'pending' => 'Pending',
+                'in_progress' => 'In Progress',
                 'completed' => 'Completed',
                 'resubmitted' => 'Resubmitted',
-                'cancelled' => 'Cancelled'
+                'cancelled' => 'Cancelled',
+                'returned' => 'Returned'
             ];
 
             $data = $rows->map(function ($r) use ($statusMap) {

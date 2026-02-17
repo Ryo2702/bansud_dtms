@@ -77,6 +77,8 @@ class TransactionRepository
                           $rq->whereIn('status', ['returned', 're_submit']);
                       });
                 }),
+            'returned' => $query->clone()
+                ->where('current_state', 'like', 'returned_to_%'),
             default => $query->clone()
                 ->where('transaction_status', '!=', 'completed'),
         };
@@ -135,6 +137,9 @@ class TransactionRepository
                 })
                 ->count(),
             'rejected' => $baseQuery->clone()
+                ->where('current_state', 'like', 'returned_to_%')
+                ->count(),
+            'returned' => $baseQuery->clone()
                 ->where('current_state', 'like', 'returned_to_%')
                 ->count(),
             'pending_receipt' => $baseQuery->clone()

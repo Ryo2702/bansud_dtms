@@ -39,6 +39,41 @@ class DepartmentController extends Controller
         return view('admin.departments.index', compact('departments', 'availableDocumentTags'));
     }
 
+    public function store(DepartmentRequest $request)
+    {
+        try {
+            $code = $this->generateCodeTitle($request->input('title'));
+
+            $data = [
+                'name' => $request->input('title'),
+                'code' => $code,
+                'status' => $request->has('status') ? 1 : 0
+            ];
+
+            if ($request->hasFile('logo')) {
+                $logoPath = $request->file('logo')->store('departments/logos', 'public');
+                $data['logo'] = $logoPath;
+            }
+
+            $department = Department::create($data);
+
+            // Attach document tags if provided
+            $tagIds = array_filter($request->input('document_tags', []));
+            if (!empty($tagIds)) {
+                $department->documentTags()->sync($tagIds);
+            }
+
+            return redirect()
+                ->route('admin.departments.index')
+                ->with('success', 'Department created successfully');
+        } catch (\Exception $e) {
+            Log::error('Department creation failed: ' . $e->getMessage());
+            return back()
+                ->withInput()
+                ->with('error', 'Department creation failed');
+        }
+    }
+
     public function edit($id)
     {
         $department = Department::findOrFail($id);
@@ -232,5 +267,27 @@ class DepartmentController extends Controller
             ->get(['id', 'name', 'slug']);
 
         return response()->json($tags);
+    }
+
+    /**
+     * Generate a department code from title
+     */
+    private function generateCodeTitle($title)
+    {
+        // Convert to uppercase and remove special characters
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $title));
+        
+        // Limit to 10 characters
+        $code = substr($code, 0, 10);
+        
+        // Ensure uniqueness
+        $baseCode = $code;
+        $counter = 1;
+        while (Department::where('code', $code)->exists()) {
+            $code = $baseCode . $counter;
+            $counter++;
+        }
+        
+        return $code;
     }
 }

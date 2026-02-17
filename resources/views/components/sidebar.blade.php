@@ -228,22 +228,6 @@
                         </a>
                     </li>
 
-
-                    <li class="px-3 pt-4 pb-2">
-                        <div class="section-header px-3 py-2 rounded-md">
-                            <span class="section-header-text text-xs font-bold uppercase tracking-wider">Team Management</span>
-                        </div>
-                    </li>
-
-                    <li class="mb-1">
-                        <a href="{{ route('staff.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'staff') ? 'active' : '' }} bg-white shadow-md">
-                            <i data-lucide="users-round" class="w-5 h-5"></i>
-                            <span>Staff Management</span>
-                        </a>
-                    </li>
-
-
                     <li class="px-3 pt-4 pb-2">
                         <div class="bg-dtms-accent/10 px-3 py-2 rounded-md border-l-4 border-dtms-accent">
                             <span class="text-dtms-primary text-xs font-bold uppercase tracking-wider">Reports & Analytics</span>

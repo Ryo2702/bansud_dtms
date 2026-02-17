@@ -174,6 +174,76 @@ class TransactionReviewerController extends Controller
 
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
 
+        // Returned reviews - reviewers who have returned transactions (status = 'returned' or 're_submit')
+        // Include cancelled transactions since they may have been cancelled after being returned
+        $returnedQueryBase = TransactionReviewer::with([
+            'transaction.workflow',
+            'transaction.creator',
+            'transaction.requester',
+            'transaction.requestedByStaff',
+            'transaction.department',
+            'transaction.originDepartment',
+            'department',
+            'receivedBy',
+            'previousReviewer',
+            'previousReviewer.department'
+        ])
+        ->whereIn('status', ['returned', 're_submit'])
+        ->whereHas('transaction', function($q) use ($user) {
+            // No transaction status filter - show all returned including cancelled
+            $q->where('id', '>', 0); // Just to ensure transaction exists
+        });
+
+        if (!$user->isAdmin()) {
+            $returnedQueryBase->forReviewer($user->id);
+        }
+
+        // Apply filters
+        if (!empty($filters->transactionCode)) {
+            $returnedQueryBase->whereHas('transaction', function ($q) use ($filters) {
+                $q->where('transaction_code', 'like', '%' . $filters->transactionCode . '%');
+            });
+        }
+
+        if (!empty($filters->transactionType)) {
+            $returnedQueryBase->whereHas('transaction.workflow.transactionType', function ($q) use ($filters) {
+                $q->where('name', 'like', '%' . $filters->transactionType . '%');
+            });
+        }
+
+        if (!empty($filters->workflowId)) {
+            $returnedQueryBase->whereHas('transaction', function ($q) use ($filters) {
+                $q->where('workflow_id', 'like', '%' . $filters->workflowId . '%');
+            });
+        }
+
+        // Get all returned reviews and keep only latest per transaction
+        $allReturnedReviews = $returnedQueryBase->get()
+            ->groupBy('transaction_id')
+            ->map(function($reviewers) {
+                return $reviewers->sortByDesc('reviewed_at')->first();
+            })
+            ->values();
+
+        // Apply sorting
+        $sortBy = $sorting->sortBy ?? 'created_at';
+        $sortOrder = $sorting->sortOrder ?? 'desc';
+        $allReturnedReviews = $allReturnedReviews->sortBy($sortBy, SORT_REGULAR, $sortOrder === 'desc')->values();
+        
+        $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($allReturnedReviews, $user);
+        
+        // Manually paginate
+        $currentPageReturned = LengthAwarePaginator::resolveCurrentPage();
+        $perPageReturned = 20;
+        $currentPageItemsReturned = $allReturnedReviews->slice(($currentPageReturned - 1) * $perPageReturned, $perPageReturned)->values();
+        $returnedReviews = new LengthAwarePaginator(
+            $currentPageItemsReturned,
+            $allReturnedReviews->count(),
+            $perPageReturned,
+            $currentPageReturned,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
+
         // All reviews
         $allQuery = $this->allReviewsQuery->get($user, $filters->toArray());
         $this->sortingQuery->apply($allQuery, $sorting->sortBy, $sorting->sortOrder);
@@ -212,6 +282,7 @@ class TransactionReviewerController extends Controller
 
         $stats = $statsDTO->toArray();
         $stats['resubmission'] = $resubmissionReviews->total();
+        $stats['returned'] = $returnedReviews->total();
 
         // Get default grace period from cache (used for UI thresholds)
         $defaultGracePeriod = cache('default_grace_period_minutes', 60);
@@ -221,6 +292,7 @@ class TransactionReviewerController extends Controller
             'reviewedByMe',
             'allReviews',
             'resubmissionReviews',
+            'returnedReviews',
             'stats',
             'tab',
             'defaultGracePeriod'

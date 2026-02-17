@@ -193,9 +193,12 @@
 
                 // Colors for status
                 const statusColors = {
+                    'Pending': '#F59E0B',
+                    'In Progress': '#3B82F6',
                     'Completed': '#10B981',
                     'Resubmitted': '#8B5CF6',
-                    'Cancelled': '#EF4444'
+                    'Cancelled': '#EF4444',
+                    'Returned': '#F97316'
                 };
                 const backgroundColors = labels.map(label => statusColors[label] || '#6B7280');
 

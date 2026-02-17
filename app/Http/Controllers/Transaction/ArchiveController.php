@@ -25,7 +25,8 @@ class ArchiveController extends Controller
             ->with(['workflow', 'assignStaff', 'department', 'originDepartment', 'creator'])
             ->where(function($q) {
                 $q->where('transaction_status', 'completed')
-                  ->orWhere('transaction_status', 'cancelled');
+                  ->orWhere('transaction_status', 'cancelled')
+                  ->orWhere('current_state', 'like', 'returned_to_%');
             });
         
         // For non-admin users, show only their department's transactions or transactions they created
@@ -41,7 +42,11 @@ class ArchiveController extends Controller
         
         // Filter by status
         if ($status !== 'all') {
-            $query->where('transaction_status', $status);
+            if ($status === 'returned') {
+                $query->where('current_state', 'like', 'returned_to_%');
+            } else {
+                $query->where('transaction_status', $status);
+            }
         }
         
         // Search functionality
@@ -94,6 +99,17 @@ class ArchiveController extends Controller
                     })
                     ->count(),
             'cancelled' => Transaction::where('transaction_status', 'cancelled')
+                    ->when($user->type !== 'Admin', function($q) use ($user) {
+                        $q->where(function($q2) use ($user) {
+                            $q2->where('department_id', $user->department_id)
+                               ->orWhere('created_by', $user->id)
+                               ->orWhereHas('reviewers', function($q3) use ($user) {
+                                   $q3->where('reviewer_id', $user->id);
+                               });
+                        });
+                    })
+                    ->count(),
+            'returned' => Transaction::where('current_state', 'like', 'returned_to_%')
                     ->when($user->type !== 'Admin', function($q) use ($user) {
                         $q->where(function($q2) use ($user) {
                             $q2->where('department_id', $user->department_id)

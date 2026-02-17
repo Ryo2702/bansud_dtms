@@ -30,15 +30,15 @@
 
     $showReminder = $isNotReceivedByOrigin || $isNotReceivedByReviewer || $isBeyondProcessing;
 
-    $reminderType = 'false';
-    $showOverdue = 'false';
+    $reminderType = false;
+    $showOverdue = false;
     if ($isNotReceivedByOrigin) {
-        $reminderType = "'origin'";
+        $reminderType = 'origin';
     } elseif ($isNotReceivedByReviewer) {
-        $reminderType = "'reviewer'";
+        $reminderType = 'reviewer';
     } elseif ($isOverdueAndReceived) {
-        $reminderType = 'false';
-        $showOverdue = 'true';
+        $reminderType = false;
+        $showOverdue = true;
     }
 @endphp
 
@@ -143,8 +143,8 @@
     {{-- Reminder button - Available for both admins and users --}}
     @if ($transaction->transaction_status !== 'cancelled' && $showReminder)
         <button type="button"
-                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue }}, {{ $reminderType }})"
-                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue === 'true' ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
+                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue ? 'true' : 'false' }}, {{ $reminderType ? "'" . $reminderType . "'" : 'false' }})"
+                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
                 title="Send Reminder">
             <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
             Reminder

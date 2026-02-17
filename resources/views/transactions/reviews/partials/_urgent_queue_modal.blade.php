@@ -5,11 +5,16 @@
         <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-red-200 overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-red-200 bg-red-50">
                 <div>
-                    <h2 id="urgentQueueTitle" class="text-xl font-bold text-red-800">Urgent Review Queue</h2>
+                    <h2 id="urgentQueueTitle" class="text-xl font-bold text-red-800">Reminder: Review Queue</h2>
                     <p class="text-sm text-red-700">Click a transaction to select it, then click REVIEW to proceed.</p>
                 </div>
-                <div class="text-sm font-semibold text-red-800">
-                    <span id="urgentQueueCount">0</span> urgent
+                <div class="flex items-center gap-4">
+                    <div class="text-sm font-semibold text-red-800">
+                        <span id="urgentQueueCount">0</span> urgent
+                    </div>
+                    <button id="closeUrgentQueueBtn" type="button" class="text-red-600 hover:text-red-800 transition-colors" aria-label="Close">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
                 </div>
             </div>
 

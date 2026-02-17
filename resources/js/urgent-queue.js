@@ -17,10 +17,56 @@
     const listElement = document.getElementById('urgentQueueList');
     const reviewButton = document.getElementById('urgentQueueReviewBtn');
     const countElement = document.getElementById('urgentQueueCount');
+    const closeButton = document.getElementById('closeUrgentQueueBtn');
 
     let isFetching = false;
     let queue = [];
     let selectedIndex = 0; // Track which transaction is selected
+
+    const STORAGE_KEY = 'urgentQueueSeenCodes';
+    const SHOWN_KEY = 'urgentQueueShownThisSession';
+
+    const getSeenCodes = () => {
+        try {
+            const stored = sessionStorage.getItem(STORAGE_KEY);
+            return stored ? JSON.parse(stored) : [];
+        } catch (e) {
+            return [];
+        }
+    };
+
+    const setSeenCodes = (codes) => {
+        try {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
+        } catch (e) {
+            console.error('Failed to save seen codes:', e);
+        }
+    };
+
+    const hasBeenShown = () => {
+        try {
+            return sessionStorage.getItem(SHOWN_KEY) === 'true';
+        } catch (e) {
+            return false;
+        }
+    };
+
+    const markAsShown = () => {
+        try {
+            sessionStorage.setItem(SHOWN_KEY, 'true');
+        } catch (e) {
+            console.error('Failed to mark as shown:', e);
+        }
+    };
+
+    const closeModal = () => {
+        modal.classList.add('hidden');
+        document.body.classList.remove('urgent-queue-active');
+    };
+
+    if (closeButton) {
+        closeButton.addEventListener('click', closeModal);
+    }
 
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -50,6 +96,21 @@
             document.body.classList.remove('urgent-queue-active');
             return;
         }
+
+        // Check if any transaction is approaching deadline but NOT overdue yet
+        const hasApproachingDeadline = queue.some(item => Number(item.remaining_minutes ?? 0) > 0);
+        
+        // Only show once per session, and only if there are approaching deadlines (not overdue)
+        const shouldShow = !hasBeenShown() && hasApproachingDeadline;
+        
+        if (!shouldShow) {
+            modal.classList.add('hidden');
+            document.body.classList.remove('urgent-queue-active');
+            return;
+        }
+        
+        // Mark that modal has been shown this session
+        markAsShown();
 
         countElement.textContent = queue.length.toString();
         listElement.innerHTML = queue

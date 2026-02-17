@@ -60,7 +60,18 @@ window.openReviewModal = function(transactionId, transactionCode) {
  * Open reminder modal
  */
 window.openReminderModal = function(transactionId, transactionCode, isOverdueAndReceived, isNotReceived) {
-    document.getElementById('reminderModalTransactionCode').textContent = transactionCode;
+    // Check if modal elements exist
+    const modalCodeElement = document.getElementById('reminderModalTransactionCode');
+    const reasonsElement = document.getElementById('reminderReasons');
+    const reminderModal = window['reminderModal'];
+
+    if (!modalCodeElement || !reasonsElement || !reminderModal) {
+        console.error('Reminder modal elements not found. Make sure <x-transactions.reminder-modal /> is included in the page.');
+        alert('Error: Reminder modal is not properly loaded. Please refresh the page and try again.');
+        return;
+    }
+
+    modalCodeElement.textContent = transactionCode;
 
     let reasonsHtml = '<div class="space-y-2">';
 
@@ -101,19 +112,21 @@ window.openReminderModal = function(transactionId, transactionCode, isOverdueAnd
     }
 
     reasonsHtml += '</div>';
-    document.getElementById('reminderReasons').innerHTML = reasonsHtml;
+    reasonsElement.innerHTML = reasonsHtml;
 
-    window['reminderModal'].showModal();
+    reminderModal.showModal();
 
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
     }
 
     const form = document.getElementById('reminderForm');
-    form.onsubmit = function(e) {
-        e.preventDefault();
-        sendReminder(transactionId, transactionCode);
-    };
+    if (form) {
+        form.onsubmit = function(e) {
+            e.preventDefault();
+            sendReminder(transactionId, transactionCode);
+        };
+    }
 };
 
 /**
@@ -174,6 +187,12 @@ function sendReminder(transactionId, transactionCode) {
                 fetchUnreadCount();
                 setTimeout(() => fetchUnreadCount(), 2000);
                 setTimeout(() => fetchUnreadCount(), 5000);
+            }
+
+            // Also trigger message count update for the recipient
+            if (typeof window.fetchMessageCount === 'function') {
+                setTimeout(() => window.fetchMessageCount(), 1000);
+                setTimeout(() => window.fetchMessageCount(), 3000);
             }
         } else {
             showReminderToast('Failed to Send Reminder', data.message || 'An error occurred while sending the reminder', 'error');

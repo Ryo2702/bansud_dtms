@@ -5,8 +5,8 @@
                 <i data-lucide="bell" class="w-10 h-10 text-yellow-600"></i>
             </div>
             <div>
-                <h4 class="text-sm font-semibold text-yellow-900">Send Overdue Reminder</h4>
-                <p class="text-sm text-yellow-700 mt-1">Send a reminder to the current reviewer about this overdue transaction.</p>
+                <h4 class="text-sm font-semibold text-yellow-900">Send Reminder</h4>
+                <p class="text-sm text-yellow-700 mt-1">Send a reminder notification about this transaction.</p>
             </div>
         </div>
 
@@ -17,15 +17,8 @@
             </div>
         </div>
 
-        <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded">
-            <div class="flex items-start">
-                <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 mt-0.5 mr-3 flex-shrink-0"></i>
-                <div class="text-sm text-red-700">
-                    <p class="font-medium mb-1">Transaction is Overdue</p>
-                    <p>This transaction has exceeded its processing time. A reminder notification will be sent to the current reviewer to expedite processing.</p>
-                </div>
-            </div>
-        </div>
+        {{-- Dynamic reminder reasons will be inserted here by JavaScript --}}
+        <div id="reminderReasons"></div>
     </div>
 
     <x-slot name="actions">
