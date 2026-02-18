@@ -60,7 +60,8 @@ class TransactionRepository
                       ->orWhere('current_state', 'not like', 'returned_to_%');
                 }),
             'completed' => $query->clone()
-                ->where('transaction_status', 'completed'),
+                ->where('transaction_status', 'completed')
+                ->where('receiving_status', 'received'),
             'pending_receipt' => $query->clone()
                 ->where('transaction_status', 'completed')
                 ->where('receiving_status', 'pending')
@@ -152,6 +153,7 @@ class TransactionRepository
                 ->count(),
             'completed' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')
+                ->where('receiving_status', 'received')
                 ->count(),
             'cancelled' => $baseQuery->clone()
                 ->where('transaction_status', 'cancelled')

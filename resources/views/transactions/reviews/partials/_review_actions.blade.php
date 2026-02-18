@@ -100,7 +100,8 @@
                             ->where('id', '!=', $reviewer->id) // Exclude current reviewer
                             ->with(['reviewer', 'department'])
                             ->orderBy('created_at', 'desc')
-                            ->get();
+                            ->get()
+                            ->unique('department_id'); // Deduplicate: one entry per department (most recent kept)
                     @endphp
                     
                     @php
@@ -125,8 +126,7 @@
                                     <option value="{{ $targetReviewer->id }}" 
                                         data-revision="{{ $targetReviewer->revision_number }}"
                                         data-department="{{ $targetReviewer->department->name }}">
-                                        {{ $targetReviewer->reviewer->name }} - {{ $targetReviewer->department->name }} 
-                                        (Rev. #{{ $targetReviewer->revision_number }})
+                                        {{ $targetReviewer->reviewer->name }} - {{ $targetReviewer->department->name }}
                                     </option>
                                 @endforeach
                             </optgroup>

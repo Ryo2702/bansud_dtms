@@ -232,15 +232,33 @@ function initializeReturnForm() {
         const selectedOption = targetReviewerSelect.options[targetReviewerSelect.selectedIndex];
         const targetDepartment = selectedOption.dataset.department;
         const targetRevision = selectedOption.dataset.revision;
-        
-        const confirmMessage = `Are you sure you want to RETURN this transaction to ${targetDepartment} (Revision #${targetRevision})?\n\nThe selected reviewer will be notified and must receive and process it again.`;
 
-        if (confirm(confirmMessage)) {
-            console.log('User confirmed, submitting form...');
-            isConfirmed = true;
-            returnForm.submit();
-        } else {
-            console.log('User cancelled');
+        // Show modal confirmation
+        const modal = document.getElementById('returnConfirmModal');
+        const targetEl = document.getElementById('returnConfirmTarget');
+        const confirmBtn = document.getElementById('returnConfirmBtn');
+
+        if (modal && targetEl && confirmBtn) {
+            targetEl.textContent = `${targetDepartment} (Revision #${targetRevision})`;
+
+            // Remove previous listener by cloning
+            const newConfirmBtn = confirmBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+            newConfirmBtn.addEventListener('click', function() {
+                console.log('User confirmed via modal, submitting form...');
+                isConfirmed = true;
+                window['returnConfirmModal'].close();
+                returnForm.submit();
+            });
+
+            window['returnConfirmModal'].showModal();
+
+            setTimeout(() => {
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            }, 100);
         }
     });
 }
@@ -309,9 +327,33 @@ function initializeApproveFormConfirmation() {
         const actionTypeSelect = approveForm.querySelector('select[name="approve_type"]');
         if (actionTypeSelect) {
             const actionType = actionTypeSelect.selectedOptions[0].text;
-            if (confirm(`Are you sure you want to ${actionType.split(' - ')[0]}? This action cannot be undone.`)) {
-                isConfirmed = true;
-                approveForm.submit();
+            const actionLabel = actionType.split(' - ')[0];
+
+            // Show modal confirmation
+            const modal = document.getElementById('approveConfirmModal');
+            const actionTypeEl = document.getElementById('approveConfirmActionType');
+            const confirmBtn = document.getElementById('approveConfirmBtn');
+
+            if (modal && actionTypeEl && confirmBtn) {
+                actionTypeEl.textContent = actionLabel;
+
+                // Remove previous listener by cloning
+                const newConfirmBtn = confirmBtn.cloneNode(true);
+                confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+                newConfirmBtn.addEventListener('click', function() {
+                    isConfirmed = true;
+                    window['approveConfirmModal'].close();
+                    approveForm.submit();
+                });
+
+                window['approveConfirmModal'].showModal();
+
+                setTimeout(() => {
+                    if (typeof lucide !== 'undefined') {
+                        lucide.createIcons();
+                    }
+                }, 100);
             }
         }
     });

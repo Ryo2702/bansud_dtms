@@ -8,12 +8,11 @@
                 <nav class="text-sm breadcrumbs mb-2">
                     <ul>
                         <li><a href="{{ route('admin.workflows.index') }}" class="text-primary">Workflows</a></li>
-                        <li>Configure</li>
+                        <li>Edit</li>
                     </ul>
                 </nav>
                 <h1 class="text-2xl font-bold text-gray-900">Edit Workflow: <span
-                        class="text-primary">{{ $workflow->id }}</span></h1>
-                <p class="text-gray-600 mt-1">{{ $workflow->transaction_name }}</p>
+                        class="text-primary">{{ $workflow->transactionType->name ?? $workflow->transaction_name }}</span></h1>
             </div>
         </div>
 
@@ -72,27 +71,48 @@
                     @csrf
                     @method('PUT')
 
-                    {{-- Transaction Name --}}
+                    {{-- Transaction Type --}}
                     <div class="form-control mb-6">
                         <label class="label">
                             <span class="label-text font-medium">Transaction Type</span>
                             <span class="label-text-alt text-error">*</span>
                         </label>
-                        <select name="transaction_type_id" required
-                            class="select select-bordered @error('transaction_type_id') select-error @enderror">
+
+                        <select name="transaction_type_id" id="transactionTypeSelect" required
+                                class="select select-bordered @error('transaction_type_id') select-error @enderror">
                             <option value="">Select transaction type...</option>
-                            @foreach ($transactionTypes as $type)
-                                <option value="{{ $type->id }}"
-                                    {{ old('transaction_type_id', $workflow->transaction_type_id) == $type->id ? 'selected' : '' }}>
+                            @foreach($transactionTypes as $type)
+                                <option value="{{ $type->id }}" {{ old('transaction_type_id', $workflow->transaction_type_id) == $type->id ? 'selected' : '' }}>
                                     {{ $type->name }}
                                 </option>
                             @endforeach
+                            <option value="other" {{ old('transaction_type_id') == 'other' ? 'selected' : '' }}>Other - Specify</option>
                         </select>
+
                         @error('transaction_type_id')
                             <label class="label">
                                 <span class="label-text-alt text-error">{{ $message }}</span>
                             </label>
                         @enderror
+
+                        {{-- Custom Transaction Type Input --}}
+                        <div id="customTransactionTypeContainer" class="mt-3" style="display: none;">
+                            <label class="label">
+                                <span class="label-text font-medium">Specify Transaction Type</span>
+                                <span class="label-text-alt text-error">*</span>
+                            </label>
+                            <input type="text"
+                                   name="custom_transaction_type"
+                                   id="customTransactionTypeInput"
+                                   class="input input-bordered @error('custom_transaction_type') input-error @enderror"
+                                   placeholder="Enter transaction type name..."
+                                   value="{{ old('custom_transaction_type') }}">
+                            @error('custom_transaction_type')
+                                <label class="label">
+                                    <span class="label-text-alt text-error">{{ $message }}</span>
+                                </label>
+                            @enderror
+                        </div>
                     </div>
 
                     {{-- Description --}}
@@ -102,62 +122,6 @@
                             <span class="label-text-alt text-gray-400">Optional</span>
                         </label>
                         <textarea name="description" class="textarea textarea-bordered" rows="2" placeholder="Describe this workflow...">{{ old('description', $workflow->description) }}</textarea>
-                    </div>
-
-                    {{-- Time Calculation Settings --}}
-                    <div class="mb-6 p-4 bg-purple-50 rounded-lg border border-purple-200">
-                        <div class="flex items-center gap-2 mb-3">
-                            <i data-lucide="clock" class="w-4 h-4 text-purple-600"></i>
-                            <h4 class="text-sm font-semibold text-gray-900">Time Calculation Method</h4>
-                        </div>
-
-                        <div class="form-control">
-                            <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="office_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', $workflow->time_calculation_method ?? 'office_days') == 'office_days' ? 'checked' : '' }} id="officeDaysRadio">
-                                <div>
-                                    <span class="label-text font-medium">Office Days</span>
-                                    <p class="text-xs text-gray-500">Exclude weekends and holidays</p>
-                                </div>
-                            </label>
-                        </div>
-
-                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method', $workflow->time_calculation_method) == 'office_days' ? '' : 'hidden' }}">
-                            <div class="grid grid-cols-2 gap-3">
-                                <div class="form-control">
-                                    <label class="label">
-                                        <span class="label-text-alt">Business Hours Start</span>
-                                    </label>
-                                    <input type="time" name="business_hours_start" value="{{ old('business_hours_start', $workflow->business_hours_start ? $workflow->business_hours_start->format('H:i') : '08:00') }}" class="input input-sm input-bordered">
-                                </div>
-                                <div class="form-control">
-                                    <label class="label">
-                                        <span class="label-text-alt">Business Hours End</span>
-                                    </label>
-                                    <input type="time" name="business_hours_end" value="{{ old('business_hours_end', $workflow->business_hours_end ? $workflow->business_hours_end->format('H:i') : '17:00') }}" class="input input-sm input-bordered">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Step Skipping Configuration --}}
-                    <div class="mb-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="zap" class="w-4 h-4 text-yellow-600"></i>
-                                <h4 class="text-sm font-semibold text-gray-900">Step Skipping</h4>
-                            </div>
-                            <label class="label cursor-pointer gap-2">
-                                <input type="checkbox" name="allow_step_skipping" value="1" class="toggle toggle-sm toggle-warning" {{ old('allow_step_skipping', $workflow->allow_step_skipping) ? 'checked' : '' }} id="allowStepSkipping">
-                            </label>
-                        </div>
-                        <p class="text-xs text-gray-500 mb-3">Allow certain steps to be skipped under specific conditions</p>
-
-                        <div id="skippingOptions" class="{{ old('allow_step_skipping', $workflow->allow_step_skipping) ? '' : 'hidden' }}">
-                            <div class="alert alert-warning alert-sm">
-                                <i data-lucide="info" class="w-4 h-4"></i>
-                                <span class="text-xs">Configure skippable steps after adding workflow steps below</span>
-                            </div>
-                        </div>
                     </div>
 
                     {{-- Return to Previous Step Configuration --}}
@@ -191,35 +155,38 @@
                         <div class="flex items-center justify-between mb-3">
                             <div>
                                 <h4 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                                     </svg>
                                     Origin Departments
                                 </h4>
-                                <p class="text-xs text-gray-500 mt-1">Select departments where this transaction can
-                                    originate. The workflow will be visible to all selected departments.</p>
+                                <p class="text-xs text-gray-500 mt-1">Select departments where this transaction can originate. The workflow will be visible to all selected departments.</p>
                             </div>
                             <span id="originDeptCount" class="badge badge-info badge-sm">0 selected</span>
                         </div>
 
+                        <div class="mb-2">
+                            <label class="flex items-center gap-2 p-2 bg-blue-100 rounded border border-blue-300 hover:border-blue-500 transition-colors cursor-pointer">
+                                <input type="checkbox" id="selectAllOriginDepts" class="checkbox checkbox-sm checkbox-info">
+                                <span class="text-sm font-medium text-blue-900">Select All</span>
+                            </label>
+                        </div>
+
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
-                            @foreach ($departments as $department)
-                                <label
-                                    class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
-                                    <input type="checkbox" name="origin_departments[]" value="{{ $department->id }}"
-                                        class="checkbox checkbox-sm checkbox-info origin-dept-checkbox"
-                                        {{ in_array($department->id, old('origin_departments', $originDepartmentIds ?? [])) ? 'checked' : '' }}>
-                                    <span class="text-sm truncate"
-                                        title="{{ $department->name }}">{{ $department->name }}</span>
+                            @foreach($departments as $department)
+                                <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
+                                    <input type="checkbox"
+                                           name="origin_departments[]"
+                                           value="{{ $department->id }}"
+                                           class="checkbox checkbox-sm checkbox-info origin-dept-checkbox"
+                                           {{ in_array($department->id, old('origin_departments', $originDepartmentIds ?? [])) ? 'checked' : '' }}>
+                                    <span class="text-sm truncate" title="{{ $department->name }}">{{ $department->name }}</span>
                                 </label>
                             @endforeach
                         </div>
 
                         {{-- Selected Origin Departments Summary --}}
-                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-blue-200"
-                            style="display: none;">
+                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-blue-200" style="display: none;">
                             <h5 class="text-xs font-medium text-gray-600 mb-1">Selected Origin Departments:</h5>
                             <div id="originDeptList" class="flex flex-wrap gap-1">
                                 {{-- Populated by JS --}}
@@ -231,7 +198,7 @@
                     <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
                         <div class="flex items-center justify-between">
                             <div>
-                                <h4 class="text-sm font-semibold text-gray-900">Workflow Complexity</h4>
+                                <h4 class="text-sm font-semibold text-gray-900">Workflow Classification</h4>
                                 <p class="text-xs text-gray-500 mt-1">Auto-calculated based on total processing time</p>
                             </div>
                             <div class="flex items-center gap-3">
@@ -247,7 +214,15 @@
                     </div>
 
                     {{-- Workflow Steps Section --}}
-                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Workflow Steps</h3>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold text-gray-900">Workflow Steps</h3>
+                        <button type="button" onclick="openAttachmentModal()" class="btn btn-sm btn-outline btn-secondary">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                            </svg>
+                            Manage Attachments
+                        </button>
+                    </div>
                     <p class="text-sm text-gray-500 mb-4">Define the sequence of departments for document approval. The
                         order determines the routing flow.</p>
 
@@ -266,106 +241,11 @@
                         Add Step
                     </button>
 
-                    {{-- Document Tags Section --}}
-                    <div class="mt-6 pt-6 border-t border-gray-200">
-                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Document Tags</h3>
-                        <p class="text-sm text-gray-500 mb-4">Select document tags required for this workflow.</p>
-
-                        <div id="documentTagsContainer" class="space-y-4">
-                            @if ($documentTags->count() > 0)
-                                <div class="border rounded-lg p-4 bg-gray-50">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <h4 class="font-medium text-gray-900 flex items-center gap-2">
-                                            <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor"
-                                                viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                            </svg>
-                                            Available Document Tags
-                                        </h4>
-                                        <span class="badge badge-ghost badge-sm">{{ $documentTags->count() }} tags</span>
-                                    </div>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        @foreach ($documentTags as $tag)
-                                            @php
-                                                $isSelected = $selectedTags->contains('id', $tag->id);
-                                                $isRequired =
-                                                    $selectedTags->where('id', $tag->id)->first()['is_required'] ??
-                                                    false;
-                                            @endphp
-                                            <div
-                                                class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-primary transition-colors">
-                                                <label class="flex items-center gap-2 cursor-pointer flex-1">
-                                                    <input type="checkbox" name="document_tags[{{ $loop->index }}][id]"
-                                                        value="{{ $tag->id }}"
-                                                        class="checkbox checkbox-sm checkbox-primary document-tag-checkbox"
-                                                        data-tag-id="{{ $tag->id }}"
-                                                        data-department-ids="{{ $tag->departments->pluck('id')->join(',') }}"
-                                                        {{ $isSelected ? 'checked' : '' }}>
-                                                    <div>
-                                                        <span class="text-sm">{{ $tag->name }}</span>
-                                                        @if ($tag->departments->count() > 0)
-                                                            <div class="flex flex-wrap gap-1 mt-1">
-                                                                @foreach ($tag->departments->take(2) as $dept)
-                                                                    <span
-                                                                        class="badge badge-ghost badge-xs">{{ $dept->name }}</span>
-                                                                @endforeach
-                                                                @if ($tag->departments->count() > 2)
-                                                                    <span
-                                                                        class="badge badge-ghost badge-xs">+{{ $tag->departments->count() - 2 }}</span>
-                                                                @endif
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </label>
-                                                <label class="flex items-center gap-1 cursor-pointer"
-                                                    title="Mark as required">
-                                                    <input type="checkbox"
-                                                        name="document_tags[{{ $loop->index }}][is_required]"
-                                                        value="1"
-                                                        class="checkbox checkbox-xs checkbox-warning required-checkbox"
-                                                        data-tag-id="{{ $tag->id }}"
-                                                        {{ $isSelected ? '' : 'disabled' }}
-                                                        {{ $isRequired ? 'checked' : '' }}>
-                                                    <span class="text-xs text-gray-500">Required</span>
-                                                </label>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @else
-                                <div class="text-center py-6 text-gray-500">
-                                    <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                    </svg>
-                                    <p>No document tags available.</p>
-                                    <a href="{{ route('admin.document-tags.index') }}"
-                                        class="btn btn-sm btn-primary mt-2">
-                                        Manage Document Tags
-                                    </a>
-                                </div>
-                            @endif
-                        </div>
-
-                        {{-- Selected Tags Summary --}}
-                        <div id="selectedTagsSummary" class="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20"
-                            style="{{ $selectedTags->count() > 0 ? '' : 'display: none;' }}">
-                            <h5 class="text-sm font-medium text-gray-700 mb-2">Selected Tags:</h5>
-                            <div id="selectedTagsList" class="flex flex-wrap gap-2">
-                                {{-- Populated by JS --}}
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="flex justify-end gap-3 pt-6 border-t border-gray-200 mt-6">
                         <a href="{{ route('admin.workflows.index') }}" class="btn btn-ghost">Cancel</a>
                         <button type="submit" class="btn btn-primary" id="saveBtn">
                             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M5 13l4 4L19 7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Save Workflow
                         </button>
@@ -395,7 +275,7 @@
 
                 {{-- Difficulty Legend --}}
                 <div class="mt-6 p-4 bg-gray-50 rounded-lg">
-                    <h4 class="text-sm font-medium text-gray-700 mb-3">Complexity Level Guide</h4>
+                    <h4 class="text-sm font-medium text-gray-700 mb-3">Classification Guide</h4>
                     <div class="space-y-2">
                         <div class="flex items-center gap-3">
                             <span class="badge badge-success">Simple</span>
@@ -411,28 +291,58 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Connected Departments via Tags --}}
+                <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+                    <h4 class="text-sm font-medium text-gray-700 mb-3">Connected Departments</h4>
+                    <p class="text-xs text-gray-500 mb-2">Departments linked through selected document attachments</p>
+                    <div id="connectedDepartments" class="space-y-2">
+                        <span class="text-gray-400 text-sm">Select document attachments to see connected departments</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
+    {{-- Document Attachment Modal - Reusable Component --}}
+    <x-document-attachment-modal :departments="$departments" modalId="attachmentModal" />
+
     @push('scripts')
+        {{-- Include reusable document attachment scripts --}}
+        @include('partials.document-attachment-scripts', ['documentTags' => $documentTags])
+
         <script>
             const departments = @json($departments);
-            const documentTags = @json($documentTags);
-            const selectedTagsData = @json($selectedTags);
+            let documentAttachments = @json($documentTags);
             const currentConfig = @json($currentConfig);
             let stepIndex = 0;
 
-            // Update step tag count
-            function updateStepTagCount(stepIndex) {
-                const checkboxes = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]:checked`);
-                const countElement = document.querySelector(`.step-tag-count[data-step-index="${stepIndex}"]`);
+            // Listen for document attachment events
+            window.addEventListener('documentAttachmentsCreated', function(e) {
+                documentAttachments = window.documentAttachments;
+                refreshAllStepAttachments();
+            });
+
+            window.addEventListener('documentAttachmentUpdated', function(e) {
+                documentAttachments = window.documentAttachments;
+                refreshAllStepAttachments();
+            });
+
+            // Debug: Check if documentAttachments is loaded
+            console.log('🔍 INITIAL CHECK - documentAttachments loaded from server:', documentAttachments);
+            console.log('🔍 documentAttachments is array?', Array.isArray(documentAttachments));
+            console.log('🔍 documentAttachments length:', documentAttachments.length);
+
+            // Update step attachment count
+            function updateStepAttachmentCount(stepIndex) {
+                const checkboxes = document.querySelectorAll(`.step-attachment-checkbox[data-step-index="${stepIndex}"]:checked`);
+                const countElement = document.querySelector(`.step-attachment-count[data-step-index="${stepIndex}"]`);
                 if (countElement) {
-                    countElement.textContent = `${checkboxes.length} tag${checkboxes.length !== 1 ? 's' : ''} selected`;
+                    countElement.textContent = `${checkboxes.length} attachment${checkboxes.length !== 1 ? 's' : ''} selected`;
                 }
             }
 
-            // Toggle collapse for document tags
+            // Toggle collapse for document attachments
             function toggleCollapse(index) {
                 const content = document.querySelector(`.collapse-content-${index}`);
                 const chevron = document.querySelector(`.chevron-icon-${index}`);
@@ -443,42 +353,41 @@
                 }
             }
 
-            // Update connected departments based on all selected tags from all steps
+            // Update connected departments based on all selected attachments from all steps
             function updateConnectedDepartments() {
-                const selectedCheckboxes = document.querySelectorAll('.step-tag-checkbox:checked');
+                const selectedCheckboxes = document.querySelectorAll('.step-attachment-checkbox:checked');
                 const container = document.getElementById('connectedDepartments');
 
-                if (!container || selectedCheckboxes.length === 0) {
-                    if (container) container.innerHTML =
-                        '<span class="text-gray-400 text-sm">Select document tags to see connected departments</span>';
+                if (selectedCheckboxes.length === 0) {
+                    container.innerHTML = '<span class="text-gray-400 text-sm">Select document attachments to see connected departments</span>';
                     return;
                 }
 
-                const departmentTagMap = new Map();
+                const departmentAttachmentMap = new Map(); // Map of department ID to {dept, steps: Set, attachments: Set}
 
                 selectedCheckboxes.forEach(checkbox => {
-                    const tagId = checkbox.dataset.tagId;
+                    const attachmentId = checkbox.dataset.attachmentId;
                     const stepIndex = checkbox.dataset.stepIndex;
-                    const tag = documentTags.find(t => t.id == tagId);
+                    const attachment = documentAttachments.find(t => t.id == attachmentId);
 
-                    if (tag && tag.departments && tag.departments.length > 0) {
-                        tag.departments.forEach(dept => {
-                            if (!departmentTagMap.has(dept.id)) {
-                                departmentTagMap.set(dept.id, {
+                    if (attachment && attachment.departments && attachment.departments.length > 0) {
+                        attachment.departments.forEach(dept => {
+                            if (!departmentAttachmentMap.has(dept.id)) {
+                                departmentAttachmentMap.set(dept.id, {
                                     dept: dept,
                                     steps: new Set(),
-                                    tags: new Set()
+                                    attachments: new Set()
                                 });
                             }
-                            const info = departmentTagMap.get(dept.id);
+                            const info = departmentAttachmentMap.get(dept.id);
                             info.steps.add(parseInt(stepIndex) + 1);
-                            info.tags.add(tag.name);
+                            info.attachments.add(attachment.name);
                         });
                     }
                 });
 
                 let html = '';
-                departmentTagMap.forEach((info, deptId) => {
+                departmentAttachmentMap.forEach((info, deptId) => {
                     const stepsArray = Array.from(info.steps).sort((a, b) => a - b);
                     const stepsText = stepsArray.map(s => `Step ${s}`).join(', ');
 
@@ -486,7 +395,7 @@
                         <div class="p-2 bg-white rounded border border-gray-200">
                             <div class="flex items-center justify-between">
                                 <span class="text-sm font-medium">${info.dept.name}</span>
-                                <span class="badge badge-sm badge-ghost">${info.tags.size} tag${info.tags.size !== 1 ? 's' : ''}</span>
+                                <span class="badge badge-sm badge-ghost">${info.attachments.size} attachment${info.attachments.size !== 1 ? 's' : ''}</span>
                             </div>
                             <span class="text-xs text-gray-500">${stepsText}</span>
                         </div>
@@ -496,104 +405,39 @@
                 container.innerHTML = html || '<span class="text-gray-400 text-sm">No departments connected</span>';
             }
 
-            // Document Tags functionality
-            function initDocumentTags() {
-                document.querySelectorAll('.document-tag-checkbox').forEach(checkbox => {
-                    checkbox.addEventListener('change', function() {
-                        const tagId = this.dataset.tagId;
-                        const requiredCheckbox = document.querySelector(
-                            `.required-checkbox[data-tag-id="${tagId}"]`);
-
-                        if (requiredCheckbox) {
-                            requiredCheckbox.disabled = !this.checked;
-                            if (!this.checked) {
-                                requiredCheckbox.checked = false;
-                            }
-                        }
-
-                        updateSelectedTagsSummary();
-                    });
-                });
-
-                // Initialize summary on page load
-                updateSelectedTagsSummary();
-            }
-
-            function updateSelectedTagsSummary() {
-                const selectedCheckboxes = document.querySelectorAll('.document-tag-checkbox:checked');
-                const summary = document.getElementById('selectedTagsSummary');
-                const list = document.getElementById('selectedTagsList');
-
-                if (selectedCheckboxes.length === 0) {
-                    summary.style.display = 'none';
-                    return;
-                }
-
-                summary.style.display = 'block';
-                list.innerHTML = '';
-
-                selectedCheckboxes.forEach(checkbox => {
-                    const tagId = checkbox.dataset.tagId;
-                    const tag = documentTags.find(t => t.id == tagId);
-                    const isRequired = document.querySelector(`.required-checkbox[data-tag-id="${tagId}"]`)?.checked;
-
-                    if (tag) {
-                        const badge = document.createElement('span');
-                        badge.className = `badge ${isRequired ? 'badge-warning' : 'badge-primary'} gap-1`;
-                        badge.innerHTML = `
-                            ${tag.name}
-                            ${isRequired ? '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>' : ''}
-                            <button type="button" class="hover:text-error" onclick="removeTag(${tagId})">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                </svg>
-                            </button>
-                        `;
-                        list.appendChild(badge);
-                    }
-                });
-            }
-
-            function removeTag(tagId) {
-                const checkbox = document.querySelector(`.document-tag-checkbox[data-tag-id="${tagId}"]`);
-                if (checkbox) {
-                    checkbox.checked = false;
-                    checkbox.dispatchEvent(new Event('change'));
-                }
-            }
-
             function createStepHtml(index, departmentId = '', processTime = '00:00:30:00',
-                notes = '', selectedTags = []) {
+                notes = '', selectedAttachments = []) {
                 const deptOptions = departments.map(d =>
                     `<option value="${d.id}" ${departmentId == d.id ? 'selected' : ''}>${d.name}</option>`
                 ).join('');
 
-                // Generate document tags checkboxes
-                let tagsHtml = '';
-                if (documentTags && documentTags.length > 0) {
-                    const tagCheckboxes = documentTags.map(tag => {
-                        const isChecked = selectedTags.includes(tag.id);
-                        const deptBadges = tag.departments && tag.departments.length > 0 ?
-                            tag.departments.slice(0, 2).map(d =>
-                                `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">${d.name}</span>`
-                                ).join('') +
-                            (tag.departments.length > 2 ?
-                                `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">+${tag.departments.length - 2}</span>` :
-                                '') :
-                            '';
+                // Generate document attachments checkboxes
+                console.log('🏗️ Creating step HTML - documentAttachments:', documentAttachments);
+                console.log('🏗️ documentAttachments.length:', documentAttachments.length);
+                console.log('🏗️ typeof documentAttachments:', typeof documentAttachments);
+
+                let attachmentsHtml = '';
+                if (documentAttachments && documentAttachments.length > 0) {
+                    console.log('✅ Generating attachments HTML for', documentAttachments.length, 'attachments');
+                    const attachmentCheckboxes = documentAttachments.map(attachment => {
+                        const isChecked = selectedAttachments.includes(attachment.id);
+                        const deptBadges = attachment.departments && attachment.departments.length > 0
+                            ? attachment.departments.slice(0, 2).map(d => `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">${d.name}</span>`).join('') +
+                              (attachment.departments.length > 2 ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">+${attachment.departments.length - 2}</span>` : '')
+                            : '';
 
                         return `
                             <div class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors">
                                 <label class="flex items-center gap-2 cursor-pointer flex-1">
                                     <input type="checkbox"
                                            name="steps[${index}][document_tags][]"
-                                           value="${tag.id}"
-                                           class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 step-tag-checkbox"
+                                           value="${attachment.id}"
+                                           class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 step-attachment-checkbox"
                                            data-step-index="${index}"
-                                           data-tag-id="${tag.id}"
+                                           data-attachment-id="${attachment.id}"
                                            ${isChecked ? 'checked' : ''}>
                                     <div class="flex-1">
-                                        <span class="text-sm text-gray-900">${tag.name}</span>
+                                        <span class="text-sm text-gray-900">${attachment.name}</span>
                                         ${deptBadges ? `<div class="flex flex-wrap gap-1 mt-1">${deptBadges}</div>` : ''}
                                     </div>
                                 </label>
@@ -601,7 +445,7 @@
                         `;
                     }).join('');
 
-                    tagsHtml = `
+                    attachmentsHtml = `
                         <div class="mt-3 bg-gray-100 rounded-lg border border-gray-200">
                             <button type="button"
                                     class="w-full px-4 py-3 text-sm font-medium flex items-center justify-between cursor-pointer hover:bg-gray-200 transition-colors rounded-t-lg"
@@ -610,10 +454,10 @@
                                     <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                                     </svg>
-                                    <span>Required Document Tags</span>
+                                    <span>Required Document Attachments</span>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-xs text-gray-500 step-tag-count" data-step-index="${index}">0 tags selected</span>
+                                    <span class="text-xs text-gray-500 step-attachment-count" data-step-index="${index}">0 attachments selected</span>
                                     <svg class="w-5 h-5 text-gray-600 transform transition-transform duration-200 chevron-icon-${index}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                     </svg>
@@ -622,29 +466,32 @@
                             <div class="hidden px-4 pb-4 pt-2 collapse-content-${index}">
                                 <div class="flex items-center justify-end mb-2">
                                     <label class="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 select-all-tags" data-step-index="${index}">
+                                        <input type="checkbox" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 select-all-attachments" data-step-index="${index}">
                                         <span class="text-xs text-gray-600">Select All</span>
                                     </label>
                                 </div>
                                 <div class="max-h-48 overflow-y-auto space-y-1">
-                                    ${tagCheckboxes}
+                                    ${attachmentCheckboxes}
                                 </div>
                             </div>
                         </div>
                     `;
                 } else {
-                    tagsHtml = `
+                    console.log('⚠️ No document attachments - showing empty state');
+                    attachmentsHtml = `
                         <div class="mt-3 p-4 bg-gray-100 rounded-lg border border-gray-300">
                             <div class="text-center py-4">
                                 <svg class="w-10 h-10 mx-auto mb-2 text-gray-400 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                                 </svg>
-                                <p class="text-sm text-gray-500 mb-2">No document tags available</p>
-                                <p class="text-xs text-gray-400">Create document tags first to assign them to workflow steps</p>
+                                <p class="text-sm text-gray-500 mb-2">No document attachments available</p>
+                                <p class="text-xs text-gray-400">Create document attachments first to assign them to workflow steps</p>
                             </div>
                         </div>
                     `;
                 }
+
+                console.log('📦 attachmentsHtml generated, length:', attachmentsHtml.length);
 
                 return `
                     <div class="step-item border rounded-lg p-4 bg-gray-50" data-index="${index}">
@@ -725,7 +572,7 @@
                                       placeholder="e.g., Review budget allocation and verify fund availability...">${notes}</textarea>
                         </div>
 
-                        ${tagsHtml}
+                        ${attachmentsHtml}
                     </div>
                 `;
             }
@@ -801,46 +648,14 @@
                 }
             }
 
-            // Update step count and suggest difficulty
-            function updateStepCount() {
-                const count = document.querySelectorAll('.step-item').length;
-                document.getElementById('stepCount').textContent = count;
-
-                // Update badge color based on count
-                const badge = document.getElementById('stepCountBadge');
-                badge.classList.remove('badge-success', 'badge-warning', 'badge-error', 'badge-ghost');
-
-                if (count >= 5) {
-                    badge.classList.add('badge-error');
-                } else if (count >= 3) {
-                    badge.classList.add('badge-warning');
-                } else if (count >= 1) {
-                    badge.classList.add('badge-success');
-                } else {
-                    badge.classList.add('badge-ghost');
-                }
-
-                // Update difficulty badge
-                const difficultyBadge = document.getElementById('difficultyBadge');
-                difficultyBadge.classList.remove('badge-success', 'badge-warning', 'badge-error', 'badge-ghost');
-
-                if (count >= 5) {
-                    difficultyBadge.classList.add('badge-error');
-                    difficultyBadge.textContent = 'Highly Technical';
-                } else if (count >= 3) {
-                    difficultyBadge.classList.add('badge-warning');
-                    difficultyBadge.textContent = 'Complex';
-                } else if (count >= 1) {
-                    difficultyBadge.classList.add('badge-success');
-                    difficultyBadge.textContent = 'Simple';
-                } else {
-                    difficultyBadge.classList.add('badge-ghost');
-                    difficultyBadge.textContent = '-';
-                }
-
-                // Update hidden difficulty input
-                document.getElementById('difficultyInput').value = count >= 5 ? 'highly_technical' : count >= 3 ? 'complex' :
-                    'simple';
+            function minutesToDDHHMMSS(totalMinutes) {
+                totalMinutes = parseInt(totalMinutes) || 0;
+                const days = Math.floor(totalMinutes / (24 * 60));
+                let remaining = totalMinutes % (24 * 60);
+                const hours = Math.floor(remaining / 60);
+                remaining = remaining % 60;
+                const minutes = remaining;
+                return `${String(days).padStart(2, '0')}:${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
             }
 
             // Initialize with existing config
@@ -879,17 +694,35 @@
                     }, 100);
                 }
 
-                initDocumentTags();
                 initOriginDepartments();
+                initTransactionTypeToggle();
                 initTimeCalculationToggle();
-                initStepSkippingToggle();
                 attachEventListeners();
-                attachDifficultyListeners();
                 updateStepCountAndDifficulty();
-                if (typeof updateConnectedDepartments === 'function') {
-                    updateConnectedDepartments();
-                }
+                updateConnectedDepartments();
                 updateStepDetails();
+
+                // Add Step button
+                document.getElementById('addStepBtn').addEventListener('click', function() {
+                    console.log('➕ Add Step button clicked');
+                    const container = document.getElementById('stepsContainer');
+                    const noStepsMsg = document.getElementById('noStepsMessage');
+                    if (noStepsMsg) noStepsMsg.remove();
+
+                    const stepHtml = createStepHtml(stepIndex);
+                    console.log('📝 Generated step HTML length:', stepHtml.length);
+                    console.log('📝 Step HTML preview (first 500 chars):', stepHtml.substring(0, 500));
+
+                    container.insertAdjacentHTML('beforeend', stepHtml);
+                    console.log('✅ Step HTML inserted into container');
+
+                    stepIndex++;
+
+                    updateStepNumbers();
+                    attachEventListeners();
+                    updatePreview();
+                    updateStepCountAndDifficulty();
+                });
             });
 
             // Time calculation method toggle
@@ -909,28 +742,67 @@
                 });
             }
 
-            // Step skipping toggle
-            function initStepSkippingToggle() {
-                const allowSkippingCheckbox = document.getElementById('allowStepSkipping');
-                const skippingOptions = document.getElementById('skippingOptions');
+            // Transaction Type toggle functionality
+            function initTransactionTypeToggle() {
+                const select = document.getElementById('transactionTypeSelect');
+                const container = document.getElementById('customTransactionTypeContainer');
+                const input = document.getElementById('customTransactionTypeInput');
 
-                if (allowSkippingCheckbox) {
-                    allowSkippingCheckbox.addEventListener('change', function() {
-                        if (this.checked) {
-                            skippingOptions.classList.remove('hidden');
+                if (select && container && input) {
+                    // Check initial state
+                    toggleCustomTransactionType();
+
+                    // Add change listener
+                    select.addEventListener('change', toggleCustomTransactionType);
+
+                    function toggleCustomTransactionType() {
+                        if (select.value === 'other') {
+                            container.style.display = 'block';
+                            input.required = true;
                         } else {
-                            skippingOptions.classList.add('hidden');
+                            container.style.display = 'none';
+                            input.required = false;
+                            input.value = '';
                         }
-                    });
+                    }
                 }
             }
 
             // Origin Departments functionality
             function initOriginDepartments() {
+                // Handle individual checkboxes
                 document.querySelectorAll('.origin-dept-checkbox').forEach(checkbox => {
-                    checkbox.addEventListener('change', updateOriginDeptSummary);
+                    checkbox.addEventListener('change', function() {
+                        updateOriginDeptSummary();
+                        updateSelectAllState();
+                    });
                 });
+
+                // Handle select all checkbox
+                const selectAllCheckbox = document.getElementById('selectAllOriginDepts');
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.addEventListener('change', function() {
+                        const checkboxes = document.querySelectorAll('.origin-dept-checkbox');
+                        checkboxes.forEach(checkbox => {
+                            checkbox.checked = this.checked;
+                        });
+                        updateOriginDeptSummary();
+                    });
+                }
+
                 updateOriginDeptSummary();
+                updateSelectAllState();
+            }
+
+            function updateSelectAllState() {
+                const selectAllCheckbox = document.getElementById('selectAllOriginDepts');
+                const checkboxes = document.querySelectorAll('.origin-dept-checkbox');
+                const checkedCount = document.querySelectorAll('.origin-dept-checkbox:checked').length;
+
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
+                    selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+                }
             }
 
             function updateOriginDeptSummary() {
@@ -974,52 +846,9 @@
                 if (checkbox) {
                     checkbox.checked = false;
                     updateOriginDeptSummary();
+                    updateSelectAllState();
                 }
             }
-
-            // Difficulty radio button listeners
-            function attachDifficultyListeners() {
-                document.querySelectorAll('input[name="difficulty"]').forEach(radio => {
-                    radio.onchange = function() {
-                        // Update visual styling
-                        document.querySelectorAll('.difficulty-option').forEach(opt => {
-                            opt.classList.remove('border-success', 'bg-success/10', 'border-warning',
-                                'bg-warning/10', 'border-error', 'bg-error/10');
-                            opt.classList.add('border-gray-200');
-                        });
-
-                        const selected = this.closest('.difficulty-option');
-                        const value = this.value;
-
-                        if (value === 'simple') {
-                            selected.classList.add('border-success', 'bg-success/10');
-                        } else if (value === 'complex') {
-                            selected.classList.add('border-warning', 'bg-warning/10');
-                        } else if (value === 'highly_technical') {
-                            selected.classList.add('border-error', 'bg-error/10');
-                        }
-                        selected.classList.remove('border-gray-200');
-
-                        updatePreview();
-                        updateVisualFlow();
-                    };
-                });
-            }
-
-            // Add Step button
-            document.getElementById('addStepBtn').addEventListener('click', function() {
-                const container = document.getElementById('stepsContainer');
-                const noStepsMsg = document.getElementById('noStepsMessage');
-                if (noStepsMsg) noStepsMsg.remove();
-
-                container.insertAdjacentHTML('beforeend', createStepHtml(stepIndex));
-                stepIndex++;
-
-                updateStepNumbers();
-                attachEventListeners();
-                updatePreview();
-                updateStepCountAndDifficulty();
-            });
 
             function attachEventListeners() {
                 // Remove step
@@ -1030,6 +859,7 @@
                         updatePreview();
                         updateVisualFlow();
                         updateStepCountAndDifficulty();
+                        updateConnectedDepartments();
                     };
                 });
 
@@ -1072,6 +902,7 @@
                 // Process time and notes change
                 document.querySelectorAll('.process-time-days, .process-time-hours, .process-time-minutes, .process-time-seconds, .step-notes').forEach(input => {
                     input.onchange = function() {
+                        // Update hidden input with combined value
                         const stepItem = this.closest('.step-item');
                         updateHiddenTimeInput(stepItem);
                         updatePreview();
@@ -1086,47 +917,41 @@
                 });
 
                 // Step tag checkboxes
-                document.querySelectorAll('.step-tag-checkbox').forEach(checkbox => {
+                document.querySelectorAll('.step-attachment-checkbox').forEach(checkbox => {
                     checkbox.onchange = function() {
                         const stepIndex = this.dataset.stepIndex;
-                        updateStepTagCount(stepIndex);
+                        updateStepAttachmentCount(stepIndex);
                         updateStepSelectAllState(stepIndex);
-                        if (typeof updateConnectedDepartments === 'function') {
-                            updateConnectedDepartments();
-                        }
+                        updateConnectedDepartments();
                         updateStepDetails();
                     };
                 });
 
-                // Select all tags per step
-                document.querySelectorAll('.select-all-tags').forEach(checkbox => {
+                // Select all attachments per step
+                document.querySelectorAll('.select-all-attachments').forEach(checkbox => {
                     checkbox.onchange = function() {
                         const stepIndex = this.dataset.stepIndex;
-                        const stepCheckboxes = document.querySelectorAll(
-                            `.step-tag-checkbox[data-step-index="${stepIndex}"]`);
+                        const stepCheckboxes = document.querySelectorAll(`.step-attachment-checkbox[data-step-index="${stepIndex}"]`);
                         stepCheckboxes.forEach(cb => {
                             cb.checked = this.checked;
                         });
-                        updateStepTagCount(stepIndex);
-                        if (typeof updateConnectedDepartments === 'function') {
-                            updateConnectedDepartments();
-                        }
+                        updateStepAttachmentCount(stepIndex);
+                        updateConnectedDepartments();
                     };
                 });
 
                 // Initialize tag counts and select all states for existing steps
                 document.querySelectorAll('.step-item').forEach(item => {
                     const stepIndex = item.dataset.index;
-                    updateStepTagCount(stepIndex);
+                    updateStepAttachmentCount(stepIndex);
                     updateStepSelectAllState(stepIndex);
                 });
             }
 
             function updateStepSelectAllState(stepIndex) {
-                const selectAllCheckbox = document.querySelector(`.select-all-tags[data-step-index="${stepIndex}"]`);
-                const checkboxes = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]`);
-                const checkedCount = document.querySelectorAll(`.step-tag-checkbox[data-step-index="${stepIndex}"]:checked`)
-                    .length;
+                const selectAllCheckbox = document.querySelector(`.select-all-attachments[data-step-index="${stepIndex}"]`);
+                const checkboxes = document.querySelectorAll(`.step-attachment-checkbox[data-step-index="${stepIndex}"]`);
+                const checkedCount = document.querySelectorAll(`.step-attachment-checkbox[data-step-index="${stepIndex}"]:checked`).length;
 
                 if (selectAllCheckbox) {
                     selectAllCheckbox.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
@@ -1160,16 +985,6 @@
                 return timeParts.length > 0 ? timeParts.join(' ') : '0m';
             }
 
-            function minutesToDDHHMMSS(totalMinutes) {
-                totalMinutes = parseInt(totalMinutes) || 0;
-                const days = Math.floor(totalMinutes / (24 * 60));
-                let remaining = totalMinutes % (24 * 60);
-                const hours = Math.floor(remaining / 60);
-                remaining = remaining % 60;
-                const minutes = remaining;
-                return `${String(days).padStart(2, '0')}:${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
-            }
-
             function debounce(func, wait) {
                 let timeout;
                 return function executedFunction(...args) {
@@ -1196,27 +1011,33 @@
                     const notes = item.querySelector('.step-notes');
                     if (notes) notes.name = `steps[${index}][notes]`;
 
-                    // Update document tag inputs
-                    const tagCheckboxes = item.querySelectorAll('.step-tag-checkbox');
-                    tagCheckboxes.forEach(checkbox => {
+                    // Update document attachment inputs
+                    const attachmentCheckboxes = item.querySelectorAll('.step-attachment-checkbox');
+                    attachmentCheckboxes.forEach(checkbox => {
                         checkbox.name = `steps[${index}][document_tags][]`;
                         checkbox.dataset.stepIndex = index;
                     });
 
                     // Update tag count element
-                    const tagCount = item.querySelector('.step-tag-count');
-                    if (tagCount) {
-                        tagCount.dataset.stepIndex = index;
+                    const attachmentCount = item.querySelector('.step-attachment-count');
+                    if (attachmentCount) {
+                        attachmentCount.dataset.stepIndex = index;
                     }
 
                     // Update select all checkbox
-                    const selectAllTags = item.querySelector('.select-all-tags');
-                    if (selectAllTags) {
-                        selectAllTags.dataset.stepIndex = index;
+                    const selectAllAttachments = item.querySelector('.select-all-attachments');
+                    if (selectAllAttachments) {
+                        selectAllAttachments.dataset.stepIndex = index;
+                    }
+
+                    // Update collapse ID
+                    const collapseInput = item.querySelector(`input[id^="collapse-attachments-"]`);
+                    if (collapseInput) {
+                        collapseInput.id = `collapse-attachments-${index}`;
                     }
 
                     // Re-initialize tag count for this step
-                    updateStepTagCount(index);
+                    updateStepAttachmentCount(index);
                     updateStepSelectAllState(index);
                 });
             }
@@ -1237,7 +1058,7 @@
                     }
                 });
 
-                // Get difficulty from hidden input (not radio button)
+                // Get difficulty from hidden input
                 const difficulty = document.getElementById('difficultyInput').value || 'simple';
 
                 return {
@@ -1272,7 +1093,7 @@
                     });
             }
 
-            function getDifficultyBadgeClass() {
+            function getDifficultyBadgeClassForFlow() {
                 const difficulty = document.getElementById('difficultyInput').value || 'simple';
                 switch (difficulty) {
                     case 'complex':
@@ -1287,7 +1108,7 @@
             function updateVisualFlow() {
                 const container = document.getElementById('visualFlow');
                 const steps = document.querySelectorAll('.step-item');
-                const badgeClass = getDifficultyBadgeClass();
+                const badgeClass = getDifficultyBadgeClassForFlow();
 
                 if (steps.length === 0) {
                     container.innerHTML = '<span class="text-gray-400 text-sm">Add steps to see the flow</span>';
@@ -1295,19 +1116,22 @@
                 }
 
                 let html = '';
+                let validStepCount = 0;
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
+                    const deptValue = select?.value;
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
                     const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
                     const formattedTime = formatProcessTime(processTime);
 
-                    if (deptName !== 'Select Department') {
-                        if (index > 0) {
+                    // Only show steps with a selected department (non-empty value)
+                    if (deptValue && deptValue !== '' && deptName !== 'Select Department' && deptName !== 'Not selected') {
+                        if (validStepCount > 0) {
                             html += `
                                 <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                                 </svg>
-                            `;
+                        `;
                         }
                         html += `
                             <div class="flex flex-col items-center">
@@ -1315,17 +1139,20 @@
                                 <span class="text-xs text-gray-500 mt-1">${formattedTime}</span>
                             </div>
                         `;
+                        validStepCount++;
                     }
                 });
 
-                html += `
-                    <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
-                    </svg>
-                    <span class="badge badge-neutral">Completed</span>
-                `;
+                if (validStepCount > 0) {
+                    html += `
+                        <svg class="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                        </svg>
+                        <span class="badge badge-neutral">Completed</span>
+                    `;
+                }
 
-                container.innerHTML = html || '<span class="text-gray-400 text-sm">Add steps to see the flow</span>';
+                container.innerHTML = html || '<span class="text-gray-400 text-sm">Select departments to see the flow</span>';
                 updateStepDetails();
             }
 
@@ -1339,53 +1166,64 @@
                 }
 
                 let html = '';
+                let hasValidSteps = false;
                 steps.forEach((step, index) => {
                     const select = step.querySelector('.department-select');
+                    const deptValue = select?.value;
                     const deptName = select?.options[select.selectedIndex]?.text || 'Not selected';
                     const processTime = step.querySelector('.process-time-hidden')?.value || '00:00:30:00';
                     const formattedTime = formatProcessTime(processTime);
                     const notes = step.querySelector('.step-notes')?.value || '';
 
-                    // Get selected tags for this step
-                    const selectedTags = [];
-                    step.querySelectorAll('.step-tag-checkbox:checked').forEach(checkbox => {
-                        const tagId = checkbox.dataset.tagId;
-                        const tag = documentTags.find(t => t.id == tagId);
-                        if (tag) {
-                            selectedTags.push(tag.name);
+                    // Only show steps with a selected department (non-empty value)
+                    if (!deptValue || deptValue === '' || deptName === 'Select Department' || deptName === 'Not selected') {
+                        return; // Skip this step
+                    }
+
+                    hasValidSteps = true;
+
+                    // Get selected attachments for this step
+                    const selectedAttachments = [];
+                    step.querySelectorAll('.step-attachment-checkbox:checked').forEach(checkbox => {
+                        const attachmentId = checkbox.dataset.attachmentId;
+                        const attachment = documentAttachments.find(t => t.id == attachmentId);
+                        if (attachment) {
+                            selectedAttachments.push(attachment.name);
                         }
                     });
 
                     html += `
-                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                            <div class="flex items-center gap-2 mb-2">
-                                <span class="badge badge-sm badge-primary">Step ${index + 1}</span>
-                                <span class="font-medium text-gray-700">${deptName}</span>
-                                <span class="text-xs text-gray-500">(${formattedTime})</span>
-                            </div>
-
-                            ${selectedTags.length > 0 ? `
-                                        <div class="mb-2">
-                                            <p class="text-xs font-medium text-gray-600 mb-1">Document Tags:</p>
+                        <div class="p-3 bg-white rounded-lg border border-gray-200">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="badge badge-sm badge-primary">${index + 1}</span>
+                                        <span class="font-medium text-gray-900">${deptName}</span>
+                                    </div>
+                                    <div class="text-sm text-gray-500 mb-1">
+                                        <span class="inline-flex items-center gap-1">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                            </svg>
+                                            ${formattedTime}
+                                        </span>
+                                    </div>
+                                    ${notes ? `<p class="text-xs text-gray-600 italic mt-1">${notes}</p>` : ''}
+                                    ${selectedAttachments.length > 0 ? `
+                                        <div class="mt-2">
+                                            <div class="text-xs text-gray-500 mb-1">Required documents:</div>
                                             <div class="flex flex-wrap gap-1">
-                                                ${selectedTags.map(tag => `
-                                            <span class="badge badge-xs badge-outline badge-info">${tag}</span>
-                                        `).join('')}
+                                                ${selectedAttachments.map(attachment => `<span class="badge badge-xs badge-outline">${attachment}</span>`).join('')}
                                             </div>
                                         </div>
-                                    ` : '<p class="text-xs text-gray-400 mb-2">No tags selected</p>'}
-
-                            ${notes ? `
-                                        <div class="mt-2">
-                                            <p class="text-xs font-medium text-gray-600 mb-1">Notes:</p>
-                                            <p class="text-xs text-gray-500 italic">${notes}</p>
-                                        </div>
                                     ` : ''}
+                                </div>
+                            </div>
                         </div>
                     `;
                 });
 
-                container.innerHTML = html;
+                container.innerHTML = hasValidSteps ? html : '<span class="text-gray-400 text-sm">Select departments to see step details</span>';
             }
 
             // Form submission
@@ -1428,6 +1266,363 @@
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<span class="loading loading-spinner loading-sm"></span> Saving...';
             });
+
+            // ===== Document Attachment Modal Functions =====
+            
+            function openAttachmentModal(attachmentId = null) {
+                const modal = window['attachmentModal'];
+                const form = document.getElementById('attachmentModalForm');
+                const title = document.getElementById('attachmentModalTitle');
+                const errorElement = document.getElementById('attachmentModalNameError');
+                
+                // Check if form exists before trying to reset it
+                if (!form) {
+                    console.error('Attachment form not found. Make sure the x-document-attachment-modal component is properly loaded.');
+                    alert('Error: Document attachment modal is not properly loaded. Please refresh the page.');
+                    return;
+                }
+                
+                form.reset();
+                
+                // Hide error message if element exists
+                if (errorElement) {
+                    errorElement.classList.add('hidden');
+                }
+                
+                if (attachmentId) {
+                    // Edit mode
+                    const attachment = documentAttachments.find(t => t.id == attachmentId);
+                    if (attachment && title) {
+                        title.textContent = 'Edit Document Attachment';
+                        const idInput = document.getElementById('attachmentModalId');
+                        const nameInput = document.getElementById('attachmentModalName');
+                        const statusInput = document.getElementById('attachmentModalStatus');
+                        
+                        if (idInput) idInput.value = attachment.id;
+                        if (nameInput) nameInput.value = attachment.name;
+                        if (statusInput) statusInput.checked = attachment.status;
+                        
+                        // Check departments
+                        document.querySelectorAll('.attachmentModal-dept-checkbox').forEach(cb => {
+                            cb.checked = attachment.departments && attachment.departments.some(d => d.id == cb.value);
+                        });
+                        updateSelectAllDepts();
+                    }
+                } else {
+                    // Create mode
+                    if (title) {
+                        title.textContent = 'Create Document Attachment';
+                    }
+                    const idInput = document.getElementById('attachmentModalId');
+                    const statusInput = document.getElementById('attachmentModalStatus');
+                    
+                    if (idInput) idInput.value = '';
+                    if (statusInput) statusInput.checked = true;
+                }
+                
+                if (modal) {
+                    modal.showModal();
+                }
+            }
+
+            function closeAttachmentModal() {
+                const modal = window['attachmentModal'];
+                if (modal) {
+                    modal.close();
+                }
+            }
+
+            function updateSelectAllDepts() {
+                const checkboxes = document.querySelectorAll('.attachmentModal-dept-checkbox');
+                const checkedCount = document.querySelectorAll('.attachmentModal-dept-checkbox:checked').length;
+                const selectAll = document.getElementById('attachmentModalSelectAllDepts');
+                
+                if (selectAll) {
+                    selectAll.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
+                    selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+                }
+            }
+
+            // Select all departments toggle
+            document.addEventListener('DOMContentLoaded', function() {
+                document.getElementById('attachmentModalSelectAllDepts')?.addEventListener('change', function() {
+                    const checked = this.checked;
+                    document.querySelectorAll('.attachmentModal-dept-checkbox').forEach(cb => {
+                        cb.checked = checked;
+                    });
+                });
+
+                // Individual checkbox change
+                document.querySelectorAll('.attachmentModal-dept-checkbox').forEach(cb => {
+                    cb.addEventListener('change', updateSelectAllDepts);
+                });
+            });
+
+            // Attachment form submission
+            function submitAttachmentForm() {
+                const form = document.getElementById('attachmentModalForm');
+                
+                if (!form) {
+                    console.error('Attachment form not found');
+                    return;
+                }
+                
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+                
+                const submitBtn = document.getElementById('attachmentModalSubmitBtn');
+                const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+                
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<span class="loading loading-spinner loading-sm"></span> Saving...';
+                }
+                
+                const formData = new FormData(form);
+                const attachmentId = document.getElementById('attachmentModalId')?.value;
+                const nameInput = formData.get('name');
+                const status = formData.get('status') === 'on';
+                const departments = Array.from(formData.getAll('departments[]'));
+                
+                // Split names by comma and trim whitespace
+                const names = nameInput.split(',').map(name => name.trim()).filter(name => name.length > 0);
+                
+                if (names.length === 0) {
+                    showNotification('error', 'Please enter at least one attachment name');
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalBtnHtml;
+                    }
+                    return;
+                }
+                
+                // If editing, only allow single name
+                if (attachmentId && names.length > 1) {
+                    showNotification('error', 'Can only edit one attachment at a time');
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalBtnHtml;
+                    }
+                    return;
+                }
+                
+                // If editing existing attachment
+                if (attachmentId) {
+                    const url = `/admin/document-tags/${attachmentId}`;
+                    const data = {
+                        name: names[0],
+                        status: status,
+                        departments: departments
+                    };
+                    
+                    fetch(url, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    })
+                    .then(response => response.json())
+                    .then(result => {
+                        if (result.success) {
+                            const index = documentAttachments.findIndex(t => t.id == attachmentId);
+                            if (index !== -1) {
+                                documentAttachments[index] = result.tag;
+                            }
+                            refreshAllStepAttachments();
+                            showNotification('success', result.message || 'Attachment updated successfully!');
+                            closeAttachmentModal();
+                        } else {
+                            showNotification('error', result.message || 'Failed to update attachment');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showNotification('error', 'An error occurred while updating the attachment');
+                    })
+                    .finally(() => {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = originalBtnHtml;
+                        }
+                    });
+                    return;
+                }
+                
+                // Creating multiple attachments
+                if (submitBtn) {
+                    submitBtn.innerHTML = `<span class="loading loading-spinner loading-sm"></span> Creating ${names.length} attachment${names.length > 1 ? 's' : ''}...`;
+                }
+                
+                const promises = names.map(name => {
+                    const data = {
+                        name: name,
+                        status: status,
+                        departments: departments
+                    };
+                    
+                    return fetch('/admin/document-tags', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    })
+                    .then(response => response.json());
+                });
+                
+                Promise.all(promises)
+                    .then(results => {
+                        let successCount = 0;
+                        let failCount = 0;
+                        
+                        results.forEach(result => {
+                            if (result.success) {
+                                documentAttachments.push(result.tag);
+                                successCount++;
+                            } else {
+                                failCount++;
+                                console.error('Failed to create attachment:', result.message);
+                            }
+                        });
+                        
+                        if (successCount > 0) {
+                            refreshAllStepAttachments();
+                            const message = failCount > 0 
+                                ? `Created ${successCount} attachment${successCount > 1 ? 's' : ''}, ${failCount} failed`
+                                : `Successfully created ${successCount} attachment${successCount > 1 ? 's' : ''}!`;
+                            showNotification(failCount > 0 ? 'warning' : 'success', message);
+                        } else {
+                            showNotification('error', 'Failed to create attachments');
+                        }
+                        
+                        if (successCount > 0) {
+                            closeAttachmentModal();
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showNotification('error', 'An error occurred while creating attachments');
+                    })
+                    .finally(() => {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = originalBtnHtml;
+                        }
+                    });
+            }
+
+            function refreshAllStepAttachments() {
+                document.querySelectorAll('.step-item').forEach(item => {
+                    const stepIndex = item.dataset.index;
+                    const attachmentsContainer = item.querySelector('.collapse-content');
+                    
+                    if (attachmentsContainer) {
+                        // Get currently selected attachments for this step
+                        const selectedAttachmentIds = Array.from(item.querySelectorAll('.step-attachment-checkbox:checked'))
+                            .map(cb => cb.dataset.attachmentId);
+                        
+                        // Regenerate attachments HTML
+                        let attachmentsHtml = '';
+                        if (documentAttachments && documentAttachments.length > 0) {
+                            const attachmentCheckboxes = documentAttachments.map(attachment => {
+                                const isChecked = selectedAttachmentIds.includes(attachment.id.toString());
+                                const deptNames = attachment.departments && attachment.departments.length > 0
+                                    ? attachment.departments.map(d => d.name).join(', ')
+                                    : 'No departments';
+                                
+                                return `
+                                    <label class="flex items-start gap-2 p-2 hover:bg-base-200 rounded cursor-pointer">
+                                        <input type="checkbox" 
+                                               name="steps[${stepIndex}][document_tags][]" 
+                                               value="${attachment.id}"
+                                               data-attachment-id="${attachment.id}"
+                                               data-step-index="${stepIndex}"
+                                               class="checkbox checkbox-sm step-attachment-checkbox mt-1"
+                                               ${isChecked ? 'checked' : ''}>
+                                        <div class="flex-1">
+                                            <div class="font-medium text-sm">${attachment.name}</div>
+                                            <div class="text-xs text-gray-500">${deptNames}</div>
+                                        </div>
+                                    </label>
+                                `;
+                            }).join('');
+                            
+                            attachmentsHtml = `
+                                <label class="flex items-center gap-2 mb-2 p-2 hover:bg-base-200 rounded cursor-pointer border-b">
+                                    <input type="checkbox" class="checkbox checkbox-sm select-all-attachments" data-step-index="${stepIndex}">
+                                    <span class="font-medium text-sm">Select All</span>
+                                </label>
+                                ${attachmentCheckboxes}
+                            `;
+                        } else {
+                            attachmentsHtml = '<span class="text-gray-400 text-sm p-2 block">No document attachments available</span>';
+                        }
+                        
+                        attachmentsContainer.innerHTML = attachmentsHtml;
+                        
+                        // Re-attach event listeners
+                        attachEventListeners();
+                        updateStepAttachmentCount(stepIndex);
+                        updateStepSelectAllState(stepIndex);
+                    }
+                });
+                
+                // Update connected departments
+                updateConnectedDepartments();
+            }
+
+            function showNotification(type, message) {
+                let alertClass, iconPath;
+                
+                if (type === 'success') {
+                    alertClass = 'alert-success';
+                    iconPath = 'M5 13l4 4L19 7';
+                } else if (type === 'warning') {
+                    alertClass = 'alert-warning';
+                    iconPath = 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z';
+                } else {
+                    alertClass = 'alert-error';
+                    iconPath = 'M6 18L18 6M6 6l12 12';
+                }
+                
+                const alert = document.createElement('div');
+                alert.className = `alert ${alertClass} mb-4 fixed top-4 right-4 w-auto max-w-md z-50 shadow-lg`;
+                alert.innerHTML = `
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${iconPath}" />
+                    </svg>
+                    <span>${message}</span>
+                `;
+                
+                document.body.appendChild(alert);
+                
+                setTimeout(() => {
+                    alert.style.transition = 'opacity 0.3s';
+                    alert.style.opacity = '0';
+                    setTimeout(() => alert.remove(), 300);
+                }, 3000);
+            }
+
+            // Make functions globally accessible
+            window.openAttachmentModal = openAttachmentModal;
+            window.closeAttachmentModal = closeAttachmentModal;
+            window.submitAttachmentForm = submitAttachmentForm;
+            
+            // Wrapper functions for modal component compatibility
+            window.closeDocumentAttachmentModal = function(modalId) {
+                closeAttachmentModal();
+            };
+            
+            window.submitDocumentAttachmentForm = function(modalId) {
+                submitAttachmentForm();
+            };
         </script>
     @endpush
 @endsection

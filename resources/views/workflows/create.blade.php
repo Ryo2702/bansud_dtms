@@ -122,41 +122,6 @@
                         <textarea name="description" class="textarea textarea-bordered" rows="2" placeholder="Describe this workflow...">{{ old('description') }}</textarea>
                     </div>
 
-                    {{-- Time Calculation Settings --}}
-                    <div class="mb-6 p-4 bg-purple-50 rounded-lg border border-purple-200">
-                        <div class="flex items-center gap-2 mb-3">
-                            <i data-lucide="clock" class="w-4 h-4 text-purple-600"></i>
-                            <h4 class="text-sm font-semibold text-gray-900">Time Calculation Method</h4>
-                        </div>
-
-                        <div class="form-control">
-                            <label class="label cursor-pointer justify-start gap-3">
-                                <input type="radio" name="time_calculation_method" value="office_days" class="radio radio-sm radio-primary" {{ old('time_calculation_method', 'office_days') == 'office_days' ? 'checked' : '' }} id="officeDaysRadio">
-                                <div>
-                                    <span class="label-text font-medium">Office Days</span>
-                                    <p class="text-xs text-gray-500">Exclude weekends and holidays</p>
-                                </div>
-                            </label>
-                        </div>
-
-                        <div id="businessHoursSection" class="mt-4 pl-8 {{ old('time_calculation_method') == 'office_days' ? '' : 'hidden' }}">
-                            <div class="grid grid-cols-2 gap-3">
-                                <div class="form-control">
-                                    <label class="label">
-                                        <span class="label-text-alt">Business Hours Start</span>
-                                    </label>
-                                    <input type="time" name="business_hours_start" value="{{ old('business_hours_start', '08:00') }}" class="input input-sm input-bordered">
-                                </div>
-                                <div class="form-control">
-                                    <label class="label">
-                                        <span class="label-text-alt">Business Hours End</span>
-                                    </label>
-                                    <input type="time" name="business_hours_end" value="{{ old('business_hours_end', '17:00') }}" class="input input-sm input-bordered">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
 
                     {{-- Return to Previous Step Configuration --}}
                     <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">

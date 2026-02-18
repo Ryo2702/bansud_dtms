@@ -196,12 +196,20 @@ class TransactionReviewerController extends Controller
             'previousReviewer.department'
         ])
         ->where(function($q) {
-            // Case 1: This user returned the transaction
-            $q->whereIn('status', ['returned', 're_submit'])
+            // Case 1: This user returned the transaction to a previous/specific step (NOT origin)
+            $q->where(function($q1) {
+                $q1->whereIn('status', ['returned', 're_submit'])
+                    ->where(function($q1a) {
+                        $q1a->where('return_type', '!=', 'return_to_originator')
+                             ->orWhereNull('return_type');
+                    });
+            })
             // Case 2: Transaction was returned TO this user (pending with return_source set)
+            // Exclude origin returns — those belong in the My Transactions returned tab
             ->orWhere(function($q2) {
                 $q2->where('status', 'pending')
-                   ->whereNotNull('return_source');
+                   ->whereNotNull('return_source')
+                   ->where('selection_type', '!=', 'origin');
             });
         })
         ->whereHas('transaction', function($q) {

@@ -119,12 +119,6 @@ class ReviewerActionService
     }
 
     /**
-            DB::rollBack();
-            throw $e;
-        }
-    }
-
-    /**
      * Get current processing time details for a reviewer
      */
     public function getProcessingTimeDetails(TransactionReviewer $reviewer): array

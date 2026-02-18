@@ -24,11 +24,25 @@ class WorkflowEngineService
 
         $initialState = $workflow->getInitialState();
 
-        $transaction->update([
+        $updateData = [
             'current_state' => $initialState,
             'transaction_status' => 'in_progress',
             'revision_number' => 1,
-        ]);
+        ];
+
+        // Set department_id to the first step's department so that
+        // PendingReviewsQuery's whereColumn match works correctly.
+        // Without this, the transaction keeps the creator's department
+        // which may differ from the first reviewing department.
+        $steps = $transaction->getWorkflowSteps();
+        if (!empty($steps)) {
+            $firstStep = reset($steps);
+            if (!empty($firstStep['department_id'])) {
+                $updateData['department_id'] = $firstStep['department_id'];
+            }
+        }
+
+        $transaction->update($updateData);
     }
 
     /**
@@ -176,14 +190,21 @@ class WorkflowEngineService
     }
 
     /**
-     * Resolve the next state after a "return to origin" transaction is approved by the origin department.
+     * Resolve the next state after a "return to origin" transaction is approved/resubmitted
+     * by the origin department.
      *
-     * When the origin department IS the first workflow step, naively returning to getInitialState()
-     * (= step 1 pending) causes an infinite loop: the step-1 reviewer just approved yet another
-     * step-1 reviewer is immediately created.  In that case we must advance to step 2 instead.
+     * When a reviewer (e.g. MAYOR) does "return_to_originator", the transaction goes to the
+     * origin dept (e.g. GSO). After GSO resubmits, the transaction should go BACK to the
+     * reviewer who returned it (MAYOR), not restart from step 1 of the workflow (HRMO).
      *
-     * When the origin department is NOT in the workflow (e.g. the submitting department is outside
-     * the workflow), restarting at step 1 is correct – step 1 is a different department.
+     * Scenario A – Origin IS the first workflow step:
+     *   The origin reviewer just approved, so we must advance to step 2 to avoid recreating a
+     *   step-1 reviewer (infinite loop). If there is only one step we complete the workflow.
+     *
+     * Scenario B – Origin is OUTSIDE the workflow or at a non-first step:
+     *   The origin dept was sent a return by some workflow reviewer. After origin resubmits,
+     *   we must route back to the department that sent the return (the `return_to_originator`
+     *   reviewer's department), NOT restart at workflow step 1.
      */
     protected function resolveReturnToOriginNextState(Transaction $transaction): string
     {
@@ -205,7 +226,21 @@ class WorkflowEngineService
             return 'completed';
         }
 
-        // Origin is outside the workflow → restart normally at step 1.
+        // Origin is outside or at a non-first step of the workflow.
+        // Find the reviewer who did return_to_originator — the transaction should route back
+        // to that department (the one that initiated the return to origin).
+        $returnerReviewer = $transaction->reviewers()
+            ->where('return_type', 'return_to_originator')
+            ->where('status', 'returned')
+            ->latest('reviewed_at')
+            ->first();
+
+        if ($returnerReviewer && $returnerReviewer->department) {
+            $returnerDeptName = $this->sanitizeDepartmentName($returnerReviewer->department->name);
+            return "pending_{$returnerDeptName}_review";
+        }
+
+        // Ultimate fallback: restart at step 1.
         return $transaction->workflow->getInitialState();
     }
 
@@ -366,13 +401,16 @@ class WorkflowEngineService
             if ($stepNumber < $effectiveCurrent) {
                 $status = 'completed';
             } elseif ($stepNumber === $effectiveCurrent) {
-                $status = str_starts_with($currentState, 'returned_to_') ? 'returned' : 'current';
+                // This is the active step — even in returned_to_ states, this step is the
+                // TARGET of the return and needs to take action, so it should be 'current'.
+                // The step that PERFORMED the return will get 'returned' via the reviewer override below.
+                $status = 'current';
             }
 
             // Override status based on reviewer status
             if ($stepReviewers->isNotEmpty()) {
                 $latestReviewer = $stepReviewers->last();
-                if ($latestReviewer->status === 'returned' && $latestReviewer->return_type === 'return_to_previous') {
+                if ($latestReviewer->status === 'returned') {
                     $status = 'returned';
                 }
             }

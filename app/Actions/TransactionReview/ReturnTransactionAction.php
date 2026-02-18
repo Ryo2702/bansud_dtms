@@ -72,8 +72,8 @@ class ReturnTransactionAction
             'status' => 'returned',
             'return_type' => $this->determineReturnType($targetReviewer, $transaction),
             'reviewed_at' => system_now(),
-            'return_reason' => $data['return_reason'],
-            'return_reason_category' => $data['return_reason_category'],
+            'return_reason' => $data['return_reason'] ?? null,
+            'review_return_reason_category' => $data['return_reason_category'] ?? null,
             'has_been_returned' => true,
         ]);
 
@@ -97,6 +97,12 @@ class ReturnTransactionAction
             }
         }
 
+        // Calculate new revision number BEFORE using it
+        $newRevisionNumber = $reviewer->revision_number + 1;
+
+        // Log the return action before state change
+        $previousState = $transaction->current_state;
+        
         // Update transaction state to target step (also increment revision_number so
         // the currentReviewer relationship can find the new pending reviewer)
         $transaction->update([
@@ -106,11 +112,20 @@ class ReturnTransactionAction
             'revision_number' => $newRevisionNumber,
         ]);
 
+        // Log the return action
+        \App\Models\TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $previousState,
+            'to_state' => $targetState,
+            'action' => 'return_to_step',
+            'action_by' => $user->id,
+            'remarks' => ($data['return_reason'] ?? '') . " (Returned to: {$targetReviewer->reviewer->name} - {$targetDepartmentName}, Revision #{$newRevisionNumber})",
+        ]);
+
         // Refresh transaction
         $transaction->refresh();
 
         // Create new reviewer record for the target reviewer with incremented revision
-        $newRevisionNumber = $reviewer->revision_number + 1;
         $this->assignTargetReviewer($transaction, $targetReviewer, $newRevisionNumber, $selectionType);
 
         // Send notification
@@ -143,8 +158,8 @@ class ReturnTransactionAction
             'status' => 'returned',
             'return_type' => 'return_to_originator',
             'reviewed_at' => system_now(),
-            'return_reason' => $data['return_reason'],
-            'return_reason_category' => $data['return_reason_category'],
+            'return_reason' => $data['return_reason'] ?? null,
+            'review_return_reason_category' => $data['return_reason_category'] ?? null,
             'has_been_returned' => true,
         ]);
 
