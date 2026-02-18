@@ -174,10 +174,15 @@ class TransactionReviewerController extends Controller
 
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
 
-        // Returned reviews - reviewer records where this user returned a transaction,
-        // AND the transaction is STILL actively in a returned_to_* state (not yet resubmitted).
-        // Old 'returned'/'re_submit' records from prior revision cycles are excluded because
-        // the transaction's current_state will no longer be 'returned_to_%' once resubmitted.
+        // Returned reviews shows two types of records for the current user:
+        // 1. Records where THIS USER returned the transaction (their record has 'returned'/'re_submit'
+        //    status) AND the transaction is still actively in a returned_to_* state.
+        // 2. Records where the transaction was returned BACK TO THIS USER from a later step
+        //    (their record is 'pending' with a non-null return_source indicating origin).
+        //    These appear in both the Pending tab AND the Returned tab so the user can clearly
+        //    see WHY the transaction is pending (it was returned to them).
+        // The transaction's current_state will no longer be 'returned_to_%' once resubmitted,
+        // so stale records from previous revision cycles are automatically excluded.
         $returnedQueryBase = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -190,7 +195,15 @@ class TransactionReviewerController extends Controller
             'previousReviewer',
             'previousReviewer.department'
         ])
-        ->whereIn('status', ['returned', 're_submit'])
+        ->where(function($q) {
+            // Case 1: This user returned the transaction
+            $q->whereIn('status', ['returned', 're_submit'])
+            // Case 2: Transaction was returned TO this user (pending with return_source set)
+            ->orWhere(function($q2) {
+                $q2->where('status', 'pending')
+                   ->whereNotNull('return_source');
+            });
+        })
         ->whereHas('transaction', function($q) {
             // Only include transactions that are CURRENTLY in a returned state.
             // This eliminates stale records from previous revision cycles where the
@@ -200,14 +213,6 @@ class TransactionReviewerController extends Controller
 
         if (!$user->isAdmin()) {
             $returnedQueryBase->forReviewer($user->id);
-
-            // Additionally, exclude transactions where this user is now the destination
-            // receiver (they have a new 'pending' record).  Those should appear only in
-            // the Pending tab, not here.
-            $returnedQueryBase->whereDoesntHave('transaction.reviewers', function ($q) use ($user) {
-                $q->where('reviewer_id', $user->id)
-                  ->where('status', 'pending');
-            });
         }
 
         // Apply filters

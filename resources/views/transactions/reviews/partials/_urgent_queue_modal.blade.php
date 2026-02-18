@@ -1,4 +1,4 @@
-<div id="urgentQueueModal" class="fixed inset-0 z-[10000] hidden" role="alertdialog" aria-modal="true" aria-labelledby="urgentQueueTitle">
+<div id="urgentQueueModal" class="fixed inset-0 z-[10000] hidden" role="alertdialog" aria-modal="true" aria-labelledby="urgentQueueTitle" data-session-id="{{ session()->getId() }}">
     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
 
     <div class="relative z-10 flex min-h-full items-center justify-center p-4">

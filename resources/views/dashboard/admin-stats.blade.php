@@ -15,8 +15,18 @@
     $totalCancelled = \App\Models\Transaction::where('transaction_status', 'cancelled')->count();
     $totalCompleted = \App\Models\Transaction::where('transaction_status', 'completed')->count();
     
-    // Reviewer-based statuses (from transaction_reviewers table)
-    $totalReturned = \App\Models\TransactionReviewer::where('status', 'returned')->count();
+    // Currently returned transactions (active returns only, not historical re-counts)
+    $totalReturnedTransactions = \App\Models\Transaction::where('current_state', 'like', 'returned_to_%')
+        ->where('transaction_status', 'in_progress')
+        ->count();
+
+    $totalReturnedToOrigin = \App\Models\Transaction::where('current_state', 'like', 'returned_to_%')
+        ->where('transaction_status', 'in_progress')
+        ->whereHas('reviewers', function ($q) {
+            $q->where('status', 'pending')->where('selection_type', 'origin');
+        })->count();
+
+    $totalReturnedToPrevious = $totalReturnedTransactions - $totalReturnedToOrigin;
     
     //Level of urgency (from transactions table)
     $totalNormal = \App\Models\Transaction::where('level_of_urgency', 'normal')->count();
@@ -54,10 +64,10 @@
 
     <x-stat-card 
         title="Returned" 
-        :value="$totalReturned" 
+        :value="$totalReturnedTransactions" 
         icon="corner-up-left" 
         color="orange"
-        description="Returned transactions" 
+        description="To Origin: {{ $totalReturnedToOrigin }}{{ $totalReturnedToPrevious > 0 ? ' | Prev Step: ' . $totalReturnedToPrevious : '' }}" 
     />
 
     <x-stat-card 

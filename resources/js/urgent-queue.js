@@ -25,6 +25,20 @@
 
     const STORAGE_KEY = 'urgentQueueSeenCodes';
     const SHOWN_KEY = 'urgentQueueShownThisSession';
+    const SESSION_ID_KEY = 'urgentQueueSessionId';
+
+    // Reset shown flag when a new PHP login session is detected
+    // (sessionStorage persists within the same tab across navigations,
+    //  so without this, re-login in the same tab would never show the modal again)
+    const currentSessionId = modal.dataset.sessionId;
+    if (currentSessionId) {
+        const storedSessionId = sessionStorage.getItem(SESSION_ID_KEY);
+        if (storedSessionId !== currentSessionId) {
+            sessionStorage.removeItem(SHOWN_KEY);
+            sessionStorage.removeItem(STORAGE_KEY);
+            sessionStorage.setItem(SESSION_ID_KEY, currentSessionId);
+        }
+    }
 
     const getSeenCodes = () => {
         try {
@@ -97,11 +111,8 @@
             return;
         }
 
-        // Check if any transaction is approaching deadline but NOT overdue yet
-        const hasApproachingDeadline = queue.some(item => Number(item.remaining_minutes ?? 0) > 0);
-        
-        // Only show once per session, and only if there are approaching deadlines (not overdue)
-        const shouldShow = !hasBeenShown() && hasApproachingDeadline;
+        // Show if there are any urgent items (approaching deadline OR already overdue)
+        const shouldShow = !hasBeenShown() && queue.length > 0;
         
         if (!shouldShow) {
             modal.classList.add('hidden');

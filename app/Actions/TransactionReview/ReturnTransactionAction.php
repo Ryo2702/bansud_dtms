@@ -8,6 +8,7 @@ use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\ProcessingTimeService;
 use App\Services\Transaction\WorkflowEngineService;
+use Illuminate\Support\Facades\DB;
 
 class ReturnTransactionAction
 {
@@ -20,6 +21,16 @@ class ReturnTransactionAction
      * Execute the return action based on selected return target
      */
     public function execute(TransactionReviewer $reviewer, User $user, array $data): void
+    {
+        DB::transaction(function () use ($reviewer, $user, $data) {
+            $this->doExecute($reviewer, $user, $data);
+        });
+    }
+
+    /**
+     * Internal execute logic wrapped in DB transaction
+     */
+    protected function doExecute(TransactionReviewer $reviewer, User $user, array $data): void
     {
         $transaction = $reviewer->transaction;
         $returnTargetReviewerId = $data['return_target_reviewer_id'];
@@ -86,11 +97,13 @@ class ReturnTransactionAction
             }
         }
 
-        // Update transaction state to target step
+        // Update transaction state to target step (also increment revision_number so
+        // the currentReviewer relationship can find the new pending reviewer)
         $transaction->update([
             'current_state' => $targetState,
             'current_workflow_step' => $targetStepNumber,
             'department_id' => $targetDepartmentId,
+            'revision_number' => $newRevisionNumber,
         ]);
 
         // Refresh transaction
@@ -451,18 +464,12 @@ class ReturnTransactionAction
 
     /**
      * Determine return source based on current step
+     * NOTE: Must return a value that exists in the return_source enum column:
+     *   from_next_step, from_later_step, from_originator, from_completed_workflow
      */
     protected function determineReturnSource(Transaction $transaction): string
     {
-        $currentStep = $transaction->current_workflow_step;
-        $totalSteps = $transaction->total_workflow_steps;
-
-        if ($currentStep === $totalSteps) {
-            return 'from_last_step';
-        } elseif ($currentStep === $totalSteps - 1) {
-            return 'from_next_to_last_step';
-        } else {
-            return 'from_later_step';
-        }
+        // All "return to previous step" cases originate from a later step
+        return 'from_later_step';
     }
 }

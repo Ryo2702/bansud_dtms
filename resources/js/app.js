@@ -80,7 +80,8 @@ import {
     Circle,
     CircleDashed,
     FileBarChart,
-    Layers
+    Layers,
+    CheckSquare
 } from "lucide";
 
 createIcons({
@@ -162,7 +163,8 @@ createIcons({
         Circle,
         CircleDashed,
         FileBarChart,
-        Layers
+        Layers,
+        CheckSquare
     },
 });
 
