@@ -22,97 +22,99 @@ class ApproveReviewAction
      */
     public function execute(TransactionReviewer $reviewer, User $user, array $data): array
     {
-        // Process document attachments
-        $documentAttachments = [];
-        if (!empty($data['document_attachments'])) {
-            $documentAttachments = $data['document_attachments'];
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($reviewer, $user, $data) {
+            // Process document attachments
+            $documentAttachments = [];
+            if (!empty($data['document_attachments'])) {
+                $documentAttachments = $data['document_attachments'];
+            }
 
-        // Add other documents if provided
-        if (!empty($data['other_documents'])) {
-            $otherDocs = array_map('trim', explode(',', $data['other_documents']));
-            $documentAttachments = array_merge($documentAttachments, array_filter($otherDocs));
-        }
+            // Add other documents if provided
+            if (!empty($data['other_documents'])) {
+                $otherDocs = array_map('trim', explode(',', $data['other_documents']));
+                $documentAttachments = array_merge($documentAttachments, array_filter($otherDocs));
+            }
 
-        // Use ProcessingTimeService to record action taken
-        $this->processingTimeService->recordActionTaken($reviewer, 'approve');
+            // Use ProcessingTimeService to record action taken
+            $this->processingTimeService->recordActionTaken($reviewer, 'approve');
 
-        // Update the reviewer record
-        $reviewer->update([
-            'status' => 'approved',
-            'approve_type' => $data['approve_type'],
-            'reviewed_at' => system_now(),
-            'remarks' => $data['remarks'] ?? null,
-            'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
-        ]);
-
-        $transaction = $reviewer->transaction;
-
-        // Check if this is a post-completion return (reviewing a previously skipped step)
-        if ($reviewer->is_post_completion_return) {
-            return $this->handlePostCompletionReturnApproval($transaction, $reviewer, $user);
-        }
-
-        // Update transaction's overall processing status
-        $this->processingTimeService->updateTransactionProcessingTime($transaction);
-
-        // Execute the workflow action to move to next department
-        $this->workflowEngine->executeAction(
-            $transaction,
-            'approve',
-            $user,
-            $data['remarks'] ?? null
-        );
-
-        // Refresh transaction to get updated state
-        $transaction->refresh();
-
-        // Check if workflow is completed
-        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
-        $currentStep = $transaction->current_workflow_step;
-        $isLastStep = $currentStep > count($steps) || $transaction->current_state === 'completed';
-
-        if ($isLastStep) {
-            // Workflow is completed
-            $transaction->update([
-                'transaction_status' => 'completed',
-                'receiving_status' => 'pending',
-                'department_id' => $transaction->origin_department_id,
-                'completed_at' => system_now(),
+            // Update the reviewer record
+            $reviewer->update([
+                'status' => 'approved',
+                'approve_type' => $data['approve_type'],
+                'reviewed_at' => system_now(),
+                'remarks' => $data['remarks'] ?? null,
+                'custom_document_attach' => !empty($documentAttachments) ? $documentAttachments : null,
             ]);
+
+            $transaction = $reviewer->transaction;
+
+            // Check if this is a post-completion return (reviewing a previously skipped step)
+            if ($reviewer->is_post_completion_return) {
+                return $this->handlePostCompletionReturnApproval($transaction, $reviewer, $user);
+            }
+
+            // Update transaction's overall processing status
+            $this->processingTimeService->updateTransactionProcessingTime($transaction);
+
+            // Execute the workflow action to move to next department
+            $this->workflowEngine->executeAction(
+                $transaction,
+                'approve',
+                $user,
+                $data['remarks'] ?? null
+            );
+
+            // Refresh transaction to get updated state
             $transaction->refresh();
 
-            NotificationHelper::notifyTransactionCompleted($transaction);
-        } else {
-            // Check for return-to-previous workflow
-            $returnedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
-                ->where('status', 'returned')
-                ->where('return_type', 'return_to_previous')
-                ->where('is_processing_paused', true)
-                ->first();
+            // Check if workflow is completed
+            $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+            $currentStep = $transaction->current_workflow_step;
+            $isLastStep = $currentStep > count($steps) || $transaction->current_state === 'completed';
 
-            if ($returnedReviewer) {
-                $this->handleReturnToPreviousWorkflow($transaction, $reviewer, $returnedReviewer, $steps);
-            } else {
-                // Normal workflow progression
-                $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
-
-                // Send notification to new reviewer
+            if ($isLastStep) {
+                // Workflow is completed
+                $transaction->update([
+                    'transaction_status' => 'completed',
+                    'receiving_status' => 'pending',
+                    'department_id' => $transaction->origin_department_id,
+                    'completed_at' => system_now(),
+                ]);
                 $transaction->refresh();
-                $nextReviewer = $transaction->currentReviewer;
-                if ($nextReviewer && $nextReviewer->reviewer) {
-                    NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer, $nextReviewer);
+
+                NotificationHelper::notifyTransactionCompleted($transaction);
+            } else {
+                // Check for return-to-previous workflow
+                $returnedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
+                    ->where('status', 'returned')
+                    ->where('return_type', 'return_to_previous')
+                    ->where('is_processing_paused', true)
+                    ->first();
+
+                if ($returnedReviewer) {
+                    $this->handleReturnToPreviousWorkflow($transaction, $reviewer, $returnedReviewer, $steps);
+                } else {
+                    // Normal workflow progression
+                    $this->assignNextReviewer($transaction, $reviewer, $reviewer->iteration_number);
+
+                    // Send notification to new reviewer
+                    $transaction->refresh();
+                    $nextReviewer = $transaction->currentReviewer;
+                    if ($nextReviewer && $nextReviewer->reviewer) {
+                        NotificationHelper::notifyNewReview($transaction, $nextReviewer->reviewer, $nextReviewer);
+                    }
                 }
             }
-        }
 
-        // Send approval notification
-        NotificationHelper::notifyTransactionApproved($transaction, $user);
+            // Send approval notification
+            NotificationHelper::notifyTransactionApproved($transaction, $user);
 
-        return [
-            'is_last_step' => $isLastStep,
-            'transaction' => $transaction,
-        ];
+            return [
+                'is_last_step' => $isLastStep,
+                'transaction' => $transaction,
+            ];
+        });
     }
 
     protected function handleReturnToPreviousWorkflow(
@@ -140,6 +142,7 @@ class ApproveReviewAction
                 'received_status' => 'pending',
                 'due_date' => system_now()->copy()->addMinutes($expectedMinutes),
                 'iteration_number' => $reviewer->iteration_number,
+                'revision_number' => $reviewer->revision_number,
                 'previous_reviewer_id' => $reviewer->reviewer_id,
                 'return_source' => null,
                 'expected_processing_minutes' => $returnedReviewer->expected_processing_minutes,
@@ -149,6 +152,9 @@ class ApproveReviewAction
                 'pause_history' => $returnedReviewer->pause_history,
                 'is_processing_paused' => true,
             ]);
+
+            // Mark the returned reviewer as handled to prevent loops
+            $returnedReviewer->update(['is_processing_paused' => false]);
 
             $transaction->update([
                 'department_id' => $returnedReviewer->department_id,
@@ -184,7 +190,9 @@ class ApproveReviewAction
 
         if ($nextReviewerUser) {
             // Use current transaction revision_number (already incremented if needed)
-            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : ($transaction->fresh()->revision_number ?: 1);
+            $transactionFresh = $transaction->fresh();
+            $currentRevision = $transactionFresh->revision_number ?: 1;
+            $nextIterationNumber = $iterationNumber > 1 ? $iterationNumber : $currentRevision;
 
             $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
@@ -197,6 +205,7 @@ class ApproveReviewAction
                 'due_date' => $dueDate,
                 'expected_processing_minutes' => $expectedProcessingMinutes,
                 'iteration_number' => $nextIterationNumber,
+                'revision_number' => $currentRevision,
                 'previous_reviewer_id' => $currentReviewer->reviewer_id,
             ]);
 

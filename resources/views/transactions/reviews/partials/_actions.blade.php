@@ -84,16 +84,48 @@
                 Admin View Only
             </span>
         @endif
-    @elseif(in_array($review->status, ['re_submit', 'returned']))
-        {{-- Transaction returned, awaiting resubmission from creator --}}
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded">
-            <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
-            @if($review->status === 're_submit')
-                Awaiting Creator
-            @else
-                Returned
-            @endif
+    @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'pending')
+        {{-- Transaction returned, awaiting resubmission --}}
+        @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
+            <button type="button"
+                onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', '{{ $review->revision_number }}')"
+                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                title="Confirm Resubmission">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
+                Resubmit
+            </button>
+        @else
+            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded">
+                <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
+                @if($review->status === 're_submit')
+                    Awaiting Creator
+                @else
+                    Returned - Awaiting Resubmission
+                @endif
+            </span>
+        @endif
+    @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'received')
+        {{-- This reviewer already received AND returned the transaction.
+             They are the RETURNER, not the recipient. Show their return status only — no action button. --}}
+        @php
+            $isReturnToOrigin = in_array($review->return_type ?? '', ['return_to_originator', 'return_to_origin']);
+        @endphp
+        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded
+            {{ $isReturnToOrigin ? 'text-orange-800 bg-orange-100' : 'text-purple-800 bg-purple-100' }}">
+            <i data-lucide="{{ $isReturnToOrigin ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-3 h-3 mr-1"></i>
+            {{ $isReturnToOrigin ? 'Returned to Origin' : 'Returned to Previous' }}
         </span>
+    @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'not_received')
+        {{-- Transaction returned but marked as not received --}}
+        @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
+            <button type="button"
+                onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', '{{ $review->revision_number }}')"
+                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                title="Confirm Resubmission">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
+                Resubmit
+            </button>
+        @endif
     @elseif(in_array($review->status, ['approved', 'completed']))
         {{-- Review already processed - show view transaction button --}}
         <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded">

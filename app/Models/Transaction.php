@@ -106,7 +106,7 @@ class Transaction extends Model
     public function currentReviewer()  {
         return $this->hasOne(TransactionReviewer::class)
             ->where('status', 'pending')
-            ->where('iteration_number', $this->revision_number ?: 1)
+            ->where('revision_number', $this->revision_number ?: 1)
             ->latest('created_at');
     }
 
@@ -318,7 +318,7 @@ class Transaction extends Model
 
     public function isResubmission(): bool
     {
-        return $this->revision_number > 0;
+        return $this->revision_number > 1;
     }
 
     public static function IncrementCount(): int {

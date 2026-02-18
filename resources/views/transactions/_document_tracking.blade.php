@@ -224,7 +224,7 @@
                             @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                                 <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                                     <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                                    Resubmission #{{ $step['iteration_number'] }}
+                                    Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
                                 </div>
                             @endif
                         @elseif($isCurrent)
@@ -236,7 +236,7 @@
                             @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                                 <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                                     <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                                    Resubmission #{{ $step['iteration_number'] }}
+                                    Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
                                 </div>
                             @endif
                         @elseif($isReturned)
@@ -248,7 +248,7 @@
                             @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                                 <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                                     <i data-lucide="repeat" class="w-3 h-3"></i>
-                                    Resubmission #{{ $step['iteration_number'] - 1 }}
+                                    Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
                                 </div>
                             @endif
                         @else
@@ -260,7 +260,7 @@
                             @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                                 <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                                     <i data-lucide="repeat" class="w-3 h-3"></i>
-                                    Resubmission #{{ $step['iteration_number'] - 1 }}
+                                    Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
                                 </div>
                             @endif
                         @endif

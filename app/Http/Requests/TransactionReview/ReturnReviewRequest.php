@@ -49,9 +49,15 @@ class ReturnReviewRequest extends FormRequest
                         $fail('Can only return to reviewers who have approved this transaction.');
                     }
 
-                    // Validate revision number - target must be lower than current
-                    if ($targetReviewer->revision_number >= $currentReviewer->revision_number) {
-                        $fail('Cannot return to a reviewer with equal or higher revision number.');
+                    // Validate target reviewer is actually before current reviewer
+                    // Allow returns within the same revision if target was created before current
+                    // OR target is from a previous revision
+                    $isValidTarget = ($targetReviewer->revision_number < $currentReviewer->revision_number) ||
+                                    ($targetReviewer->revision_number === $currentReviewer->revision_number && 
+                                     $targetReviewer->created_at < $currentReviewer->created_at);
+                    
+                    if (!$isValidTarget) {
+                        $fail('Cannot return to a reviewer that is not before the current reviewer.');
                     }
                 },
             ],

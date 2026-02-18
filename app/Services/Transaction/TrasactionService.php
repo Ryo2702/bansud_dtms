@@ -260,11 +260,56 @@ class TrasactionService
         //Update reviewer status based on action
         $this->updateReviewerStatus($transaction, $action, $actor, $remarks);
 
-        if ($action === 'approve' && !$transaction->fresh()->isCompleted()) {
-            $this->createNextReviewer($transaction->fresh());
+        if (in_array($action, ['approve', 'resubmit']) && !$transaction->fresh()->isCompleted()) {
+            $this->ensureReviewerForCurrentStep($transaction->fresh());
         }
 
         return $transaction->fresh(['workflow', 'reviewers', 'transactionLogs']);
+    }
+
+    protected function ensureReviewerForCurrentStep(Transaction $transaction)
+    {
+        // If there is already a pending reviewer for this transaction, don't create another one
+        if ($transaction->currentReviewer && $transaction->currentReviewer->status === 'pending') {
+            return;
+        }
+
+        $workflowSteps = $transaction->getWorkflowSteps();
+        $currentStep = $transaction->current_workflow_step;
+        $stepIndex = $currentStep - 1; // 0-indexed
+
+        if ($stepIndex < 0 || $stepIndex >= count($workflowSteps)) {
+            return;
+        }
+
+        $step = $workflowSteps[$stepIndex];
+        $dueDate = $this->calculateDueDate($step, $transaction->workflow);
+        $expectedMinutes = $this->calculateExpectedProcessingMinutes($step);
+
+        $reviewerId = $this->getReviewerForDepartment($step['department_id']);
+
+        $reviewer = TransactionReviewer::create([
+            'transaction_id' => $transaction->id,
+            'reviewer_id' => $reviewerId,
+            'department_id' => $step['department_id'],
+            'requested_by' => $transaction->requested_by,
+            'status' => 'pending',
+            'approve_type' => $step['action_type'] ?? 'review',
+            'received_status' => 'pending',
+            'due_date' => $dueDate,
+            'expected_processing_minutes' => $expectedMinutes,
+            'iteration_number' => $transaction->revision_number ?: 1,
+            'revision_number' => $transaction->revision_number ?: 1,
+        ]);
+
+        // Set grace period for auto-receive
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
+
+        // Send notification to the reviewer
+        $reviewerUser = User::find($reviewerId);
+        if ($reviewerUser) {
+            NotificationHelper::notifyNewReview($transaction, $reviewerUser, $reviewer);
+        }
     }
 
     public function getWorkflowProgress(Transaction $transaction)

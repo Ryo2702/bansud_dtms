@@ -33,8 +33,21 @@ class PendingReviewsQuery
 
         $query->where('status', 'pending')
             ->whereHas('transaction', function($q) {
-                $q->where('transaction_status', '!=', 'cancelled');
-            });
+                $q->where('transaction_status', '!=', 'cancelled')
+                  // Only show reviewer records whose department matches the transaction's CURRENT
+                  // active department. This eliminates stale 'pending' records from previous
+                  // return/revision cycles where the transaction has since moved on.
+                  ->whereColumn('transactions.department_id', 'transaction_reviewers.department_id');
+            })
+            // Secondary safety net for legacy/corrupt data: if the same reviewer has multiple
+            // pending records for the same transaction, only show the most recent one (highest id).
+            ->whereRaw('transaction_reviewers.id = (
+                SELECT MAX(tr_inner.id)
+                FROM transaction_reviewers tr_inner
+                WHERE tr_inner.transaction_id = transaction_reviewers.transaction_id
+                  AND tr_inner.reviewer_id    = transaction_reviewers.reviewer_id
+                  AND tr_inner.status         = \'pending\'
+            )');
 
         $this->applyFilters($query, $filters);
 

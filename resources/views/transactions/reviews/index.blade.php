@@ -34,12 +34,6 @@
                     <span>Pending Reviews</span>
                     <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['pending'] ?? 0) > 0 ? 'bg-blue-600' : 'bg-gray-400' }} rounded-full">{{ $stats['pending'] ?? 0 }}</span>
                 </a>
-                <a href="{{ route('transactions.reviews.index', ['tab' => 'resubmission']) }}"
-                    class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'resubmission' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
-                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                    <span>Resubmissions</span>
-                    <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['resubmission'] ?? 0) > 0 ? 'bg-orange-600' : 'bg-gray-400' }} rounded-full">{{ $stats['resubmission'] ?? 0 }}</span>
-                </a>
                 <a href="{{ route('transactions.reviews.index', ['tab' => 'returned']) }}"
                     class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'returned' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                     <i data-lucide="corner-down-left" class="w-4 h-4"></i>
@@ -104,45 +98,6 @@
                 </div>
             </x-card>
 
-        @elseif($tab === 'resubmission')
-            {{-- Resubmission Reviews --}}
-            <x-card>
-                <div class="p-4 border-b">
-                    <h2 class="text-lg font-semibold flex items-center gap-2">
-                        <i data-lucide="refresh-cw" class="w-5 h-5 text-orange-600"></i>
-                        Resubmitted Transactions
-                    </h2>
-                    <p class="text-sm text-gray-500 mt-1">Transactions that were returned and have been resubmitted for your review</p>
-                </div>
-
-                <x-data-table :headers="[
-                    ['label' => 'ID', 'key' => 'id', 'sortable' => true],
-                    ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
-                    ['label' => 'Transaction Number', 'key' => 'transaction_code', 'sortable' => true],
-                    ['label' => 'Transaction Type'],
-                    ['label' => 'Requested By'],
-                    ['label' => 'Origin Department'],
-                    ['label' => 'Current Step'],
-                    ['label' => 'Urgency', 'key' => 'urgency', 'sortable' => true],
-                    ['label' => 'Date Filed', 'key' => 'created_at', 'sortable' => true],
-                    ['label' => 'Process Time'],
-                    ['label' => 'Grace Period', 'key' => 'grace_period', 'sortable' => false],
-                    ['label' => 'Receiving Status', 'key' => 'received_status', 'sortable' => true],
-                    ['label' => 'Review Status', 'key' => 'status', 'sortable' => true],
-                    ['label' => 'Actions'],
-                ]" variant="default"
-                    emptyMessage="No resubmitted transactions at the moment." emptyIcon="refresh-cw">
-                    @foreach ($resubmissionReviews as $review)
-                        @include('transactions.reviews.partials._review_row', ['review' => $review])
-                    @endforeach
-                </x-data-table>
-
-                {{-- Pagination --}}
-                <div class="mt-4">
-                    {{ $resubmissionReviews->links() }}
-                </div>
-            </x-card>
-
         @elseif($tab === 'returned')
             {{-- Returned Transactions --}}
             <x-card>
@@ -161,7 +116,7 @@
                     ['label' => 'Transaction Type'],
                     ['label' => 'Requested By'],
                     ['label' => 'Origin Department'],
-                    ['label' => 'Current Step'],
+                    ['label' => 'Returned From'],
                     ['label' => 'Urgency', 'key' => 'urgency', 'sortable' => true],
                     ['label' => 'Date Filed', 'key' => 'created_at', 'sortable' => true],
                     ['label' => 'Process Time'],
@@ -172,7 +127,7 @@
                 ]" variant="default"
                     emptyMessage="No returned transactions at the moment." emptyIcon="corner-down-left">
                     @foreach ($returnedReviews as $review)
-                        @include('transactions.reviews.partials._review_row', ['review' => $review])
+                        @include('transactions.reviews.partials._review_row', ['review' => $review, 'tab' => 'returned'])
                     @endforeach
                 </x-data-table>
 

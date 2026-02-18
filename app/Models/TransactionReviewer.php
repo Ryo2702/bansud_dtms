@@ -220,11 +220,23 @@ class TransactionReviewer extends Model
      */
     public function isResubmissionFromRejection(): bool
     {
+        // Check if revision number > 1 (new return flow)
+        if ($this->revision_number > 1) {
+            // Check if there's a previous reviewer with 'returned' status
+            $previousReview = static::where('transaction_id', $this->transaction_id)
+                ->where('revision_number', $this->revision_number - 1)
+                ->whereIn('status', ['returned', 're_submit'])
+                ->exists();
+
+            return $previousReview;
+        }
+
+        // Fallback to old flow with iteration_number
         if ($this->iteration_number <= 1) {
             return false;
         }
 
-        // Check if the previous reviewer returned this transaction for resubmission
+        // Check if the previous reviewer returned this transaction for resubmission (old flow)
         if ($this->previous_reviewer_id) {
             $previousReview = static::where('transaction_id', $this->transaction_id)
                 ->where('reviewer_id', $this->previous_reviewer_id)
@@ -428,7 +440,7 @@ class TransactionReviewer extends Model
 
     public function isResubmission(): bool
     {
-        return $this->iteration_number > 1;
+        return $this->revision_number > 1 || $this->iteration_number > 1;
     }
 
     public function wasSeletectedAsPrevious() 

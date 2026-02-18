@@ -198,10 +198,10 @@
             <div class="flex items-center gap-3 p-4 bg-cyan-50 rounded-lg border border-cyan-200">
                 <i data-lucide="refresh-cw" class="w-8 h-8 text-cyan-600"></i>
                 <div class="flex-1">
-                    <p class="font-semibold text-cyan-900">Mark as Resubmitted</p>
+                    <p class="font-semibold text-cyan-900">Confirm Resubmission Receipt</p>
                     <p class="text-sm text-cyan-700">Transaction: <span id="resubmitTransactionCode"
                             class="font-mono font-bold"></span></p>
-                    <p class="text-xs text-cyan-600 mt-1">Resubmission #<span id="resubmitIterationNumber"></span></p>
+                    <p class="text-xs text-cyan-600 mt-1"><span id="resubmitIterationNumber"></span></p>
                 </div>
             </div>
 
@@ -211,7 +211,6 @@
                     <div class="flex-1">
                         <p class="text-sm font-semibold text-blue-900 mb-1">Received By:</p>
                         <div id="resubmitReceiverInfo" class="flex items-center gap-2">
-                            {{-- This will be populated dynamically via JavaScript based on who received the transaction --}}
                         </div>
                     </div>
                 </div>

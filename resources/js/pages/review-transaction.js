@@ -22,24 +22,82 @@ window.showNotReceivedModalInline = function(reviewId, transactionCode) {
     }
 };
 
-window.showResubmitModal = function(reviewId, transactionCode, iterationNumber, receiverName, receiverEmail, receiverType, receivedBy) {
+window.showResubmitModal = function(reviewId, transactionCode, revisionNumber, receiverName, receiverEmail, receiverType, receivedBy) {
     const modal = document.getElementById('resubmitModal');
+    
     if (modal) {
-        document.getElementById('resubmitTransactionCode').textContent = transactionCode;
-        document.getElementById('resubmitIterationNumber').textContent = iterationNumber;
-        document.getElementById('resubmitReceiverName').textContent = receiverName;
-        document.getElementById('resubmitReceiverEmail').textContent = receiverEmail || 'N/A';
-        document.getElementById('resubmitReceiverType').textContent = receiverType;
+        const codeElement = document.getElementById('resubmitTransactionCode');
+        const revisionElement = document.getElementById('resubmitIterationNumber');
+        const formElement = document.getElementById('resubmitForm');
+        const receiverInfoElement = document.getElementById('resubmitReceiverInfo');
 
-        const form = document.getElementById('resubmitForm');
-        form.action = `/transactions/reviews/${reviewId}/resubmit`;
-
-        const receivedByInput = document.getElementById('resubmitReceivedBy');
-        if (receivedByInput) {
-            receivedByInput.value = receivedBy || '';
+        if (codeElement) {
+            codeElement.textContent = transactionCode;
+        }
+        
+        if (revisionElement) {
+            revisionElement.textContent = `Revision #${revisionNumber}`;
+        }
+        
+        if (formElement) {
+            formElement.action = `/transactions/reviews/${reviewId}/resubmit`;
         }
 
-        modal.showModal();
+        // Populate receiver information if element exists
+        if (receiverInfoElement) {
+             let receiverHTML = '';
+
+            // If no receiver info provided, default to current user (will be populated by blade if not passed)
+            // But since this is a JS file, we'll try to use passed values or basic fallback
+            // Note: In the blade version we access auth()->user(), here we rely on params or config
+            
+            if (!receiverName && window.reviewTransactionConfig && window.reviewTransactionConfig.currentUser) {
+                // Use current user from config if available
+                const user = window.reviewTransactionConfig.currentUser;
+                receiverName = user.name;
+                receiverEmail = user.email;
+                receiverType = user.type; // or derived
+            }
+            
+            if (receiverName) {
+                const initials = receiverName.charAt(0).toUpperCase();
+                let badgeText = '';
+
+                if (receivedBy === 'staff') {
+                   badgeText = 'Staff';
+                } else if (receiverType === 'Head') {
+                   badgeText = 'Department Head';
+                } else if (receiverType === 'Staff') {
+                   badgeText = 'Staff';
+                }
+                
+                receiverHTML = `
+                    <div class="avatar placeholder">
+                        <div class="bg-blue-600 text-white rounded-full w-8">
+                            <span class="text-xs">${initials}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-blue-900">${receiverName}</p>
+                        ${receiverEmail ? `<p class="text-xs text-blue-700">${receiverEmail}</p>` : ''}
+                        ${badgeText ? `<span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">${badgeText}</span>` : ''}
+                    </div>
+                `;
+            } else {
+                 // Fallback if no user info
+                 receiverHTML = `<div class="text-sm text-gray-500">Receiver info unavailable</div>`;
+            }
+            
+            receiverInfoElement.innerHTML = receiverHTML;
+        }
+
+        if (modal.showModal) {
+            modal.showModal();
+        } else {
+            modal.classList.remove('hidden');
+        }
+    } else {
+        console.error('Modal element with ID "resubmitModal" not found');
     }
 };
 
@@ -145,10 +203,25 @@ function initializeReturnForm() {
     const returnForm = document.getElementById('return-form');
     if (!returnForm) return;
 
+    let isConfirmed = false;
+
     // Handle form submission
     returnForm.addEventListener('submit', function(e) {
+        console.log('Return form submitted, isConfirmed:', isConfirmed);
+
+        // Check HTML5 validation first
+        if (!returnForm.checkValidity()) {
+            // Let browser show validation errors
+            return;
+        }
+
+        // If already confirmed, allow submission
+        if (isConfirmed) {
+            console.log('Form confirmed, allowing submission');
+            return;
+        }
+
         e.preventDefault();
-        console.log('Return form submitted');
 
         const targetReviewerSelect = returnForm.querySelector('select[name="return_target_reviewer_id"]');
         if (!targetReviewerSelect || !targetReviewerSelect.value) {
@@ -164,6 +237,7 @@ function initializeReturnForm() {
 
         if (confirm(confirmMessage)) {
             console.log('User confirmed, submitting form...');
+            isConfirmed = true;
             returnForm.submit();
         } else {
             console.log('User cancelled');
@@ -214,17 +288,33 @@ function initializeActionTypeDescription() {
 // Initialize Approve Form Confirmation
 function initializeApproveFormConfirmation() {
     const approveForm = document.getElementById('approve-form');
-    if (approveForm) {
-        approveForm.addEventListener('submit', function(e) {
-            const actionTypeSelect = approveForm.querySelector('select[name="approve_type"]');
-            if (actionTypeSelect) {
-                const actionType = actionTypeSelect.selectedOptions[0].text;
-                if (!confirm(`Are you sure you want to ${actionType.split(' - ')[0]}? This action cannot be undone.`)) {
-                    e.preventDefault();
-                }
+    if (!approveForm) return;
+
+    let isConfirmed = false;
+
+    approveForm.addEventListener('submit', function(e) {
+        // Check HTML5 validation first
+        if (!approveForm.checkValidity()) {
+            // Let browser show validation errors
+            return;
+        }
+
+        // If already confirmed, allow submission
+        if (isConfirmed) {
+            return;
+        }
+
+        e.preventDefault();
+
+        const actionTypeSelect = approveForm.querySelector('select[name="approve_type"]');
+        if (actionTypeSelect) {
+            const actionType = actionTypeSelect.selectedOptions[0].text;
+            if (confirm(`Are you sure you want to ${actionType.split(' - ')[0]}? This action cannot be undone.`)) {
+                isConfirmed = true;
+                approveForm.submit();
             }
-        });
-    }
+        }
+    });
 }
 
 // Countdown Timer for Reviewer Due Date

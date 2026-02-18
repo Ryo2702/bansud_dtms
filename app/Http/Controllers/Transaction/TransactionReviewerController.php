@@ -174,8 +174,10 @@ class TransactionReviewerController extends Controller
 
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
 
-        // Returned reviews - reviewers who have returned transactions (status = 'returned' or 're_submit')
-        // Include cancelled transactions since they may have been cancelled after being returned
+        // Returned reviews - reviewer records where this user returned a transaction,
+        // AND the transaction is STILL actively in a returned_to_* state (not yet resubmitted).
+        // Old 'returned'/'re_submit' records from prior revision cycles are excluded because
+        // the transaction's current_state will no longer be 'returned_to_%' once resubmitted.
         $returnedQueryBase = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -189,13 +191,23 @@ class TransactionReviewerController extends Controller
             'previousReviewer.department'
         ])
         ->whereIn('status', ['returned', 're_submit'])
-        ->whereHas('transaction', function($q) use ($user) {
-            // No transaction status filter - show all returned including cancelled
-            $q->where('id', '>', 0); // Just to ensure transaction exists
+        ->whereHas('transaction', function($q) {
+            // Only include transactions that are CURRENTLY in a returned state.
+            // This eliminates stale records from previous revision cycles where the
+            // transaction has since been resubmitted and moved on to another state.
+            $q->where('current_state', 'like', 'returned_to_%');
         });
 
         if (!$user->isAdmin()) {
             $returnedQueryBase->forReviewer($user->id);
+
+            // Additionally, exclude transactions where this user is now the destination
+            // receiver (they have a new 'pending' record).  Those should appear only in
+            // the Pending tab, not here.
+            $returnedQueryBase->whereDoesntHave('transaction.reviewers', function ($q) use ($user) {
+                $q->where('reviewer_id', $user->id)
+                  ->where('status', 'pending');
+            });
         }
 
         // Apply filters

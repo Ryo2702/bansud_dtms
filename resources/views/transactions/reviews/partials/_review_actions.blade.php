@@ -1,5 +1,5 @@
 {{-- Review Actions Partial --}}
-@if ($reviewer->received_status === 'received')
+@if ($reviewer->received_status === 'received' && $reviewer->status === 'pending')
 <x-card title="Your Decision">
     {{-- Decision Type Dropdown --}}
     <div class="mb-6">
@@ -54,10 +54,15 @@
                     <textarea name="remarks" class="w-full border rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-gray-300" rows="3"
                         placeholder="Add any comments, notes, or recommendations..."></textarea>
                 </div>
+                @php
+                    $transaction = $reviewer->transaction;
+                    $isLastStep = $transaction->current_workflow_step >= $transaction->total_workflow_steps;
+                    $buttonText = $isLastStep ? 'Forward Submit' : 'Submit Approve';
+                @endphp
                 <button type="submit"
                     class="w-full px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
                     <i data-lucide="check" class="w-4 h-4"></i>
-                    Submit Approve
+                    {{ $buttonText }}
                 </button>
             </form>
         </div>
@@ -82,24 +87,37 @@
                         <span class="font-medium">Return To <span class="text-red-500">*</span></span>
                     </label>
                     @php
-                        // Get all approved reviewers before current step
-                        $availableReviewers = $reviewer->transaction->reviewers()
+                       $availableReviewers = $reviewer->transaction->reviewers()
                             ->where('status', 'approved')
-                            ->where('revision_number', '<', $reviewer->revision_number)
+                            ->where('department_id', '!=', $reviewer->department_id) // Exclude same-department (prevents self-loop returns)
+                            ->where(function($query) use ($reviewer) {
+                                $query->where('revision_number', '<', $reviewer->revision_number)
+                                      ->orWhere(function($q) use ($reviewer) {
+                                          $q->where('revision_number', '=', $reviewer->revision_number)
+                                            ->where('created_at', '<', $reviewer->created_at);
+                                      });
+                            })
+                            ->where('id', '!=', $reviewer->id) // Exclude current reviewer
                             ->with(['reviewer', 'department'])
                             ->orderBy('created_at', 'desc')
                             ->get();
                     @endphp
                     
+                    @php
+                        $transaction = $reviewer->transaction;
+                        $isAtOrigin = $reviewer->department_id === $transaction->origin_department_id;
+                    @endphp
                     <select name="return_target_reviewer_id" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
                         <option value="">Select where to return...</option>
                         
-                        {{-- Return to Origin Option --}}
-                        <option value="origin" 
-                            data-revision="origin"
-                            data-department="{{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}">
-                            Return to Origin - {{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}
-                        </option>
+                        {{-- Return to Origin Option (hidden if already at origin) --}}
+                        @if(!$isAtOrigin)
+                            <option value="origin" 
+                                data-revision="origin"
+                                data-department="{{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}">
+                                Return to Origin - {{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}
+                            </option>
+                        @endif
                         
                         @if($availableReviewers->isNotEmpty())
                             <optgroup label="Previous Reviewers">
@@ -115,9 +133,11 @@
                         @endif
                     </select>
                     <p class="text-sm text-gray-500 mt-2">
-                        @if($availableReviewers->isNotEmpty())
-                            Select to return to origin or a previous reviewer. Current revision: #{{ $reviewer->revision_number }}
-                        @else
+                        @if($isAtOrigin && $availableReviewers->isEmpty())
+                            No return options available. You are at the origin department.
+                        @elseif($availableReviewers->isNotEmpty())
+                            Select {{ !$isAtOrigin ? 'to return to origin or ' : '' }}a previous reviewer. Current revision: #{{ $reviewer->revision_number }}
+                        @elseif(!$isAtOrigin)
                             Select "Return to Origin" to send this transaction back to the originating department.
                         @endif
                     </p>
@@ -160,72 +180,108 @@
     </div>
 </x-card>
 @else
-{{-- Not Received Notice --}}
 <x-card>
     <div class="p-6 text-center">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-yellow-100 mb-4">
-            <i data-lucide="package-x" class="w-8 h-8 text-yellow-600"></i>
-        </div>
-        <h3 class="text-lg font-semibold text-gray-900 mb-2">Transaction Not Yet Received</h3>
-        <p class="text-gray-600 mb-4">
-            This transaction must be marked as received before you can review and make a decision.
-        </p>
-        @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
-            @if ($reviewer->isResubmissionFromRejection())
-                {{-- Resubmit button for direct resubmissions --}}
-                @php
-                    $receiverName = $reviewer->received_by_name ?? auth()->user()->name;
-                    $receiverEmail = $reviewer->received_by_email ?? auth()->user()->email;
-                    $receiverType = $reviewer->received_by_type ?? (auth()->user()->isHead() ? 'Head' : 'Staff');
-                    $receivedBy = $reviewer->received_by;
-                @endphp
-                <p class="text-sm text-gray-500 mb-4">
-                    This is a resubmission. Please confirm receipt to continue.
-                </p>
-                <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                    <button type="button"
-                        onclick="showResubmitModal('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}', '{{ $reviewer->iteration_number }}', '{{ $receiverName }}', '{{ $receiverEmail }}', '{{ $receiverType }}', '{{ $receivedBy }}')"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
-                        <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
-                        Confirm Resubmission Receipt
-                    </button>
-                    <a href="{{ route('transactions.reviews.index') }}" class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
-                        <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
-                        Back to Reviews
-                    </a>
-                </div>
-            @else
-                {{-- Regular receive/not received buttons --}}
-                <p class="text-sm text-gray-500 mb-4">
-                    Please confirm whether you have received this transaction.
-                </p>
-                <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                    <button type="button"
-                        onclick="showReceiveModalInline('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
-                        <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
-                        Mark as Received
-                    </button>
-                    <button type="button"
-                        onclick="showNotReceivedModalInline('{{ $reviewer->id }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md">
-                        <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
-                        Mark as Not Received
-                    </button>
-                    <a href="{{ route('transactions.reviews.index') }}" class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
-                        <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
-                        Back to Reviews
-                    </a>
-                </div>
-            @endif
-        @else
-            <p class="text-sm text-gray-500 mb-4">
-                Please wait for your department head or staff to mark this transaction as received.
+        @if(in_array($reviewer->status, ['returned', 're_submit']))
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-orange-100 mb-4">
+                <i data-lucide="clock" class="w-8 h-8 text-orange-600"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">Awaiting Resubmission</h3>
+            <p class="text-gray-600 mb-4">
+                You returned this transaction. It is now waiting for the receiving department to make corrections and resubmit.
             </p>
-            <a href="{{ route('transactions.reviews.index') }}" class="btn btn-outline">
-                <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
-                Back to Reviews
-            </a>
+            <div class="flex flex-col items-center gap-3">
+                @php
+                    $isReturnToOrigin = in_array($reviewer->return_type ?? '', ['return_to_originator', 'return_to_origin']);
+                @endphp
+                <span class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full
+                    {{ $isReturnToOrigin ? 'bg-orange-100 text-orange-800' : 'bg-purple-100 text-purple-800' }}">
+                    <i data-lucide="{{ $isReturnToOrigin ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-4 h-4"></i>
+                    {{ $isReturnToOrigin ? 'Returned to Origin' : 'Returned to Previous Step' }}
+                </span>
+                @if($reviewer->return_reason)
+                    <p class="text-sm text-gray-500 max-w-md">
+                        <span class="font-medium">Reason:</span> {{ $reviewer->return_reason }}
+                    </p>
+                @endif
+                <a href="{{ route('transactions.reviews.index', ['tab' => 'returned']) }}"
+                    class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 mt-2">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    Back to Returned Tab
+                </a>
+            </div>
+        @else
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-yellow-100 mb-4">
+                <i data-lucide="package-x" class="w-8 h-8 text-yellow-600"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">Transaction Not Yet Received</h3>
+            <p class="text-gray-600 mb-4">
+                This transaction must be marked as received before you can review and make a decision.
+            </p>
+            @if (auth()->user()->isHead())
+                @php
+                    $isResubmission = $reviewer->status === 'pending'
+                        && ($reviewer->isResubmissionFromRejection() || $reviewer->revision_number > 1);
+                @endphp
+                @if($isResubmission)
+                    {{-- Resubmission recipient — needs to confirm they received the corrected docs --}}
+                    <p class="text-sm text-gray-500 mb-4">
+                        <span class="badge badge-warning badge-lg gap-2 mb-2">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            Returned Transaction — Resubmission Required
+                        </span>
+                        <br>
+                        This transaction was returned for corrections. Please confirm receipt of the resubmission.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                        <form action="{{ route('transactions.reviews.resubmit', $reviewer) }}" method="POST" class="inline">
+                            @csrf
+                            <button type="submit"
+                                class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors duration-200">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4 mr-2"></i>
+                                Confirm Resubmission Receipt
+                            </button>
+                        </form>
+                        <a href="{{ route('transactions.reviews.index') }}"
+                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                            <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
+                            Back to Reviews
+                        </a>
+                    </div>
+                @else
+                    {{-- First-time / fresh receipt --}}
+                    <p class="text-sm text-gray-500 mb-4">
+                        Please confirm whether you have received this transaction.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                        <button type="button"
+                            onclick="showReceiveModalInline('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
+                            class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
+                            <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
+                            Mark as Received
+                        </button>
+                        <button type="button"
+                            onclick="showNotReceivedModalInline('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
+                            class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md">
+                            <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
+                            Mark as Not Received
+                        </button>
+                        <a href="{{ route('transactions.reviews.index') }}"
+                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                            <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
+                            Back to Reviews
+                        </a>
+                    </div>
+                @endif
+            @else
+                <p class="text-sm text-gray-500 mb-4">
+                    Please wait for your department head or staff to mark this transaction as received.
+                </p>
+                <a href="{{ route('transactions.reviews.index') }}" class="btn btn-outline">
+                    <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
+                    Back to Reviews
+                </a>
+            @endif
         @endif
     </div>
 </x-card>

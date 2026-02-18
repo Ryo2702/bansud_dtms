@@ -177,13 +177,27 @@ class TransactionReceiveController extends Controller
             return back()->with('error', 'You can only resubmit transactions assigned to your department.');
         }
 
+        // Check if workflow uses office_days and if today is a non-working day
+        if ($this->checkNonWorkingDay($reviewer)) {
+            return redirect()->back()
+                ->with('error', 'Transactions cannot be resubmitted/received on non-working days (weekends and holidays) for office days workflows. Please come back on the next working day.');
+        }
+
         // Verify the status is re_submit or returned (awaiting resubmission)
-        if (!in_array($reviewer->status, ['re_submit', 'returned'])) {
+        // If status is pending but it's a resubmission (revision > 1), allow if receiving not yet confirmed
+        if ($reviewer->status === 'pending') {
+             if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1) {
+                 return back()->with('error', 'This transaction is not in resubmission status.');
+             }
+             // For pending resubmissions, we allow this action as a way to confirm receipt
+        } elseif (!in_array($reviewer->status, ['re_submit', 'returned'])) {
             return back()->with('error', 'This transaction is not in resubmission status.');
         }
 
-        // Verify this is actually a resubmission (iteration_number > 1)
-        if ($reviewer->iteration_number <= 1) {
+        // Verify this is actually a resubmission (check revision_number first for new flow)
+        // We allow if status is returned/re_submit (meaning it WAS returned)
+        // OR if revision > 1 (meaning it IS a resubmission)
+        if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1 && !in_array($reviewer->status, ['returned', 're_submit'])) {
             return back()->with('error', 'This action is only available for resubmissions.');
         }
 

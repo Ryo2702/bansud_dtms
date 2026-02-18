@@ -14,12 +14,6 @@
             <span>In Progress</span>
             <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['in_progress'] ?? 0) > 0 ? 'bg-blue-500' : 'bg-gray-400' }} rounded-full">{{ $stats['in_progress'] ?? 0 }}</span>
         </a>
-        <a href="{{ route('transactions.my', ['tab' => 'rejected']) }}"
-            class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap {{ $tab === 'rejected' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span>Resubmission</span>
-            <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['rejected'] ?? 0) > 0 ? 'bg-red-500' : 'bg-gray-400' }} rounded-full">{{ $stats['rejected'] ?? 0 }}</span>
-        </a>
         <a href="{{ route('transactions.my', ['tab' => 'returned']) }}"
             class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap {{ $tab === 'returned' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
             <i data-lucide="corner-down-left" class="w-4 h-4"></i>

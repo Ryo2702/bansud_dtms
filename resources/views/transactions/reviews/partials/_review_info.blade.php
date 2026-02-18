@@ -124,8 +124,15 @@
         </dd>
     </div>
     <div>
-        <dt class="text-sm text-gray-500">Iteration</dt>
-        <dd class="font-medium">{{ $review->iteration_number ?? 1 }}</dd>
+        <dt class="text-sm text-gray-500">Revision Cycle</dt>
+        <dd class="font-medium">
+            @php $resubNo = max($review->revision_number, $review->iteration_number, 1); @endphp
+            @if($resubNo > 1)
+                Resubmission #{{ $resubNo }}
+            @else
+                First Submission
+            @endif
+        </dd>
     </div>
     @if ($review->reviewed_at)
         <div>

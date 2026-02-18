@@ -45,19 +45,22 @@ class WorkflowEngineService
             DB::beginTransaction();
 
             $currentState = $transaction->current_state;
-            $transitions = $transaction->workflow->getTransition();
+            $transitions = $transaction->getTransitions();
 
             // Handle resubmit action on returned states
             // When a transaction is returned for resubmission, resubmitting should move it back to the returning department
             if (str_starts_with($currentState, 'returned_to_') && $action === 'resubmit') {
                 // Find the department that returned it for resubmission
                 $lastReturnedReviewer = $transaction->reviewers()
-                    ->where('status', 're_submit')
+                    ->whereIn('status', ['re_submit', 'returned'])
                     ->latest('reviewed_at')
                     ->first();
 
-                if ($lastReturnedReviewer && $lastReturnedReviewer->department) {
-                    $departmentName = strtolower(str_replace(' ', '_', $lastReturnedReviewer->department->name));
+                // If the return was to origin, always restart from the beginning
+                if ($lastReturnedReviewer && $lastReturnedReviewer->return_type === 'return_to_originator') {
+                    $nextState = $this->resolveReturnToOriginNextState($transaction);
+                } elseif ($lastReturnedReviewer && $lastReturnedReviewer->department) {
+                    $departmentName = $this->sanitizeDepartmentName($lastReturnedReviewer->department->name);
                     $nextState = "pending_{$departmentName}_review";
                 } else {
                     // Fallback to first step if we can't determine the returning department
@@ -70,12 +73,15 @@ class WorkflowEngineService
                 $action = 'resubmit';
                 // Determine next state same as resubmit
                 $lastReturnedReviewer = $transaction->reviewers()
-                    ->where('status', 're_submit')
+                    ->whereIn('status', ['re_submit', 'returned'])
                     ->latest('reviewed_at')
                     ->first();
 
-                if ($lastReturnedReviewer && $lastReturnedReviewer->department) {
-                    $departmentName = strtolower(str_replace(' ', '_', $lastReturnedReviewer->department->name));
+                // If the return was to origin, resolve the correct next state
+                if ($lastReturnedReviewer && $lastReturnedReviewer->return_type === 'return_to_originator') {
+                    $nextState = $this->resolveReturnToOriginNextState($transaction);
+                } elseif ($lastReturnedReviewer && $lastReturnedReviewer->department) {
+                    $departmentName = $this->sanitizeDepartmentName($lastReturnedReviewer->department->name);
                     $nextState = "pending_{$departmentName}_review";
                 } else {
                     $nextState = $transaction->workflow->getInitialState();
@@ -108,7 +114,7 @@ class WorkflowEngineService
             // Update transaction state
             $updateData = ['current_state' => $nextState];
 
-            // Align current_workflow_step with next pending review state
+            // Align current_workflow_step and department_id with next pending review state
             if (preg_match('/pending_(.+)_review/', $nextState, $matches)) {
                 $targetDept = str_replace('_', ' ', $matches[1]);
                 $steps = $transaction->getWorkflowSteps();
@@ -119,6 +125,9 @@ class WorkflowEngineService
                     $order = $step['order'] ?? ($idx + 1);
                     if ($name && strcasecmp($name, $targetDept) === 0) {
                         $updateData['current_workflow_step'] = (int) $order;
+                        // Keep department_id in sync so PendingReviewsQuery can use it
+                        // as a reliable "who owns this transaction right now" signal.
+                        $updateData['department_id'] = $step['department_id'];
                         break;
                     }
                 }
@@ -167,11 +176,45 @@ class WorkflowEngineService
     }
 
     /**
+     * Resolve the next state after a "return to origin" transaction is approved by the origin department.
+     *
+     * When the origin department IS the first workflow step, naively returning to getInitialState()
+     * (= step 1 pending) causes an infinite loop: the step-1 reviewer just approved yet another
+     * step-1 reviewer is immediately created.  In that case we must advance to step 2 instead.
+     *
+     * When the origin department is NOT in the workflow (e.g. the submitting department is outside
+     * the workflow), restarting at step 1 is correct – step 1 is a different department.
+     */
+    protected function resolveReturnToOriginNextState(Transaction $transaction): string
+    {
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $originDeptId = $transaction->origin_department_id;
+
+        // Detect whether the origin department is the first workflow step.
+        $isOriginFirstStep = !empty($steps) && ($steps[0]['department_id'] == $originDeptId);
+
+        if ($isOriginFirstStep) {
+            if (count($steps) > 1) {
+                // Origin == step 1 and the origin reviewer has already approved.
+                // Move forward to step 2 to avoid re-creating a step-1 reviewer (loop).
+                $nextDeptName = $this->sanitizeDepartmentName($steps[1]['department_name']);
+                return "pending_{$nextDeptName}_review";
+            }
+
+            // Only one workflow step (origin = step 1 = only step) → complete.
+            return 'completed';
+        }
+
+        // Origin is outside the workflow → restart normally at step 1.
+        return $transaction->workflow->getInitialState();
+    }
+
+    /**
      * Sanitize department name for state string
      */
     protected function sanitizeDepartmentName(string $name): string
     {
-        return strtolower(str_replace(' ', '_', preg_replace('/[^a-zA-Z0-9\s]/', '', $name)));
+        return strtolower(str_replace([' ', '/', '-', '&', ',', '.', '(', ')'], '_', trim($name)));
     }
 
     /**
@@ -180,7 +223,7 @@ class WorkflowEngineService
     public function getAvailableActions(Transaction $transaction, User $user): array
     {
         $currentState = $transaction->current_state;
-        $transitions = $transaction->workflow->getTransition();
+        $transitions = $transaction->getTransitions();
 
         if (!isset($transitions[$currentState])) {
             return [];

@@ -217,11 +217,12 @@
                         </div>
                     @endif
 
-                    @if ($reviewer->iteration_number > 1)
+                    @if ($reviewer->revision_number > 1 || $reviewer->iteration_number > 1)
+                        @php $resubNo = max($reviewer->revision_number, $reviewer->iteration_number); @endphp
                         <div class="mt-4 p-3 bg-info/10 border border-info/30 rounded-lg">
                             <div class="flex items-center gap-2 text-info">
                                 <i data-lucide="refresh-cw" class="w-5 h-5"></i>
-                                <span class="font-medium">This is resubmission #{{ $reviewer->iteration_number }}</span>
+                                <span class="font-medium">This is resubmission #{{ $resubNo }}</span>
                             </div>
                             <p class="text-sm text-gray-600 mt-1">This transaction was previously returned and has been
                                 resubmitted for review.</p>
@@ -329,12 +330,13 @@
                             <dd class="text-sm">{{ $reviewer->created_at->format('M d, Y h:i A') }}</dd>
                         </div>
                         <div>
-                            <dt class="text-sm text-gray-500">Iteration</dt>
+                            <dt class="text-sm text-gray-500">Revision Cycle</dt>
                             <dd>
-                                @if ($reviewer->iteration_number > 1)
-                                    <span class="badge badge-info">Resubmission #{{ $reviewer->iteration_number }}</span>
+                                @php $resubNo = max($reviewer->revision_number, $reviewer->iteration_number); @endphp
+                                @if ($resubNo > 1)
+                                    <span class="badge badge-info">Resubmission #{{ $resubNo }}</span>
                                 @else
-                                    <span class="badge badge-ghost">First Review</span>
+                                    <span class="badge badge-ghost">First Submission</span>
                                 @endif
                             </dd>
                         </div>
@@ -357,7 +359,8 @@
                                 <div class="p-4 bg-green-50 rounded-lg border border-green-200 space-y-3">
                                     <div class="flex items-center gap-2 text-green-700">
                                         <i data-lucide="check-circle" class="w-5 h-5"></i>
-                                        <span class="font-semibold">Approved - Iteration #{{ $approval->iteration_number ?? '1' }}</span>
+                                        @php $revNo = max($approval->revision_number, $approval->iteration_number, 1); @endphp
+                                        <span class="font-semibold">Approved - Rev #{{ $revNo }}</span>
                                     </div>
 
                                     {{-- Approved By --}}
@@ -423,12 +426,13 @@
                 @endif
 
                 {{-- Previous Return (if resubmission) --}}
-                @if ($reviewer->iteration_number > 1 && $reviewer->previousReviewer)
+                @php $resubNo = max($reviewer->revision_number, $reviewer->iteration_number); @endphp
+                @if ($resubNo > 1 && $reviewer->previousReviewer)
                     <x-card title="Previous Review">
                         <div class="p-4 bg-red-50 rounded-lg border border-red-200 space-y-4">
                             <div class="flex items-center gap-2 text-error">
                                 <i data-lucide="x-circle" class="w-5 h-5"></i>
-                                <span class="font-semibold">Previously Returned - Iteration #{{ $reviewer->iteration_number - 1 }}</span>
+                                <span class="font-semibold">Previously Returned - Rev #{{ $resubNo - 1 }}</span>
                             </div>
 
                             {{-- Returned By --}}

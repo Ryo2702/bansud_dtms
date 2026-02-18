@@ -13,48 +13,42 @@ class ResubmitTransactionAction
      */
     public function execute(TransactionReviewer $reviewer, User $user): void
     {
-        // For office_days workflows, do NOT auto-receive
-        // Reviewer must manually confirm receipt, especially on non-working days
+        // For resubmissions, we always set grace period first
+        // This ensures tracking starts with the proper configuration
+        \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
+
+        $now = system_now();
         $workflow = $reviewer->transaction->workflow;
         $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
 
-        if ($isOfficeDays) {
-            // Keep as pending for office_days workflows
-            $updates = [
-                'status' => 'pending',
-                'received_status' => 'pending',
-            ];
+        // Direct action: mark as received so the reviewer can proceed to decision
+        $updates = [
+            'status' => 'pending',
+            'received_status' => 'received',
+            'received_at' => $now,
+            'received_by' => $user->id,
+            'started_processing_at' => $now,
+        ];
 
-            $reviewer->update($updates);
-
-            // Set grace period for office_days workflows
-            \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
-        } else {
-            // For regular workflows, set grace period first before auto-receive
-            // This ensures resubmissions are tracked with grace period
-            \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
-
-            // Auto-receive for other calculation methods
-            $now = system_now();
-
-            $updates = [
-                'status' => 'pending',
-                'received_status' => 'received',
-                'received_at' => $now,
-                'received_by' => $user->id,
-                'started_processing_at' => $now,
-            ];
-
-            // Set original_started_processing_at only if this is the first time
-            if (!$reviewer->original_started_processing_at) {
-                $updates['original_started_processing_at'] = $now;
-            }
-
-            $reviewer->update($updates);
+        // Set original_started_processing_at only if this is the first time
+        if (!$reviewer->original_started_processing_at) {
+            $updates['original_started_processing_at'] = $now;
         }
 
-        // Send notification to the assigned reviewer
+        $reviewer->update($updates);
+
+        // Log the resubmission action
         $transaction = $reviewer->transaction;
+        \App\Models\TransactionLog::create([
+            'transaction_id' => $transaction->id,
+            'from_state' => $transaction->current_state,
+            'to_state' => $transaction->current_state,
+            'action' => 'resubmit',
+            'action_by' => $user->id,
+            'remarks' => "Transaction confirmed for resubmission review (Revision #{$reviewer->revision_number})" . ($isOfficeDays ? ' - Manual receipt confirmation' : ' - Auto-received'),
+        ]);
+
+        // Send notification to the assigned reviewer
         $assignedReviewer = $reviewer->reviewer;
 
         if ($assignedReviewer) {

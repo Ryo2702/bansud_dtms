@@ -71,65 +71,69 @@
         }, 100);
     }
 
-    function showResubmitModal(reviewId, transactionCode, iterationNumber, receiverName = null, receiverEmail = null, receiverType = null, receivedBy = null) {
-        const codeElement = document.getElementById('resubmitTransactionCode');
-        const iterationElement = document.getElementById('resubmitIterationNumber');
-        const formElement = document.getElementById('resubmitForm');
-        const receiverInfoElement = document.getElementById('resubmitReceiverInfo');
+    function showResubmitModal(reviewId, transactionCode, revisionNumber, receiverName = null, receiverEmail = null, receiverType = null, receivedBy = null) {
+        try {
+            const codeElement = document.getElementById('resubmitTransactionCode');
+            const revisionElement = document.getElementById('resubmitIterationNumber');
+            const formElement = document.getElementById('resubmitForm');
+            const receiverInfoElement = document.getElementById('resubmitReceiverInfo');
 
-        if (codeElement && formElement && iterationElement) {
-            codeElement.textContent = transactionCode;
-            iterationElement.textContent = iterationNumber;
-            formElement.action = `/transactions/reviews/${reviewId}/resubmit`;
-        }
+            if (codeElement) {
+                codeElement.textContent = transactionCode;
+            } else {
+                console.error('Element with ID "resubmitTransactionCode" not found');
+            }
+            
+            if (revisionElement) {
+                revisionElement.textContent = `Revision #${revisionNumber}`;
+            } else {
+                console.error('Element with ID "resubmitIterationNumber" not found');
+            }
+            
+            if (formElement) {
+                formElement.action = `/transactions/reviews/${reviewId}/resubmit`;
+            } else {
+                console.error('Element with ID "resubmitForm" not found');
+            }
 
         // Populate receiver information
         if (receiverInfoElement) {
             let receiverHTML = '';
 
-            if (receiverName) {
-                const initials = receiverName.charAt(0).toUpperCase();
-                let badgeText = '';
-
-                if (receivedBy === 'staff') {
-                    badgeText = 'Staff';
-                } else if (receiverType === 'Head') {
-                    badgeText = 'Department Head';
-                } else if (receiverType === 'Staff') {
-                    badgeText = 'Staff';
-                }
-
-                receiverHTML = `
-                    <div class="avatar placeholder">
-                        <div class="bg-blue-600 text-white rounded-full w-8">
-                            <span class="text-xs">${initials}</span>
-                        </div>
-                    </div>
-                    <div>
-                        <p class="text-sm font-medium text-blue-900">${receiverName}</p>
-                        ${receiverEmail ? `<p class="text-xs text-blue-700">${receiverEmail}</p>` : ''}
-                        ${badgeText ? `<span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">${badgeText}</span>` : ''}
-                    </div>
-                `;
-            } else {
-                // Default to current user
-                receiverHTML = `
-                    <div class="avatar placeholder">
-                        <div class="bg-blue-600 text-white rounded-full w-8">
-                            <span class="text-xs">{{ substr(auth()->user()->name ?? 'U', 0, 1) }}</span>
-                        </div>
-                    </div>
-                    <div>
-                        <p class="text-sm font-medium text-blue-900">{{ auth()->user()->name }}</p>
-                        <p class="text-xs text-blue-700">{{ auth()->user()->email }}</p>
-                        @if (auth()->user()->isHead())
-                            <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Department Head</span>
-                        @elseif(auth()->user()->type === 'Staff')
-                            <span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">Staff</span>
-                        @endif
-                    </div>
-                `;
+            // If no receiver info provided, default to current user
+            if (!receiverName) {
+                receiverName = '{{ auth()->user()->name }}';
+                receiverEmail = '{{ auth()->user()->email }}';
+                @if (auth()->user()->isHead())
+                    receiverType = 'Head';
+                @elseif(auth()->user()->type === 'Staff')
+                    receiverType = 'Staff';
+                @endif
             }
+
+            const initials = receiverName.charAt(0).toUpperCase();
+            let badgeText = '';
+
+            if (receivedBy === 'staff') {
+                badgeText = 'Staff';
+            } else if (receiverType === 'Head') {
+                badgeText = 'Department Head';
+            } else if (receiverType === 'Staff') {
+                badgeText = 'Staff';
+            }
+
+            receiverHTML = `
+                <div class="avatar placeholder">
+                    <div class="bg-blue-600 text-white rounded-full w-8">
+                        <span class="text-xs">${initials}</span>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-sm font-medium text-blue-900">${receiverName}</p>
+                    ${receiverEmail ? `<p class="text-xs text-blue-700">${receiverEmail}</p>` : ''}
+                    ${badgeText ? `<span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">${badgeText}</span>` : ''}
+                </div>
+            `;
 
             receiverInfoElement.innerHTML = receiverHTML;
         }
@@ -141,6 +145,8 @@
             if (modalElement) {
                 modalElement.classList.remove('hidden');
                 document.body.style.overflow = 'hidden';
+            } else {
+                console.error('Modal element with ID "resubmitModal" not found');
             }
         }
 
@@ -149,6 +155,10 @@
                 lucide.createIcons();
             }
         }, 100);
+        } catch (error) {
+            console.error('Error in showResubmitModal:', error);
+            alert('Error opening resubmission modal. Please try again or contact support.');
+        }
     }
 
     function showReturnModal(reviewId, transactionCode, currentStep) {
