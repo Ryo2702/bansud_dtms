@@ -114,7 +114,7 @@ not_received → paused (non-working) → paused (returned) → received_not_sta
 **Update:** Replace the inline logic in all 4 files with the new component.
 
 ---
-
+<!-- 
 ### Task 5: Unify time formatting — PHP + JS (~20+ occurrences)
 
 **Problem:** The pattern `floor($min / 60)` ... `$min % 60` ... d/h/m string is copy-pasted in 20+ PHP locations and 7 different JS functions do near-identical work.
@@ -137,7 +137,7 @@ not_received → paused (non-working) → paused (returned) → received_not_sta
 - `formatExactTime()`, `formatMinutesDisplay()`, `formatMinutes()`, `formatTime()` in `transactions/create.blade.php`
 - `formatProcessTime()` in `workflows/create.blade.php` and `workflows/edit.blade.php`
 
----
+--- -->
 
 <!-- ### Task 6: Merge filter forms (2 files → 1 component)
 

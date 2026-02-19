@@ -28,7 +28,7 @@
             $effectiveMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
             $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
             $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
-            $timeUntilDeadline = \App\Services\TimeCalculationService::formatMinutes($minutesRemaining) . ' remaining';
+            $timeUntilDeadline = formatProcessingTime($minutesRemaining) . ' remaining';
 
             // Calculate a projected deadline for display
             $timeMethod = $isOfficeDays ? 'office_days' : 'calendar_days';
@@ -70,8 +70,8 @@
                             <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
                             <p class="font-medium">Exceeded by {{ $deadline->diffForHumans(null, true) }}</p>
                         @elseif(isset($effectiveMinutes) && isset($expectedMinutes))
-                            <p class="font-medium">Effective time: {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }} / Expected: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</p>
-                            <p class="font-medium">Exceeded by {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes - $expectedMinutes) }}</p>
+                            <p class="font-medium">Effective time: {{ formatProcessingTime($effectiveMinutes) }} / Expected: {{ formatProcessingTime($expectedMinutes) }}</p>
+                            <p class="font-medium">Exceeded by {{ formatProcessingTime($effectiveMinutes - $expectedMinutes) }}</p>
                         @endif
                         @if($reviewer->has_been_returned)
                             <p class="text-xs mt-2">This is a resubmitted transaction (paused time excluded from calculation)</p>
@@ -93,7 +93,7 @@
                             <p><strong>Expected completion:</strong> {{ $deadline->format('M d, Y h:i A') }}</p>
                             <p class="font-medium">{{ $timeUntilDeadline }}</p>
                         @elseif(isset($effectiveMinutes) && isset($expectedMinutes))
-                            <p class="font-medium">Effective time: {{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }} / Expected: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</p>
+                            <p class="font-medium">Effective time: {{ formatProcessingTime($effectiveMinutes) }} / Expected: {{ formatProcessingTime($expectedMinutes) }}</p>
                             <p class="font-medium">{{ $timeUntilDeadline ?? 'On track' }}</p>
                         @endif
                         <p class="text-xs text-gray-700 mt-2">✓ Expected processing time: {{ $expectedMinutes }} minutes</p>
@@ -147,16 +147,7 @@
                 Accumulated Work Time
             </dt>
             <dd class="font-bold text-lg text-blue-600">
-                @php
-                    $accMinutes = (int) $reviewer->accumulated_processing_minutes;
-                    $hours = (int) floor($accMinutes / 60);
-                    $minutes = $accMinutes % 60;
-                @endphp
-                @if($hours > 0)
-                    {{ $hours }}h {{ $minutes }}m
-                @else
-                    {{ $minutes }}m
-                @endif
+                {{ formatProcessingTime((int) $reviewer->accumulated_processing_minutes) }}
             </dd>
             <div class="text-xs text-gray-400 mt-1">
                 Time spent working before any returns
@@ -172,16 +163,7 @@
                 Total Paused Time
             </dt>
             <dd class="font-bold text-lg text-yellow-600">
-                @php
-                    $totalPaused = (int) $reviewer->total_paused_minutes;
-                    $pausedHours = (int) floor($totalPaused / 60);
-                    $pausedMinutes = $totalPaused % 60;
-                @endphp
-                @if($pausedHours > 0)
-                    {{ $pausedHours }}h {{ $pausedMinutes }}m
-                @else
-                    {{ $pausedMinutes }}m
-                @endif
+                {{ formatProcessingTime((int) $reviewer->total_paused_minutes) }}
             </dd>
             <div class="text-xs text-gray-400 mt-1">
                 Time waiting for resubmissions ({{ $reviewer->pause_count }} pauses)

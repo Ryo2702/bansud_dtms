@@ -114,7 +114,7 @@
                                                                     <div
                                                                         class="flex items-center gap-1 text-neutral-content/80">
                                                                         <i data-lucide="clock" class="w-3 h-3"></i>
-                                                                        <span>{{ \App\Services\TimeCalculationService::formatMinutes($step['expected_processing_minutes'] ?? 0) }}</span>
+                                                                        <span>{{ formatProcessingTime($step['expected_processing_minutes'] ?? 0) }}</span>
                                                                     </div>
                                                                     @if (!empty($step['notes']))
                                                                         <div

@@ -682,21 +682,20 @@
             }
         }
         
+        // Unified time formatting — mirrors resources/js/utils/time-formatter.js
         function formatMinutes(minutes) {
-            if (!minutes || minutes === 0) return '0m';
-            
+            if (!minutes || minutes <= 0) return '0m';
+            minutes = Math.floor(minutes);
             const hours = Math.floor(minutes / 60);
-            const mins = Math.floor(minutes % 60);
-            
-            let result = '';
-            if (hours > 0) {
-                result += `${hours}h`;
-            }
-            if (mins > 0) {
-                result += (result ? ' ' : '') + `${mins}m`;
-            }
-            
-            return result || '0m';
+            const mins  = minutes % 60;
+            if (hours === 0) return `${mins}m`;
+            const days = Math.floor(hours / 24);
+            const rh   = hours % 24;
+            if (days === 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+            if (days < 7) return rh > 0 ? `${days}d ${rh}h` : `${days}d`;
+            const weeks = Math.floor(days / 7);
+            const rd    = days % 7;
+            return rd > 0 ? `${weeks}w ${rd}d` : `${weeks}w`;
         }
 
         function updateRequiredDocumentsDisplay(workflow) {
@@ -742,76 +741,29 @@
             }
         }
 
+        // Alias — kept for backward-compatible call-sites
         function formatExactTime(minutes) {
-            if (!minutes || minutes === 0) return '-';
-
-            const totalSeconds = minutes * 60;
-            const hours = Math.floor(minutes / 60);
-            const mins = Math.floor(minutes % 60);
-            const secs = Math.floor(totalSeconds % 60);
-            
-            const days = Math.floor(hours / 24);
-            const remainingHours = hours % 24;
-
-            let result = '';
-            if (days > 0) {
-                result += `${days}d`;
-            }
-            if (remainingHours > 0) {
-                result += (result ? ' ' : '') + `${remainingHours}h`;
-            }
-            if (mins > 0) {
-                result += (result ? ' ' : '') + `${mins}m`;
-            }
-            if (secs > 0) {
-                result += (result ? ' ' : '') + `${secs}s`;
-            }
-
-            return result || '-';
+            return formatMinutes(minutes) || '-';
         }
 
         function formatTime(hours) {
             if (!hours || hours === 0) return '-';
-
-            // Use 9 hours per office day (configurable business hours)
-            const days = Math.floor(hours / 9);
-            const remainingHours = hours % 9;
-
-            if (days > 0 && remainingHours > 0) {
-                return `${days}d ${remainingHours.toFixed(1)}h`;
-            } else if (days > 0) {
-                return `${days}d`;
-            } else {
-                return `${remainingHours.toFixed(1)}h`;
-            }
+            return formatMinutes(Math.round(hours * 60)) || '-';
         }
 
+        // Verbose variant — mirrors formatMinutesVerbose in time-formatter.js
         function formatMinutesDisplay(minutes) {
-            if (!minutes || minutes === 0) return 'Not specified';
-
-            const totalSeconds = minutes * 60;
+            if (!minutes || minutes <= 0) return 'Not specified';
+            minutes = Math.floor(minutes);
             const hours = Math.floor(minutes / 60);
-            const remainingMinutes = Math.floor(minutes % 60);
-            const seconds = Math.floor(totalSeconds % 60);
-            
+            const remainingMinutes = minutes % 60;
             const days = Math.floor(hours / 24);
             const remainingHours = hours % 24;
-
-            let display = '';
-            if (days > 0) {
-                display += `${days} day${days > 1 ? 's' : ''}`;
-            }
-            if (remainingHours > 0) {
-                display += (display ? ' ' : '') + `${remainingHours} hour${remainingHours > 1 ? 's' : ''}`;
-            }
-            if (remainingMinutes > 0) {
-                display += (display ? ' ' : '') + `${remainingMinutes} min${remainingMinutes > 1 ? 's' : ''}`;
-            }
-            if (seconds > 0) {
-                display += (display ? ' ' : '') + `${seconds} sec${seconds > 1 ? 's' : ''}`;
-            }
-
-            return display || 'Not specified';
+            const parts = [];
+            if (days > 0) parts.push(`${days} day${days > 1 ? 's' : ''}`);
+            if (remainingHours > 0) parts.push(`${remainingHours} hour${remainingHours > 1 ? 's' : ''}`);
+            if (remainingMinutes > 0) parts.push(`${remainingMinutes} min${remainingMinutes > 1 ? 's' : ''}`);
+            return parts.length > 0 ? parts.join(' ') : 'Not specified';
         }
 
         function updateRequestedBySelect() {

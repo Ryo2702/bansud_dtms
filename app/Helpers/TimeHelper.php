@@ -126,3 +126,41 @@ if (!function_exists('is_today')) {
         return $date->isSameDay(system_now());
     }
 }
+
+if (!function_exists('formatProcessingTime')) {
+    /**
+     * Format minutes into a human-readable processing time string.
+     *
+     * Examples (no $minutesPerDay):
+     *   45          → "45m"
+     *   130         → "2h 10m"
+     *   1500        → "1d 1h"
+     *
+     * Examples (with $minutesPerDay = 540, i.e. 9-hour office day):
+     *   540         → "1d"
+     *   600         → "1d 1h"
+     *   605         → "1d 1h 5m"
+     *
+     * @param int      $minutes       Total minutes to format
+     * @param int|null $minutesPerDay Minutes per working day (null = calendar-day logic via TimeCalculationService)
+     * @return string
+     */
+    function formatProcessingTime(int $minutes, ?int $minutesPerDay = null): string
+    {
+        if ($minutesPerDay !== null && $minutesPerDay > 0) {
+            $days  = (int) floor($minutes / $minutesPerDay);
+            $rem   = $minutes % $minutesPerDay;
+            $hours = (int) floor($rem / 60);
+            $mins  = (int) ($rem % 60);
+
+            $parts = [];
+            if ($days > 0)  $parts[] = "{$days}d";
+            if ($hours > 0) $parts[] = "{$hours}h";
+            if ($mins > 0 || empty($parts)) $parts[] = "{$mins}m";
+
+            return implode(' ', $parts);
+        }
+
+        return \App\Services\TimeCalculationService::formatMinutes($minutes);
+    }
+}

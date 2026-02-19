@@ -283,14 +283,7 @@ class TransactionReviewer extends Model
             return 'N/A';
         }
 
-        $hours = (int)floor($this->actual_processing_minutes / 60);
-        $minutes = (int)($this->actual_processing_minutes % 60);
-
-        if ($hours > 0) {
-            return sprintf('%dh %dm', $hours, $minutes);
-        }
-
-        return sprintf('%dm', $minutes);
+        return formatProcessingTime((int) $this->actual_processing_minutes);
     }
 
     /**
@@ -485,20 +478,7 @@ class TransactionReviewer extends Model
      */
     public static function formatMinutesDisplay(int|float $totalMinutes): string
     {
-        $totalMinutes = (int) floor(abs($totalMinutes));
-        $hours = (int) floor($totalMinutes / 60);
-        $minutes = $totalMinutes % 60;
-        $days = (int) floor($hours / 24);
-
-        if ($days > 0) {
-            return $days . 'd ' . ($hours % 24) . 'h';
-        }
-
-        if ($hours > 0) {
-            return $hours . 'h ' . $minutes . 'm';
-        }
-
-        return $minutes . 'm';
+        return formatProcessingTime((int) floor(abs($totalMinutes)));
     }
 
     /**

@@ -49,10 +49,6 @@
                     $endTime = \Carbon\Carbon::parse($businessEnd);
                     $officeHoursPerDay = $startTime->diffInHours($endTime);
                     $minutesPerOfficeDay = $officeHoursPerDay * 60;
-                    
-                    $processingTimeDays = (int) floor($processingTimeMinutes / $minutesPerOfficeDay);
-                    $processingTimeHours = (int) floor(($processingTimeMinutes % $minutesPerOfficeDay) / 60);
-                    $processingTimeMins = (int) ($processingTimeMinutes % 60);
 
                     // Determine status from database or calculate
                     $isOnTime = ($transaction->overall_processing_status ?? 'on_time') === 'on_time';
@@ -89,9 +85,6 @@
                         @else
                             @php
                                 $delayMinutes = $totalProcessMinutes - $processingTimeMinutes;
-                                $delayDays = (int) floor($delayMinutes / $minutesPerOfficeDay);
-                                $delayHours = (int) floor(($delayMinutes % $minutesPerOfficeDay) / 60);
-                                $delayMins = (int) ($delayMinutes % 60);
                             @endphp
                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-600 text-white">
                                 <span class="w-2 h-2 bg-white rounded-full mr-1.5"></span>
@@ -99,14 +92,7 @@
                             </span>
                             @if($delayMinutes > 0)
                                 <span class="text-xs text-red-700 font-bold">
-                                    +
-                                    @if($delayDays > 0)
-                                        {{ $delayDays }}d {{ $delayHours }}h
-                                    @elseif($delayHours > 0)
-                                        {{ $delayHours }}h {{ $delayMins }}m
-                                    @else
-                                        {{ $delayMins }}m
-                                    @endif
+                                    + {{ formatProcessingTime($delayMinutes, $minutesPerOfficeDay) }}
                                 </span>
                             @endif
                         @endif
@@ -119,13 +105,7 @@
                         PROCESSING TIME
                     </div>
                     <div class="text-lg font-bold text-purple-600">
-                        @if($processingTimeDays > 0)
-                            {{ $processingTimeDays }}d {{ $processingTimeHours }}h {{ $processingTimeMins }}m
-                        @elseif($processingTimeHours > 0)
-                            {{ $processingTimeHours }}h {{ $processingTimeMins }}m
-                        @else
-                            {{ $processingTimeMins }}m
-                        @endif
+                        {{ formatProcessingTime($processingTimeMinutes, $minutesPerOfficeDay) }}
                     </div>
                     <div class="text-xs text-gray-500 mt-1">Expected/configured time</div>
                 </div>
@@ -163,9 +143,6 @@
                         }
 
                         $expectedMinutes = $step['expected_processing_time'] ?? 0;
-                        $expectedDays = (int) floor($expectedMinutes / $minutesPerOfficeDay);
-                        $expectedHours = (int) floor(($expectedMinutes % $minutesPerOfficeDay) / 60);
-                        $expectedMins = (int) ($expectedMinutes % 60);
 
                         // Use actual_processing_minutes from database if available, otherwise calculate
                         $actualMinutes = 0;
@@ -176,19 +153,7 @@
                         if (isset($step['actual_processing_minutes']) && $step['actual_processing_minutes'] > 0) {
                             // Use database value (more accurate)
                             $actualMinutes = (int) $step['actual_processing_minutes'];
-                            $actualSeconds = $actualMinutes * 60;
-                            $actualDays = (int) floor($actualMinutes / $minutesPerOfficeDay);
-                            $actualHours = (int) floor(($actualMinutes % $minutesPerOfficeDay) / 60);
-                            $actualMins = (int) ($actualMinutes % 60);
-                            $actualSecs = (int) ($actualSeconds % 60);
-
-                            if ($actualDays > 0) {
-                                $actualDisplay = "{$actualDays}d {$actualHours}h {$actualMins}m {$actualSecs}s";
-                            } elseif ($actualHours > 0) {
-                                $actualDisplay = "{$actualHours}h {$actualMins}m {$actualSecs}s";
-                            } else {
-                                $actualDisplay = "{$actualMins}m {$actualSecs}s";
-                            }
+                            $actualDisplay = formatProcessingTime($actualMinutes, $minutesPerOfficeDay);
 
                             // Determine color based on time status from database
                             if ($isCompleted) {
@@ -203,20 +168,8 @@
                                 ? \Carbon\Carbon::parse($step['completed_at'])
                                 : now();
 
-                            $actualSeconds = (int) $stepStart->diffInSeconds($stepEnd);
                             $actualMinutes = (int) $stepStart->diffInMinutes($stepEnd);
-                            $actualDays = (int) floor($actualSeconds / (24 * 60 * 60));
-                            $actualHours = (int) floor(($actualSeconds % (24 * 60 * 60)) / 3600);
-                            $actualMins = (int) floor(($actualSeconds % 3600) / 60);
-                            $actualSecs = (int) ($actualSeconds % 60);
-
-                            if ($actualDays > 0) {
-                                $actualDisplay = "{$actualDays}d {$actualHours}h {$actualMins}m {$actualSecs}s";
-                            } elseif ($actualHours > 0) {
-                                $actualDisplay = "{$actualHours}h {$actualMins}m {$actualSecs}s";
-                            } else {
-                                $actualDisplay = "{$actualMins}m {$actualSecs}s";
-                            }
+                            $actualDisplay = formatProcessingTime($actualMinutes);
 
                             // Determine color based on time status
                             if ($isCompleted) {
@@ -250,20 +203,10 @@
                             @if(isset($step['started_at']) && $actualMinutes > $expectedMinutes)
                                 @php
                                     $stepDelayMinutes = $actualMinutes - $expectedMinutes;
-                                    $stepDelayDays = (int) floor($stepDelayMinutes / $minutesPerOfficeDay);
-                                    $stepDelayHours = (int) floor(($stepDelayMinutes % $minutesPerOfficeDay) / 60);
-                                    $stepDelayMins = (int) ($stepDelayMinutes % 60);
                                 @endphp
                                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700">
                                     <i data-lucide="alert-triangle" class="w-3 h-3 mr-1"></i>
-                                    +
-                                    @if($stepDelayDays > 0)
-                                        {{ $stepDelayDays }}d {{ $stepDelayHours }}h
-                                    @elseif($stepDelayHours > 0)
-                                        {{ $stepDelayHours }}h {{ $stepDelayMins }}m
-                                    @else
-                                        {{ $stepDelayMins }}m
-                                    @endif
+                                    + {{ formatProcessingTime($stepDelayMinutes, $minutesPerOfficeDay) }}
                                 </span>
                             @endif
                         </div>
@@ -272,13 +215,7 @@
                             <div class="bg-white p-2 rounded border border-gray-200">
                                 <div class="text-xs text-gray-500 mb-1">Expected Process Time</div>
                                 <div class="font-bold text-blue-600">
-                                    @if($expectedDays > 0)
-                                        {{ $expectedDays }}d {{ $expectedHours }}h {{ $expectedMins }}m
-                                    @elseif($expectedHours > 0)
-                                        {{ $expectedHours }}h {{ $expectedMins }}m
-                                    @else
-                                        {{ $expectedMins }}m
-                                    @endif
+                                    {{ formatProcessingTime($expectedMinutes, $minutesPerOfficeDay) }}
                                 </div>
                             </div>
 

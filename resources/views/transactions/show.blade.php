@@ -622,18 +622,18 @@
                                 </div>
                                 @if ($approval->expected_processing_minutes)
                                     <div class="text-xs text-gray-500 mb-1">
-                                        Expected: {{ (int) floor($approval->expected_processing_minutes / 60) }}h {{ (int) $approval->expected_processing_minutes % 60 }}m
+                                        Expected: {{ formatProcessingTime((int) $approval->expected_processing_minutes) }}
                                     </div>
                                 @endif
                                 @if ($approval->total_paused_minutes > 0)
                                     <div class="text-xs text-yellow-600 flex items-center gap-1 mt-2 pt-2 border-t border-green-100">
                                         <i data-lucide="pause-circle" class="w-3 h-3"></i>
-                                        <span>Paused: {{ (int) floor($approval->total_paused_minutes / 60) }}h {{ (int) $approval->total_paused_minutes % 60 }}m</span>
+                                        <span>Paused: {{ formatProcessingTime((int) $approval->total_paused_minutes) }}</span>
                                         <span class="text-gray-500">({{ $approval->pause_count }} {{ Str::plural('time', $approval->pause_count) }})</span>
                                     </div>
                                     @if ($approval->getEffectiveProcessingMinutes())
                                         <div class="text-xs text-gray-500 mt-1">
-                                            Effective time: {{ (int) floor($approval->getEffectiveProcessingMinutes() / 60) }}h {{ (int) $approval->getEffectiveProcessingMinutes() % 60 }}m
+                                            Effective time: {{ formatProcessingTime((int) $approval->getEffectiveProcessingMinutes()) }}
                                         </div>
                                     @endif
                                 @endif
@@ -746,7 +746,7 @@
                                 </div>
                                 @if ($rejection->expected_processing_minutes)
                                     <div class="text-xs text-gray-500">
-                                        Expected: {{ (int) floor($rejection->expected_processing_minutes / 60) }}h {{ (int) $rejection->expected_processing_minutes % 60 }}m
+                                        Expected: {{ formatProcessingTime((int) $rejection->expected_processing_minutes) }}
                                     </div>
                                 @endif
                             </div>

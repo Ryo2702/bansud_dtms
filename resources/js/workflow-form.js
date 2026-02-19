@@ -66,19 +66,20 @@ let isInitialized = false;
     }
 
     function formatProcessTime(timeString) {
-        const parts = timeString.split(':');
-        const days = parseInt(parts[0]) || 0;
-        const hours = parseInt(parts[1]) || 0;
-        const minutes = parseInt(parts[2]) || 0;
-        const seconds = parseInt(parts[3]) || 0;
+        if (!timeString) return '0m';
+        const parts   = timeString.split(':');
+        const days    = parseInt(parts[0], 10) || 0;
+        const hours   = parseInt(parts[1], 10) || 0;
+        const minutes = parseInt(parts[2], 10) || 0;
+        const seconds = parseInt(parts[3], 10) || 0;
 
-        const timeParts = [];
-        if (days > 0) timeParts.push(`${days}d`);
-        if (hours > 0) timeParts.push(`${hours}h`);
-        if (minutes > 0) timeParts.push(`${minutes}m`);
-        if (seconds > 0) timeParts.push(`${seconds}s`);
+        const result = [];
+        if (days > 0)    result.push(`${days}d`);
+        if (hours > 0)   result.push(`${hours}h`);
+        if (minutes > 0) result.push(`${minutes}m`);
+        if (seconds > 0) result.push(`${seconds}s`);
 
-        return timeParts.length > 0 ? timeParts.join(' ') : '0m';
+        return result.length > 0 ? result.join(' ') : '0m';
     }
 
     /* ------------------------------------------------------------------ */

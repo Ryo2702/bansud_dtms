@@ -53,8 +53,8 @@
                             $expectedMin = $currentStepInfo['processing_minutes'] ?? 0;
                         @endphp
                         <div class="text-lg font-bold text-orange-700">
-                            Effective: {{ \App\Services\TimeCalculationService::formatMinutes($displayMinutes ?? 0) }}
-                            / {{ \App\Services\TimeCalculationService::formatMinutes($expectedMin) }}
+                            Effective: {{ formatProcessingTime($displayMinutes ?? 0) }}
+                            / {{ formatProcessingTime($expectedMin) }}
                         </div>
                         <div class="text-xs text-orange-600 mt-1">
                             <i data-lucide="info" class="w-3 h-3 inline"></i>
@@ -89,7 +89,7 @@
                     @php
                         $stepMinutes = $currentStepInfo['processing_minutes'];
                     @endphp
-                    Expected: {{ \App\Services\TimeCalculationService::formatMinutes($stepMinutes) }}
+                    Expected: {{ formatProcessingTime($stepMinutes) }}
                 </div>
             </div>
             @elseif ($hasStartedProcessing)
@@ -104,7 +104,7 @@
                     @php
                         $stepMinutes = $currentStepInfo['processing_minutes'];
                     @endphp
-                    Expected: {{ \App\Services\TimeCalculationService::formatMinutes($stepMinutes) }}
+                    Expected: {{ formatProcessingTime($stepMinutes) }}
                     @if ($timeMethod === 'office_days')
                         <span class="text-blue-600">(Office Days)</span>
                     @endif

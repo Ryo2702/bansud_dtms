@@ -357,22 +357,20 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
         </div>
     </div>
     <script>
-        // Helper function to convert minutes to readable format
+        // Unified time formatting — mirrors resources/js/utils/time-formatter.js
         function formatTimeFromMinutes(totalMinutes) {
-            const days = Math.floor(totalMinutes / 1440);
-            const remainingAfterDays = totalMinutes % 1440;
-            const hours = Math.floor(remainingAfterDays / 60);
-            const remainingAfterHours = remainingAfterDays % 60;
-            const minutes = Math.floor(remainingAfterHours);
-            const seconds = Math.round((remainingAfterHours - minutes) * 60);
-
-            const parts = [];
-            if (days > 0) parts.push(`${days}d`);
-            if (hours > 0) parts.push(`${hours}h`);
-            if (minutes > 0) parts.push(`${minutes}m`);
-            if (seconds > 0) parts.push(`${seconds}s`);
-
-            return parts.length > 0 ? parts.join(' ') : '0m';
+            if (!totalMinutes || totalMinutes <= 0) return '0m';
+            totalMinutes = Math.floor(totalMinutes);
+            const hours = Math.floor(totalMinutes / 60);
+            const mins  = totalMinutes % 60;
+            if (hours === 0) return `${mins}m`;
+            const days = Math.floor(hours / 24);
+            const rh   = hours % 24;
+            if (days === 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+            if (days < 7) return rh > 0 ? `${days}d ${rh}h` : `${days}d`;
+            const weeks = Math.floor(days / 7);
+            const rd    = days % 7;
+            return rd > 0 ? `${weeks}w ${rd}d` : `${weeks}w`;
         }
 
         function toggleStatus(workflowId) {

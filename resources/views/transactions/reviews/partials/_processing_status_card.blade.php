@@ -78,11 +78,11 @@
                             @php
                                 $effectiveMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
                             @endphp
-                            <div class="text-xl font-bold text-orange-900">{{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }}</div>
+                            <div class="text-xl font-bold text-orange-900">{{ formatProcessingTime($effectiveMinutes) }}</div>
                         </div>
                         <div class="bg-orange-50 border border-orange-200 rounded-lg p-3">
                             <div class="text-xs text-orange-700 mb-1">Expected Time</div>
-                            <div class="text-xl font-bold text-orange-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
+                            <div class="text-xl font-bold text-orange-900">{{ formatProcessingTime($expectedMinutes) }}</div>
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2 text-sm text-orange-800 bg-orange-50 border border-orange-200 rounded p-2">
@@ -146,7 +146,7 @@
                 // Use getDisplayMinutes() — respects office_days vs calendar_days
                 $inProgressDisplayMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
                 $overdueByMinutes = max(0, $inProgressDisplayMinutes - $expectedMinutes);
-                $overdueTime = \App\Services\TimeCalculationService::formatMinutes($overdueByMinutes);
+                $overdueTime = formatProcessingTime($overdueByMinutes);
             @endphp
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -160,7 +160,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div class="text-xs text-red-700 mb-1">Time Used{{ $isOfficeDays ? ' (Working Hours)' : '' }}</div>
-                            <div class="text-sm font-bold text-red-900">{{ \App\Services\TimeCalculationService::formatMinutes($inProgressDisplayMinutes) }}</div>
+                            <div class="text-sm font-bold text-red-900">{{ formatProcessingTime($inProgressDisplayMinutes) }}</div>
                         </div>
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div class="text-xs text-red-700 mb-1">Overdue By</div>
@@ -168,7 +168,7 @@
                         </div>
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div class="text-xs text-red-700 mb-1">Expected Time</div>
-                            <div class="text-sm font-bold text-red-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
+                            <div class="text-sm font-bold text-red-900">{{ formatProcessingTime($expectedMinutes) }}</div>
                         </div>
                     </div>
                     @if($hasBeenReturned)
@@ -186,7 +186,7 @@
                 // Use getDisplayMinutes() — respects office_days vs calendar_days
                 $inProgressDisplayMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
                 $remainingMinutes = max(0, $expectedMinutes - $inProgressDisplayMinutes);
-                $remainingTime = \App\Services\TimeCalculationService::formatMinutes($remainingMinutes) . ' remaining';
+                $remainingTime = formatProcessingTime($remainingMinutes) . ' remaining';
             @endphp
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -200,7 +200,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                             <div class="text-xs text-green-700 mb-1">Time Used{{ $isOfficeDays ? ' (Working Hours)' : '' }}</div>
-                            <div class="text-sm font-bold text-green-900">{{ \App\Services\TimeCalculationService::formatMinutes($inProgressDisplayMinutes) }}</div>
+                            <div class="text-sm font-bold text-green-900">{{ formatProcessingTime($inProgressDisplayMinutes) }}</div>
                         </div>
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                             <div class="text-xs text-green-700 mb-1">Time Remaining</div>
@@ -208,7 +208,7 @@
                         </div>
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                             <div class="text-xs text-green-700 mb-1">Expected Time</div>
-                            <div class="text-sm font-bold text-green-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
+                            <div class="text-sm font-bold text-green-900">{{ formatProcessingTime($expectedMinutes) }}</div>
                         </div>
                     </div>
                     @if($hasBeenReturned)

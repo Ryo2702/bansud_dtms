@@ -93,19 +93,9 @@
                                 $endTime = \Carbon\Carbon::parse($businessEnd);
                                 $officeHoursPerDay = $startTime->diffInHours($endTime);
                                 $minutesPerOfficeDay = $officeHoursPerDay * 60;
-
-                                $days = (int) floor($processingMinutes / $minutesPerOfficeDay);
-                                $hours = (int) floor(($processingMinutes % $minutesPerOfficeDay) / 60);
-                                $mins = (int) ($processingMinutes % 60);
                             @endphp
                             @if($processingMinutes > 0)
-                                @if($days > 0)
-                                    {{ $days }}d {{ $hours }}h {{ $mins }}m
-                                @elseif($hours > 0)
-                                    {{ $hours }}h {{ $mins }}m
-                                @else
-                                    {{ $mins }}m
-                                @endif
+                                {{ formatProcessingTime($processingMinutes, $minutesPerOfficeDay) }}
                             @else
                                 Not set
                             @endif
@@ -115,18 +105,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Actual Transaction Time</dt>
                         <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-red-600' : 'text-green-600' }}">
-                            @php
-                                $actualDays = (int) floor($actualProcessingMinutes / $minutesPerOfficeDay);
-                                $actualHours = (int) floor(($actualProcessingMinutes % $minutesPerOfficeDay) / 60);
-                                $actualMins = (int) ($actualProcessingMinutes % 60);
-                            @endphp
-                            @if($actualDays > 0)
-                                {{ $actualDays }}d {{ $actualHours }}h {{ $actualMins }}m
-                            @elseif($actualHours > 0)
-                                {{ $actualHours }}h {{ $actualMins }}m
-                            @else
-                                {{ $actualMins }}m
-                            @endif
+                            {{ formatProcessingTime($actualProcessingMinutes, $minutesPerOfficeDay) }}
                             @if($isCompleted)
                                 <span class="text-xs ml-1">
                                     ({{ $timeStatus === 'overdue' ? 'Beyond Process Time' : 'On Time' }})
@@ -223,14 +202,8 @@
                             <dd class="text-sm font-medium text-gray-900">
                                 @php
                                     $actualMinutes = (int) \Carbon\Carbon::parse($step['started_at'])->diffInMinutes(\Carbon\Carbon::parse($step['completed_at']));
-                                    $actualHours = (int) floor($actualMinutes / 60);
-                                    $actualMins = (int) ($actualMinutes % 60);
                                 @endphp
-                                @if($actualHours > 0)
-                                    {{ $actualHours }}h {{ $actualMins }}m
-                                @else
-                                    {{ $actualMins }}m
-                                @endif
+                                {{ formatProcessingTime($actualMinutes) }}
                             </dd>
                         </div>
                         @if($processingMinutes > 0)

@@ -28,6 +28,12 @@
         {{-- Tabs --}}
         <div class="bg-white rounded-lg shadow mb-6 border border-gray-200">
             <div class="flex border-b border-gray-200">
+                <a href="{{ route('transactions.reviews.index', ['tab' => 'all']) }}"
+                    class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'all' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                    <span>All Reviews</span>
+                    <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-gray-400 rounded-full">{{ $stats['all'] ?? 0 }}</span>
+                </a>
                 <a href="{{ route('transactions.reviews.index', ['tab' => 'pending']) }}"
                     class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'pending' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                     <i data-lucide="inbox" class="w-4 h-4"></i>
@@ -40,16 +46,10 @@
                     <span>Returned</span>
                     <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['returned'] ?? 0) > 0 ? 'bg-purple-600' : 'bg-gray-400' }} rounded-full">{{ $stats['returned'] ?? 0 }}</span>
                 </a>
-                <a href="{{ route('transactions.reviews.index', ['tab' => 'all']) }}"
-                    class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'all' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
-                    <i data-lucide="list" class="w-4 h-4"></i>
-                    <span>All Reviews</span>
-                    <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-gray-400 rounded-full">{{ $stats['all'] ?? 0 }}</span>
-                </a>
                 <a href="{{ route('transactions.reviews.index', ['tab' => 'reviewed']) }}"
                     class="flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors {{ $tab === 'reviewed' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                     <i data-lucide="check-circle" class="w-4 h-4"></i>
-                    <span>Already Reviewed</span>
+                    <span>Reviewed</span>
                     <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white {{ ($stats['reviewed'] ?? 0) > 0 ? 'bg-green-500' : 'bg-gray-400' }} rounded-full">{{ $stats['reviewed'] ?? 0 }}</span>
                 </a>
             </div>

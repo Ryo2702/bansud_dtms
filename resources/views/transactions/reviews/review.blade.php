@@ -146,7 +146,7 @@
                                 <dt class="text-sm text-gray-500">Department Processing Time</dt>
                                 <dd class="space-y-1">
                                     <div class="font-medium text-sm">{{ $deadline->format('M d, Y h:i A') }}</div>
-                                    <div class="text-xs text-gray-500 mb-1">Allocated: {{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
+                                    <div class="text-xs text-gray-500 mb-1">Allocated: {{ formatProcessingTime($expectedMinutes) }}</div>
                                     <div class="flex flex-wrap gap-2">
                                         @if ($isPausedForNonWorkingDay)
                                             <span class="badge badge-warning gap-1">
