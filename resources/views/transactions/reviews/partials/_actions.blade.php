@@ -8,20 +8,7 @@
         {{-- Transaction returned (to previous step or origin) and resubmitted, awaiting confirmation --}}
          @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             {{-- Show Confirm Received/Not Received buttons for all workflows including office_days --}}
-            <button type="button"
-                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded"
-                title="Confirm Receipt">
-                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                Confirm Received
-            </button>
-            <button type="button"
-                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded"
-                title="Mark as Not Received">
-                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                Not Received
-            </button>
+            <x-receive-action-buttons :reviewerId="encodeId($review->id)" :transactionCode="$review->transaction->transaction_code" />
         @else
             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded">
                 <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
@@ -31,20 +18,7 @@
     @elseif ($review->status === 'pending' && $review->received_status === 'pending')
         @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             {{-- Show Confirm Received/Not Received buttons for all workflows including office_days --}}
-            <button type="button"
-                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded"
-                title="Confirm Receipt">
-                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                Confirm Received
-            </button>
-            <button type="button"
-                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded"
-                title="Mark as Not Received">
-                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                Not Received
-            </button>
+            <x-receive-action-buttons :reviewerId="encodeId($review->id)" :transactionCode="$review->transaction->transaction_code" />
         @else
             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
                 <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
@@ -54,20 +28,7 @@
     @elseif($review->status === 'pending' && $review->received_status === 'not_received')
         @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             {{-- Show Confirm Received/Not Received buttons for all workflows including office_days --}}
-            <button type="button"
-                onclick="showReceiveModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded"
-                title="Confirm Receipt">
-                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                Confirm Received
-            </button>
-            <button type="button"
-                onclick="showNotReceivedModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}')"
-                class="inline-flex items-center px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded"
-                title="Mark as Not Received">
-                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                Not Received
-            </button>
+            <x-receive-action-buttons :reviewerId="encodeId($review->id)" :transactionCode="$review->transaction->transaction_code" />
         @endif
     @elseif($review->status === 'pending' && $review->received_status === 'received')
         {{-- Show review button for received transactions (hidden for admin) --}}
@@ -107,13 +68,10 @@
     @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'received')
         {{-- This reviewer already received AND returned the transaction.
              They are the RETURNER, not the recipient. Show their return status only — no action button. --}}
-        @php
-            $isReturnToOrigin = in_array($review->return_type ?? '', ['return_to_originator', 'return_to_origin']);
-        @endphp
         <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded
-            {{ $isReturnToOrigin ? 'text-orange-800 bg-orange-100' : 'text-purple-800 bg-purple-100' }}">
-            <i data-lucide="{{ $isReturnToOrigin ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-3 h-3 mr-1"></i>
-            {{ $isReturnToOrigin ? 'Returned to Origin' : 'Returned to Previous' }}
+            {{ $review->isReturnToOrigin() ? 'text-orange-800 bg-orange-100' : 'text-purple-800 bg-purple-100' }}">
+            <i data-lucide="{{ $review->isReturnToOrigin() ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-3 h-3 mr-1"></i>
+            {{ $review->isReturnToOrigin() ? 'Returned to Origin' : 'Returned to Previous' }}
         </span>
     @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'not_received')
         {{-- Transaction returned but marked as not received --}}

@@ -4,17 +4,20 @@
     $expectedMinutes = $currentStep['expected_processing_minutes'] ?? ($reviewer->expected_processing_minutes ?? 30);
     $isPaused = $reviewer->is_processing_paused ?? false;
     $hasBeenReturned = $reviewer->has_been_returned ?? false;
-    
-    // Check if paused for non-working day
+
+    $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+
+    $workflow = $reviewer->transaction->workflow;
+    $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
+
+    // Check if paused for non-working day (office_days only)
     $isPausedForNonWorkingDay = false;
     if ($reviewer->received_status === 'received' && $reviewer->started_processing_at && !$isPaused) {
-        $workflow = $reviewer->transaction->workflow;
-        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-        if ($timeMethod === 'office_days' && isNonWorkingDay()) {
+        if ($isOfficeDays && isNonWorkingDay()) {
             $isPausedForNonWorkingDay = true;
         }
     }
-    
+
     // Calculate current status
     if ($reviewer->received_status === 'pending') {
         $status = 'not_received';
@@ -25,25 +28,13 @@
     } elseif (!$reviewer->started_processing_at) {
         $status = 'received_not_started';
     } elseif ($reviewer->actual_processing_minutes) {
-        // Completed
+        // Completed — use stored value
         $isOverdue = $reviewer->actual_processing_minutes > $expectedMinutes;
         $status = $isOverdue ? 'completed_overdue' : 'completed_on_time';
     } else {
-        // In progress - respect office_days if applicable
-        $workflow = $reviewer->transaction->workflow;
-        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-        
-        if ($timeMethod === 'office_days') {
-            // For office_days, check effective processing time
-            $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-            $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
-            $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
-        } else {
-            // For calendar_days, use simple time calculation
-            $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-            $isProcessOverdue = system_now()->greaterThan($deadline);
-        }
-        
+        // In progress — delegate to getDisplayMinutes() for both methods
+        $displayMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
+        $isProcessOverdue = $displayMinutes > $expectedMinutes;
         $status = $isProcessOverdue ? 'in_progress_overdue' : 'in_progress_on_time';
     }
 @endphp
@@ -85,8 +76,7 @@
                         <div class="bg-orange-50 border border-orange-200 rounded-lg p-3">
                             <div class="text-xs text-orange-700 mb-1">Effective Work Time</div>
                             @php
-                                $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-                                $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
+                                $effectiveMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
                             @endphp
                             <div class="text-xl font-bold text-orange-900">{{ \App\Services\TimeCalculationService::formatMinutes($effectiveMinutes) }}</div>
                         </div>
@@ -153,8 +143,10 @@
         @elseif($status === 'in_progress_overdue')
             {{-- In Progress - Overdue --}}
             @php
-                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-                $overdueTime = $deadline->diffForHumans(null, true);
+                // Use getDisplayMinutes() — respects office_days vs calendar_days
+                $inProgressDisplayMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
+                $overdueByMinutes = max(0, $inProgressDisplayMinutes - $expectedMinutes);
+                $overdueTime = \App\Services\TimeCalculationService::formatMinutes($overdueByMinutes);
             @endphp
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -167,8 +159,8 @@
                     <p class="text-gray-600 mb-3">This review has exceeded the expected processing time. Please complete it as soon as possible.</p>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
-                            <div class="text-xs text-red-700 mb-1">Expected By</div>
-                            <div class="text-sm font-bold text-red-900">{{ $deadline->format('M d, h:i A') }}</div>
+                            <div class="text-xs text-red-700 mb-1">Time Used{{ $isOfficeDays ? ' (Working Hours)' : '' }}</div>
+                            <div class="text-sm font-bold text-red-900">{{ \App\Services\TimeCalculationService::formatMinutes($inProgressDisplayMinutes) }}</div>
                         </div>
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div class="text-xs text-red-700 mb-1">Overdue By</div>
@@ -176,7 +168,7 @@
                         </div>
                         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div class="text-xs text-red-700 mb-1">Expected Time</div>
-                            <div class="text-sm font-bold text-red-900">{{ $expectedMinutes }} minutes</div>
+                            <div class="text-sm font-bold text-red-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
                         </div>
                     </div>
                     @if($hasBeenReturned)
@@ -191,8 +183,10 @@
         @elseif($status === 'in_progress_on_time')
             {{-- In Progress - On Time --}}
             @php
-                $deadline = $reviewer->started_processing_at->copy()->addMinutes($expectedMinutes);
-                $remainingTime = $deadline->diffForHumans();
+                // Use getDisplayMinutes() — respects office_days vs calendar_days
+                $inProgressDisplayMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
+                $remainingMinutes = max(0, $expectedMinutes - $inProgressDisplayMinutes);
+                $remainingTime = \App\Services\TimeCalculationService::formatMinutes($remainingMinutes) . ' remaining';
             @endphp
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0">
@@ -205,8 +199,8 @@
                     <p class="text-gray-600 mb-3">You're on track! Please complete this review within the expected timeframe.</p>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
-                            <div class="text-xs text-green-700 mb-1">Expected By</div>
-                            <div class="text-sm font-bold text-green-900">{{ $deadline->format('M d, h:i A') }}</div>
+                            <div class="text-xs text-green-700 mb-1">Time Used{{ $isOfficeDays ? ' (Working Hours)' : '' }}</div>
+                            <div class="text-sm font-bold text-green-900">{{ \App\Services\TimeCalculationService::formatMinutes($inProgressDisplayMinutes) }}</div>
                         </div>
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                             <div class="text-xs text-green-700 mb-1">Time Remaining</div>
@@ -214,7 +208,7 @@
                         </div>
                         <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                             <div class="text-xs text-green-700 mb-1">Expected Time</div>
-                            <div class="text-sm font-bold text-green-900">{{ $expectedMinutes }} minutes</div>
+                            <div class="text-sm font-bold text-green-900">{{ \App\Services\TimeCalculationService::formatMinutes($expectedMinutes) }}</div>
                         </div>
                     </div>
                     @if($hasBeenReturned)

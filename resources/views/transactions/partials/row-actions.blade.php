@@ -53,23 +53,10 @@
     @if ($transaction->transaction_status !== 'cancelled' && !Auth::user()->isAdmin())
         {{-- Reviewer Confirm Received/Not Received buttons when transaction is returned --}}
         @if (str_starts_with($transaction->current_state, 'returned_to_') && (auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer && auth()->user()->department_id === $currentReviewer->department_id)
-            <button type="button"
-                onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
-                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                title="Confirm Receipt">
-                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                Confirm Received
-            </button>
-            <button type="button"
-                onclick="showNotReceivedModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
-                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-                title="Mark as Not Received">
-                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                Not Received
-            </button>
+            <x-receive-action-buttons :reviewerId="encodeId($currentReviewer->id)" :transactionCode="$transaction->transaction_code" />
         @endif
 
-        @if (str_starts_with($transaction->current_state, 'returned_to_'))
+         @if (str_starts_with($transaction->current_state, 'returned_to_') && $transaction->current_workflow_step == 0 && Auth::id() === $transaction->created_by)
             <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
                 @csrf
                 <button type="submit"
@@ -103,20 +90,7 @@
 
         {{-- Reviewer Confirm Received/Not Received buttons for all workflows --}}
         @if ((auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer && $currentReviewer->received_status === 'pending' && $transaction->transaction_status === 'in_progress' && auth()->user()->department_id === $currentReviewer->department_id)
-            <button type="button"
-                    onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                    title="Confirm Receipt">
-                <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
-                Confirm Received
-            </button>
-            <button type="button"
-                    onclick="showNotReceivedModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-                    title="Mark as Not Received">
-                <i data-lucide="package-x" class="w-4 h-4 mr-1"></i>
-                Not Received
-            </button>
+            <x-receive-action-buttons :reviewerId="encodeId($currentReviewer->id)" :transactionCode="$transaction->transaction_code" />
         @endif
 
         @php

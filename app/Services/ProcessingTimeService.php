@@ -242,6 +242,36 @@ class ProcessingTimeService
     }
 
     /**
+     * Get the canonical minutes to display / compare against the expected budget.
+     *
+     * For office_days workflows this is the *effective* (working-hours only) time
+     * returned by getEffectiveProcessingMinutes().
+     * For calendar_days workflows this is the simple wall-clock elapsed minutes
+     * since started_processing_at.
+     *
+     * All three processing-time partials (and the status card) should use this
+     * single method instead of duplicating the office_days branch themselves.
+     *
+     * Returns null when no timing data is available yet.
+     */
+    public function getDisplayMinutes(TransactionReviewer $reviewer): ?int
+    {
+        $workflow = $reviewer->transaction->workflow;
+        $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
+
+        if ($isOfficeDays) {
+            return $this->getEffectiveProcessingMinutes($reviewer);
+        }
+
+        // calendar_days: simple wall-clock elapsed since the session started
+        if ($reviewer->started_processing_at) {
+            return (int) $reviewer->started_processing_at->diffInMinutes(system_now());
+        }
+
+        return null;
+    }
+
+    /**
      * Get effective processing time (excluding pauses and non-working days)
      * This is the actual work time
      */

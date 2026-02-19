@@ -124,7 +124,7 @@
                                         data-name="{{ strtolower($workflow->transactionType->name ?? $workflow->transaction_name) }}"
                                         data-classification="{{ $calculatedClassification }}"
                                         data-status="{{ $workflow->status ? '1' : '0' }}"
-                                        data-time-method="{{ $workflow->time_calculation_method ?? 'calendar_days' }}"
+                                        data-time-method="{{ $workflow->time_calculation_method ?? 'office_days' }}"
                                         data-estimated-days="{{ $totalDays }}"
                                         data-origin-depts="{{ json_encode($workflow->origin_departments ?? []) }}"
                                         data-is-custom="{{ $workflow->isCustomWorkflow() ? 'custom' : 'standard' }}">
@@ -275,7 +275,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap" data-classification="{{ $calculatedClassification }}">
                                             <div class="flex flex-col gap-1">
-                                                <span class="badge {{ $workflow->getCalculatedClassificationBadgeClass() }}"
+                                                <span class="badge {{ $workflow->getCalculatedClassificationBadgeClass($calculatedClassification) }}"
                                                       title="Total processing time: {{ $totalDays }} days">
                                                     {{ ucfirst(str_replace('_', ' ', $calculatedClassification)) }}
                                                 </span>
@@ -285,7 +285,6 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                                         <span class="text-xs">Office Days</span>
                                                     </span>
                                                 @endif
-
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap" data-estimated_time="{{ $totalDays }}">

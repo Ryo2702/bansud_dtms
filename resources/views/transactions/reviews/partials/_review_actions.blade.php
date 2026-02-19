@@ -191,13 +191,10 @@
                 You returned this transaction. It is now waiting for the receiving department to make corrections and resubmit.
             </p>
             <div class="flex flex-col items-center gap-3">
-                @php
-                    $isReturnToOrigin = in_array($reviewer->return_type ?? '', ['return_to_originator', 'return_to_origin']);
-                @endphp
                 <span class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full
-                    {{ $isReturnToOrigin ? 'bg-orange-100 text-orange-800' : 'bg-purple-100 text-purple-800' }}">
-                    <i data-lucide="{{ $isReturnToOrigin ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-4 h-4"></i>
-                    {{ $isReturnToOrigin ? 'Returned to Origin' : 'Returned to Previous Step' }}
+                    {{ $reviewer->isReturnToOrigin() ? 'bg-orange-100 text-orange-800' : 'bg-purple-100 text-purple-800' }}">
+                    <i data-lucide="{{ $reviewer->isReturnToOrigin() ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-4 h-4"></i>
+                    {{ $reviewer->isReturnToOrigin() ? 'Returned to Origin' : 'Returned to Previous Step' }}
                 </span>
                 @if($reviewer->return_reason)
                     <p class="text-sm text-gray-500 max-w-md">
@@ -254,18 +251,7 @@
                         Please confirm whether you have received this transaction.
                     </p>
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                        <button type="button"
-                            onclick="showReceiveModalInline('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md">
-                            <i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>
-                            Mark as Received
-                        </button>
-                        <button type="button"
-                            onclick="showNotReceivedModalInline('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md">
-                            <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
-                            Mark as Not Received
-                        </button>
+                        <x-receive-action-buttons :reviewerId="encodeId($reviewer->id)" :transactionCode="$reviewer->transaction->transaction_code" />
                         <a href="{{ route('transactions.reviews.index') }}"
                             class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
                             <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>

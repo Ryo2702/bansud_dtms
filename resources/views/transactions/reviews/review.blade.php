@@ -32,7 +32,7 @@
                 <x-card title="Document Tracking">
                     @include('transactions.reviews.partials._document_tracking', [
                         'reviewer' => $reviewer,
-                        'workflowProgress' => $workflowProgress ?? []
+                        'transaction' => $reviewer->transaction
                     ])
                 </x-card>
                 {{-- Transaction Summary --}}
@@ -67,20 +67,7 @@
                             <dt class="text-sm text-gray-500">Requester</dt>
                             <dd class="flex items-center gap-2 mt-1">
                                 <div>
-                                    @if ($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->requestedByStaff)
-                                        <div class="font-medium">{{ $reviewer->transaction->requestedByStaff->full_name }}</div>
-                                        <div class="text-xs text-gray-500">{{ $reviewer->transaction->requestedByStaff->position ?? $reviewer->transaction->requestedByStaff->role ?? 'Staff' }}</div>
-                                    @elseif ($reviewer->transaction->requester)
-                                        <div class="font-medium">{{ $reviewer->transaction->requester->full_name ?? $reviewer->transaction->requester->name ?? 'N/A' }}</div>
-                                        @if ($reviewer->transaction->requester->department)
-                                            <div class="text-xs text-gray-500">{{ $reviewer->transaction->requester->department->name }}</div>
-                                        @endif
-                                    @elseif ($reviewer->transaction->creator)
-                                        <div class="font-medium">{{ $reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'N/A' }}</div>
-                                        <div class="text-xs text-gray-500">(Creator)</div>
-                                    @else
-                                        <div class="font-medium text-gray-400">N/A</div>
-                                    @endif
+                                    @include('transactions.reviews.partials._requested_by', ['transaction' => $reviewer->transaction])
                                 </div>
                             </dd>
                         </div>

@@ -2,7 +2,7 @@
     $expectedRelease = null;
     if ($transaction->workflow && $transaction->created_at) {
         $totalProcessingMinutes = 0;
-        $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $workflowSteps = $transaction->workflowSteps;
 
         foreach ($workflowSteps as $step) {
             $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;

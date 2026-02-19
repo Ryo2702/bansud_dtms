@@ -101,7 +101,7 @@ class WorkflowConfigController extends Controller
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
                 'expected_processing_time' => $totalMinutes,
-                'time_calculation_method' => $request->input('time_calculation_method', 'calendar_days'),
+                'time_calculation_method' => $request->input('time_calculation_method', 'office_days'),
                 'business_hours_start' => $request->input('business_hours_start'),
                 'business_hours_end' => $request->input('business_hours_end'),
                 'excluded_dates' => $request->input('excluded_dates', []),

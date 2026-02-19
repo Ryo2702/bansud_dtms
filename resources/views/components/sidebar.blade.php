@@ -136,6 +136,13 @@
                         </a>
                     </li>
 
+                    <li class="mb-1">
+                        <a href="{{ route('transactions.archive.index') }}"
+                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
+                            <i data-lucide="archive" class="w-5 h-5"></i>
+                            <span>Archives Transaction</span>
+                        </a>
+                    </li>
 
                     <li class="px-3 pt-4 pb-2">
                         <div class="bg-dtms-accent/10 px-3 py-2 rounded-md border-l-4 border-dtms-accent">

@@ -1,6 +1,6 @@
 @if ($transaction->current_workflow_step !== null)
     @php
-        $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $workflowSteps = $transaction->workflowSteps;
         $totalSteps = count($workflowSteps);
     @endphp
     <div class="text-sm">

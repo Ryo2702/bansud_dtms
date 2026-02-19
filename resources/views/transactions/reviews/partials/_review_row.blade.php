@@ -49,15 +49,13 @@
                         break;
                     }
                 }
-                $returnType = $review->return_type ?? '';
-                $isReturnToOrigin = in_array($returnType, ['return_to_originator', 'return_to_origin']);
                 $currentStepNum   = $review->transaction->current_workflow_step ?? 1;
                 $returnedToStep   = $wfSteps[$currentStepNum - 1] ?? null;
                 $returnedToDept   = $returnedToStep['department_name'] ?? null;
             @endphp
             <div class="text-sm font-medium">Step {{ $reviewerStepNum ?? '?' }}</div>
             <div class="text-xs text-gray-500">{{ $review->department->name ?? 'Unknown' }}</div>
-            @if($isReturnToOrigin)
+            @if($review->isReturnToOrigin())
                 <div class="text-xs text-orange-500 mt-0.5 flex items-center gap-1">
                     <i data-lucide="corner-down-left" class="w-3 h-3"></i>
                     Returned to Origin

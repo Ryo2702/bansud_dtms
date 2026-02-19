@@ -199,13 +199,10 @@ class Workflow extends Model
             $totalMinutes += $step['expected_processing_minutes'] ?? 0;
         }
 
-        // Always use office days: use configured business hours
-        $startTime = \Carbon\Carbon::parse($this->getBusinessHoursStart());
-        $endTime = \Carbon\Carbon::parse($this->getBusinessHoursEnd());
-        $officeHoursPerDay = $startTime->diffInHours($endTime);
-        $minutesPerOfficeDay = $officeHoursPerDay * 60;
-        $totalDays = $totalMinutes / $minutesPerOfficeDay;
+        // Use calendar days (24 hours per day) for classification regardless of time_calculation_method
+        $totalDays = round($totalMinutes / 1440, 1);
 
+        // Classification: Simple ≤ 3 days, Complex 4-7 days, Highly Technical > 7 days
         if ($totalDays > 7) {
             return 'highly_technical';
         } elseif ($totalDays > 3) {
@@ -217,9 +214,9 @@ class Workflow extends Model
     /**
      * Get badge class based on calculated classification
      */
-    public function getCalculatedClassificationBadgeClass(): string
+    public function getCalculatedClassificationBadgeClass(?string $classification = null): string
     {
-        $classification = $this->getCalculatedClassification();
+        $classification ??= $this->getCalculatedClassification();
         return match ($classification) {
             'complex' => 'badge-warning',
             'highly_technical' => 'badge-error',
@@ -249,24 +246,6 @@ class Workflow extends Model
         $officeHoursPerDay = $startTime->diffInHours($endTime);
         $minutesPerOfficeDay = $officeHoursPerDay * 60;
         return round($totalMinutes / $minutesPerOfficeDay, 1);
-    }
-
-    public function getTimeDifficulty(): string
-    {
-        $totalDays = $this->getTotalEstimatedDays();
-
-        if ($totalDays >= 35) return 'highly_technical';
-        if ($totalDays >= 14) return 'complex';
-        return 'simple';
-    }
-
-    public function getTimeDifficultyBadgeClass(): string
-    {
-        return match ($this->getTimeDifficulty()) {
-            'complex' => 'badge-warning',
-            'highly_technical' => 'badge-error',
-            default => 'badge-success'
-        };
     }
 
     public function document_type()

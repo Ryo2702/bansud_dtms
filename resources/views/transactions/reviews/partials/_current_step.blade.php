@@ -1,7 +1,7 @@
 @if ($transaction->current_workflow_step !== null)
     @php
         $currentStepIndex = $transaction->current_workflow_step - 1;
-        $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $workflowSteps = $transaction->workflowSteps;
         $currentStepData = $workflowSteps[$currentStepIndex] ?? null;
         $currentStepDept = $currentStepData['department_name'] ?? 'Unknown';
     @endphp

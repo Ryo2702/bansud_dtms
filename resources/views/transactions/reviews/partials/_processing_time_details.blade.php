@@ -11,41 +11,34 @@
         $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
         $expectedMinutes = $currentStep['expected_processing_minutes'] ?? ($reviewer->expected_processing_minutes ?? 30);
         $isPaused = $reviewer->is_processing_paused ?? false;
-        
+
+        $processingTimeService = app(\App\Services\ProcessingTimeService::class);
+        $workflow = $reviewer->transaction->workflow;
+        $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
+        $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
+
         // Initialize variables
         $isProcessOverdue = false;
         $timeUntilDeadline = null;
         $deadline = null;
         $effectiveMinutes = null;
-        
-        // Calculate processing status even when paused (for display purposes)
-        if ($reviewer->started_processing_at || $reviewer->original_started_processing_at) {
-            // Check workflow time calculation method
-            $workflow = $reviewer->transaction->workflow;
-            $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-            
-            // Determine which start time to use
-            $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
-            
-            if ($timeMethod === 'office_days') {
-                // For office_days, check effective processing time
-                $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-                $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
-                $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
-                $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
-                $timeUntilDeadline = \App\Services\TimeCalculationService::formatMinutes($minutesRemaining) . ' remaining';
-                
-                // For office_days, calculate a projected deadline for display
-                if ($startTime) {
-                    $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year);
-                    $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
-                        $expectedMinutes,
-                        $timeMethod,
-                        $holidays,
-                        $startTime
-                    );
-                }
-            }
+
+        // Calculate processing status using the centralized method
+        if ($startTime) {
+            $effectiveMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
+            $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
+            $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
+            $timeUntilDeadline = \App\Services\TimeCalculationService::formatMinutes($minutesRemaining) . ' remaining';
+
+            // Calculate a projected deadline for display
+            $timeMethod = $isOfficeDays ? 'office_days' : 'calendar_days';
+            $holidays = $isOfficeDays ? \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year) : [];
+            $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                $expectedMinutes,
+                $timeMethod,
+                $holidays,
+                $startTime
+            );
         }
     @endphp
     
@@ -219,39 +212,9 @@
 
         {{-- Processing Deadline Status --}}
         @php
-            // Reuse the deadline and overdue status calculated earlier if they exist
+            // $deadline and $isProcessOverdue are already computed above via getDisplayMinutes()
             $deadlineForDisplay = $deadline ?? null;
             $isOverdueForDisplay = $isProcessOverdue ?? false;
-            
-            // Only recalculate if we don't have the values yet
-            if (!isset($deadline) && $reviewer->received_status === 'received' && ($reviewer->started_processing_at || $reviewer->original_started_processing_at)) {
-                $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
-                $expectedMinutesForCalc = $currentStep['expected_processing_minutes'] ?? null;
-
-                if ($expectedMinutesForCalc) {
-                    // Check workflow time calculation method
-                    $workflow = $reviewer->transaction->workflow;
-                    $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
-                    $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
-                    
-                    if ($timeMethod === 'office_days') {
-                        $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year);
-                        $deadlineForDisplay = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
-                            $expectedMinutesForCalc,
-                            $timeMethod,
-                            $holidays,
-                            $startTime
-                        );
-                        
-                        $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-                        $effectiveMinutesCalc = $processingTimeService->getEffectiveProcessingMinutes($reviewer) ?? 0;
-                        $isOverdueForDisplay = $effectiveMinutesCalc > $expectedMinutesForCalc;
-                    } else {
-                        $deadlineForDisplay = $startTime->copy()->addMinutes($expectedMinutesForCalc);
-                        $isOverdueForDisplay = system_now()->greaterThan($deadlineForDisplay);
-                    }
-                }
-            }
         @endphp
         @if(isset($deadlineForDisplay) && $deadlineForDisplay)
         <div class="bg-white rounded p-3 border {{ $isOverdueForDisplay ? 'border-red-200' : 'border-blue-100' }}">

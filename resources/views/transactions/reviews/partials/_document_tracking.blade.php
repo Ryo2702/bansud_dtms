@@ -1,33 +1,120 @@
-{{-- Document Tracking Partial --}}
+{{-- Document Tracking Partial (Consolidated) --}}
 @php
+    // Support both $reviewer->transaction and direct $transaction
+    if (!isset($transaction) && isset($reviewer)) {
+        $transaction = $reviewer->transaction;
+    }
+
     // Prepare all steps including origin department
     $allSteps = [];
 
     // Step 1: Origin Department (Always first)
-    $originDept = $reviewer->transaction->originDepartment;
+    $originDept = $transaction->originDepartment;
+    
+    // Find the latest returned reviewer (the one that did the returning)
+    $latestReturnedReviewer = $transaction->reviewers()
+        ->where('status', 're_submit')
+        ->latest('reviewed_at')
+        ->first();
+    
+    // Find the pending return target reviewer (the one that received the return)
+    $returnTargetReviewer = null;
+    if ($latestReturnedReviewer) {
+        $returnTargetReviewer = $transaction->reviewers()
+            ->where('status', 'pending')
+            ->where('revision_number', '>', 1) // New revision from return
+            ->latest('created_at')
+            ->first();
+    }
+    
+    // Determine origin status: current if it's the return target, completed otherwise
+    $originStatus = 'completed';
+    if ($transaction->isReturnedState() && $returnTargetReviewer && $returnTargetReviewer->department_id === $originDept->id) {
+        $originStatus = 'current';
+    }
+    
     $allSteps[] = [
         'department_name' => $originDept->name ?? 'Unknown',
         'department_id' => $originDept->id ?? null,
-        'status' => 'completed', // Origin is always completed
+        'status' => $originStatus,
         'expected_processing_time' => 0,
-        'started_at' => $reviewer->transaction->created_at,
-        'completed_at' => $reviewer->transaction->submitted_at ?? $reviewer->transaction->created_at,
+        'started_at' => $transaction->created_at,
+        'completed_at' => ($originStatus === 'in_progress') ? null : ($transaction->submitted_at ?? $transaction->created_at),
         'is_origin' => true,
     ];
 
     // Add workflow steps (starting from step 2)
-    if (isset($workflowProgress['steps']) && count($workflowProgress['steps']) > 0) {
-        foreach ($workflowProgress['steps'] as $step) {
-            $allSteps[] = array_merge($step, ['is_origin' => false]);
+    $workflowSteps = $transaction->workflowSteps;
+    if (count($workflowSteps) > 0) {
+        foreach ($workflowSteps as $stepIndex => $step) {
+            // Determine the status for this step
+            $stepStatus = 'pending'; // default
+            $completedReviewer = null;
+            $returnedReviewer = null;
+            
+            if (isset($step['department_id'])) {
+                // Check if this step has been completed (approved)
+                $completedReviewer = $transaction->reviewers()
+                    ->where('department_id', $step['department_id'])
+                    ->where('status', 'approved')
+                    ->latest('reviewed_at')
+                    ->first();
+                
+                // Check if this step has returned the document
+                $returnedReviewer = $transaction->reviewers()
+                    ->where('department_id', $step['department_id'])
+                    ->where('status', 're_submit')
+                    ->latest('reviewed_at')
+                    ->first();
+                
+                if ($returnedReviewer && $returnedReviewer->id === $latestReturnedReviewer->id) {
+                    // This is the step that DID the returning
+                    $stepStatus = 'returned';
+                    $step['started_at'] = $completedReviewer->received_at ?? $completedReviewer->created_at ?? null;
+                    $step['completed_at'] = $returnedReviewer->reviewed_at;
+                    $step['expected_processing_time'] = $completedReviewer->expected_processing_minutes ?? 0;
+                } elseif ($returnTargetReviewer && isset($step['department_id']) && $step['department_id'] === $returnTargetReviewer->department_id) {
+                    // This is the step that is receiving the return (return target)
+                    $stepStatus = 'current';
+                    $step['started_at'] = $returnTargetReviewer->received_at ?? $returnTargetReviewer->created_at;
+                    $step['expected_processing_time'] = $returnTargetReviewer->expected_processing_minutes ?? 0;
+                } elseif ($completedReviewer) {
+                    $stepStatus = 'completed';
+                    // Add timing information from the reviewer record
+                    $step['started_at'] = $completedReviewer->received_at ?? $completedReviewer->created_at;
+                    $step['completed_at'] = $completedReviewer->reviewed_at;
+                    $step['expected_processing_time'] = $completedReviewer->expected_processing_minutes ?? 0;
+                } elseif (!$transaction->isReturnedState() && $transaction->current_workflow_step > 0) {
+                    // Check if this is the current step being reviewed (only if not in returned state)
+                    $currentStepIndex = $transaction->current_workflow_step - 1;
+                    if ($stepIndex === $currentStepIndex) {
+                        $stepStatus = 'current';
+                        // Get the current reviewer for timing info
+                        $currentReviewer = $transaction->reviewers()
+                            ->where('department_id', $step['department_id'])
+                            ->where('status', 'pending')
+                            ->first();
+                        if ($currentReviewer) {
+                            $step['started_at'] = $currentReviewer->received_at ?? $currentReviewer->created_at;
+                            $step['expected_processing_time'] = $currentReviewer->expected_processing_minutes ?? 0;
+                        }
+                    }
+                }
+            }
+            
+            $allSteps[] = array_merge($step, [
+                'is_origin' => false,
+                'status' => $stepStatus
+            ]);
         }
     }
 @endphp
 
 @if (count($allSteps) > 0)
     {{-- Show cancellation alert if transaction is cancelled --}}
-    @if ($reviewer->transaction->transaction_status === 'cancelled')
+    @if ($transaction->transaction_status === 'cancelled')
         @php
-            $cancellationLog = \App\Models\TransactionLog::where('transaction_id', $reviewer->transaction->id)
+            $cancellationLog = \App\Models\TransactionLog::where('transaction_id', $transaction->id)
                 ->where('action', 'cancel')
                 ->with('actionBy')
                 ->latest('created_at')
@@ -64,9 +151,9 @@
     @endif
 
     {{-- Show rejection alert if transaction is returned --}}
-    @if ($reviewer->transaction->isReturnedState())
+    @if ($transaction->isReturnedState())
         @php
-            $lastRejectedReviewer = $reviewer->transaction
+            $lastRejectedReviewer = $transaction
                 ->reviewers()
                 ->where('status', 're_submit')
                 ->latest('reviewed_at')
@@ -117,7 +204,8 @@
                 'index' => $index,
                 'totalSteps' => count($allSteps),
                 'allSteps' => $allSteps,
-                'reviewer' => $reviewer
+                'transaction' => $transaction,
+                'reviewer' => $reviewer ?? null
             ])
         @endforeach
         </div>

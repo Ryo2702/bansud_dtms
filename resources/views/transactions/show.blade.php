@@ -46,13 +46,17 @@
 
             // Step 1: Origin Department (Always first)
             $originDept = $transaction->originDepartment;
+            
+            // Determine origin status: current if returned, completed otherwise
+            $originStatus = $transaction->isReturnedState() ? 'current' : 'completed';
+            
             $allSteps[] = [
                 'department_name' => $originDept->name ?? 'Unknown',
                 'department_id' => $originDept->id ?? null,
-                'status' => 'completed', // Origin is always completed
+                'status' => $originStatus,
                 'expected_processing_time' => 0,
                 'started_at' => $transaction->created_at,
-                'completed_at' => $transaction->submitted_at ?? $transaction->created_at,
+                'completed_at' => $transaction->isReturnedState() ? null : ($transaction->submitted_at ?? $transaction->created_at),
                 'is_origin' => true,
             ];
 
@@ -115,7 +119,7 @@
                     </button>
                 </div>
             </x-slot>
-            @include('transactions._document_tracking', ['transaction' => $transaction, 'workflowProgress' => $workflowProgress, 'allSteps' => $allSteps])
+            @include('transactions.reviews.partials._document_tracking', ['transaction' => $transaction])
         </x-card>
 
         @include('transactions.partials._overall_process_time_modal', [
@@ -145,24 +149,8 @@
                         </div>
                         <div class="md:col-span-2">
                             <dt class="text-sm text-gray-500">Requested By</dt>
-                            <dd class="font-medium text-lg">
-                                @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
-                                    {{ $transaction->requestedByStaff->full_name }}
-                                    <span class="text-sm text-gray-500">({{ $transaction->requestedByStaff->position ?? $transaction->requestedByStaff->role }})</span>
-                                @elseif ($transaction->requester)
-                                    {{ $transaction->requester->name }}
-                                    @if ($transaction->requester->email)
-                                        <span class="text-sm text-gray-500">({{ $transaction->requester->email }})</span>
-                                    @endif
-                                @else
-                                    {{ $transaction->creator->full_name ?? 'N/A' }}
-                                @endif
-                                @if ($transaction->creator && (($transaction->requested_by_staff_id && $transaction->creator->id != $transaction->requestedByStaff?->user_id) || ($transaction->requested_by && $transaction->creator->id != $transaction->requested_by)))
-                                    <div class="text-xs text-blue-600 mt-1">
-                                        <i data-lucide="user-plus" class="w-3 h-3 inline"></i>
-                                        Created by: {{ $transaction->creator->name }}
-                                    </div>
-                                @endif
+                            <dd>
+                                @include('transactions.reviews.partials._requested_by', ['transaction' => $transaction])
                             </dd>
                         </div>
                          <div class="md:col-span-2">
@@ -177,19 +165,7 @@
                             <dt class="text-sm text-gray-500">Classification</dt>
                             <dd>
                                 @if($transaction->workflow && $transaction->workflow->classification)
-                                    @php
-                                        $classification = $transaction->workflow->classification;
-                                        $classColor = match($classification) {
-                                            'simple' => 'bg-green-100 text-green-800 border-green-300',
-                                            'complex' => 'bg-yellow-100 text-yellow-800 border-yellow-300',
-                                            'highly_technical' => 'bg-red-100 text-red-800 border-red-300',
-                                            default => 'bg-gray-100 text-gray-800 border-gray-300',
-                                        };
-                                    @endphp
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border-2 {{ $classColor }}">
-                                        <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
-                                        {{ $classificationLabels[$classification] ?? ucfirst($classification) }}
-                                    </span>
+                                    <x-classification-badge :classification="$transaction->workflow->classification" />
                                 @else
                                     <span class="text-gray-400">N/A</span>
                                 @endif
@@ -384,7 +360,24 @@
                                         $stepStart = isset($step['started_at']) && $step['started_at']
                                             ? \Carbon\Carbon::parse($step['started_at'])
                                             : null;
-                                        $stepEnd = $stepStart ? $stepStart->copy()->addMinutes($processingMinutes) : null;
+
+                                        // Calculate step_end respecting office_days
+                                        $workflow = $transaction->workflow;
+                                        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+
+                                        if ($stepStart && $timeMethod === 'office_days') {
+                                            $holidays = \App\Services\TimeCalculationService::getDefaultHolidays($stepStart->year);
+                                            $stepEnd = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
+                                                $processingMinutes,
+                                                $timeMethod,
+                                                $holidays
+                                            );
+                                        } else {
+                                            $stepEnd = $stepStart ? $stepStart->copy()->addMinutes($processingMinutes) : null;
+                                        }
+
+                                        // Get the current reviewer for effective time calculations
+                                        $currentReviewer = $transaction->currentReviewer;
 
                                         $currentStepInfo = [
                                             'department' => $step['department_name'] ?? 'Current Department',
@@ -393,7 +386,9 @@
                                             'processing_minutes' => $processingMinutes,
                                             'status' => 'on_time',
                                             'has_started' => isset($step['started_at']) && $step['started_at'],
-                                            'received_status' => $step['received_status'] ?? 'pending'
+                                            'received_status' => $step['received_status'] ?? 'pending',
+                                            'time_method' => $timeMethod,
+                                            'reviewer' => $currentReviewer,
                                         ];
                                         break;
                                     }

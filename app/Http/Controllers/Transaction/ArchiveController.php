@@ -22,7 +22,7 @@ class ArchiveController extends Controller
         
         // Build query for archived transactions
         $query = Transaction::query()
-            ->with(['workflow', 'assignStaff', 'department', 'originDepartment', 'creator'])
+            ->with(['workflow.transactionType', 'assignStaff', 'department', 'originDepartment', 'creator'])
             ->where(function($q) {
                 $q->where('transaction_status', 'completed')
                   ->orWhere('transaction_status', 'cancelled')

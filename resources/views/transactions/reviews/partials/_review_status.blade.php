@@ -14,14 +14,12 @@
     </span>
 @elseif($review->status === 'returned')
     @php
-        $returnType = $review->return_type ?? '';
-        $isReturnToOrigin = in_array($returnType, ['return_to_originator', 'return_to_origin']);
         $returnedToDept = null;
-        if (!$isReturnToOrigin && $review->returnedToReviewer && $review->returnedToReviewer->department) {
+        if (!$review->isReturnToOrigin() && $review->returnedToReviewer && $review->returnedToReviewer->department) {
             $returnedToDept = $review->returnedToReviewer->department->name;
         }
     @endphp
-    @if($isReturnToOrigin)
+    @if($review->isReturnToOrigin())
         <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded-full"
             title="Returned to Origin Department">
             <i data-lucide="corner-down-left" class="w-3 h-3 mr-1"></i>

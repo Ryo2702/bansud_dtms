@@ -79,7 +79,8 @@ class TransactionRepository
                       });
                 }),
             'returned' => $query->clone()
-                ->where('current_state', 'like', 'returned_to_%'),
+                ->where('current_state', 'like', 'returned_to_%')
+                ->where('current_workflow_step', 0),
             default => $query->clone()
                 ->where('transaction_status', '!=', 'completed'),
         };
@@ -142,6 +143,7 @@ class TransactionRepository
                 ->count(),
             'returned' => $baseQuery->clone()
                 ->where('current_state', 'like', 'returned_to_%')
+                ->where('current_workflow_step', 0)
                 ->count(),
             'pending_receipt' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')

@@ -1,4 +1,7 @@
 {{-- Step Detail Modal Partial --}}
+@php
+    $transaction = $transaction ?? (isset($reviewer) ? $reviewer->transaction : null);
+@endphp
 <x-modal :id="$modalId" :title="($isOrigin ? 'Origin Department: ' : 'Step ' . $stepNumber . ': ') . ($step['department_name'] ?? 'Unknown')" size="lg">
     <div class="space-y-4">
         {{-- Status Badge --}}
@@ -83,7 +86,7 @@
                         <dd class="text-sm font-medium text-gray-900">
                             @php
                                 // Get office hours from workflow
-                                $workflow = $reviewer->transaction->workflow;
+                                $workflow = $transaction->workflow;
                                 $businessStart = $workflow ? $workflow->getBusinessHoursStart() : '08:00';
                                 $businessEnd = $workflow ? $workflow->getBusinessHoursEnd() : '17:00';
                                 $startTime = \Carbon\Carbon::parse($businessStart);
@@ -287,14 +290,7 @@
                     <dt class="text-xs text-gray-500 mb-1">{{ $isOrigin ? 'Transaction Filed By' : 'Requester' }}</dt>
                     <dd class="text-sm font-medium text-gray-900">
                         <i data-lucide="user-plus" class="w-4 h-4 inline mr-1 text-purple-600"></i>
-                        @if ($reviewer->transaction->requested_by_staff_id && $reviewer->transaction->requestedByStaff)
-                            {{ $reviewer->transaction->requestedByStaff->full_name }}
-                            <span class="text-xs text-gray-500">({{ $reviewer->transaction->requestedByStaff->position ?? $reviewer->transaction->requestedByStaff->role }})</span>
-                        @elseif ($reviewer->transaction->requester)
-                            {{ $reviewer->transaction->requester->name }}
-                        @else
-                            {{ $reviewer->transaction->creator->full_name ?? 'N/A' }}
-                        @endif
+                        @include('transactions.reviews.partials._requested_by', ['transaction' => $transaction])
                     </dd>
                 </div>
 
@@ -303,7 +299,7 @@
                         <dt class="text-xs text-gray-500 mb-1">Filed Date</dt>
                         <dd class="text-sm font-medium text-gray-900">
                             <i data-lucide="calendar" class="w-4 h-4 inline mr-1 text-purple-600"></i>
-                            {{ $reviewer->transaction->created_at->format('M d, Y h:i A') }}
+                            {{ $transaction->created_at->format('M d, Y h:i A') }}
                         </dd>
                     </div>
                 @endif

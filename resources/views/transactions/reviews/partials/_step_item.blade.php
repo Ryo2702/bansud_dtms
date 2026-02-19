@@ -1,18 +1,27 @@
 {{-- Step Item Partial --}}
 @php
+    $transaction = $transaction ?? (isset($reviewer) ? $reviewer->transaction : null);
+
     $isOrigin = $step['is_origin'] ?? false;
-    $isCompleted = $step['status'] === 'completed';
-    $isCurrent = $step['status'] === 'current';
-    $isReturned = $step['status'] === 'returned';
+    $stepStatus = $step['status'] ?? 'pending'; // Default to pending if status not set
+    
+    // If returned to origin, show origin as in_progress
+    if ($isOrigin && $transaction && $transaction->isReturnedState()) {
+        $stepStatus = 'current';
+    }
+    
+    $isCompleted = $stepStatus === 'completed';
+    $isCurrent = $stepStatus === 'current';
+    $isReturned = $stepStatus === 'returned';
 
     // Check if this step has a rejection from current iteration
     $stepRejection = null;
     if (isset($step['department_id']) && !$isOrigin) {
-        $stepRejection = $reviewer->transaction
+        $stepRejection = $transaction
             ->reviewers()
             ->where('department_id', $step['department_id'])
             ->where('status', 're_submit')
-            ->where('iteration_number', $reviewer->transaction->revision_number ?: 1)
+            ->where('iteration_number', $transaction->revision_number ?: 1)
             ->latest('reviewed_at')
             ->first();
     }
@@ -92,6 +101,8 @@
             <div class="w-3 h-3 bg-purple-500 rounded-full mb-1 shadow-sm"></div>
         @elseif($isCompleted || $isCurrent)
             <div class="w-3 h-3 {{ $flagColor }} rounded-full mb-1 shadow-sm {{ $isCurrent ? 'animate-pulse' : '' }}"></div>
+        @elseif($isReturned)
+            <div class="w-3 h-3 bg-red-600 rounded-full mb-1 shadow-sm"></div>
         @else
             {{-- Pending step - show gray flag --}}
             <div class="w-3 h-3 bg-gray-400 rounded-full mb-1 shadow-sm opacity-50"></div>
@@ -140,7 +151,7 @@
                 @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                     <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                         <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                        Resubmission #{{ max($reviewer->transaction->revision_number, $step['iteration_number']) }}
+                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
                     </div>
                 @endif
             @elseif($isCurrent)
@@ -152,8 +163,8 @@
                 @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                     <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                         <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                        Resubmission #{{ max($reviewer->transaction->revision_number, $step['iteration_number']) }}
-                    </div>
+                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
+                </div>
                 @endif
             @elseif($isReturned)
                 <div class="text-xs text-red-600 mt-1 font-medium flex items-center justify-center gap-1">
@@ -164,7 +175,7 @@
                 @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                     <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                         <i data-lucide="repeat" class="w-3 h-3"></i>
-                        Resubmission #{{ max($reviewer->transaction->revision_number, $step['iteration_number']) - 1 }}
+                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
                     </div>
                 @endif
             @else
@@ -176,7 +187,7 @@
                 @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
                     <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
                         <i data-lucide="repeat" class="w-3 h-3"></i>
-                        Resubmission #{{ max($reviewer->transaction->revision_number, $step['iteration_number']) - 1 }}
+                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
                     </div>
                 @endif
             @endif
@@ -207,6 +218,6 @@
     'borderColor' => $borderColor,
     'flagColor' => $flagColor,
     'stepRejection' => $stepRejection,
-    'reviewer' => $reviewer,
+    'transaction' => $transaction,
     'allSteps' => $allSteps ?? [],
 ])

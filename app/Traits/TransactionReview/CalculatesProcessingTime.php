@@ -21,7 +21,7 @@ trait CalculatesProcessingTime
     protected function calculateReviewerDueDate(\App\Models\Transaction $transaction, int $minutes = 30): Carbon
     {
         $workflow = $transaction->workflow;
-        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'office_days';
 
         if ($timeMethod === 'office_days') {
             $holidays = \App\Services\TimeCalculationService::getDefaultHolidays();

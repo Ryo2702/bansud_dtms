@@ -1,3 +1,4 @@
+{{-- Processing Time Status — uses getProcessingTimeBadgeConfig() from model (single source of truth) --}}
 @php
     $currentReviewer = $transaction->currentReviewer;
 @endphp
@@ -27,90 +28,23 @@
         <i data-lucide="x-circle" class="w-3 h-3 mr-1"></i>
         Cancelled
     </span>
-@elseif ($transaction->transaction_status === 'in_progress')
+@elseif ($transaction->transaction_status === 'in_progress' && $currentReviewer)
     @php
-        $isReceivedByReviewer = $currentReviewer && $currentReviewer->received_status === 'received';
-
-        if (!$isReceivedByReviewer) {
-            $statusConfig = [
-                'bg' => 'bg-purple-100',
-                'text' => 'text-purple-800',
-                'icon' => 'inbox',
-                'label' => 'Not Received',
-                'detail' => 'By current reviewer'
-            ];
-        } elseif (!$currentReviewer->started_processing_at) {
-            $statusConfig = [
-                'bg' => 'bg-blue-100',
-                'text' => 'text-blue-800',
-                'icon' => 'package-check',
-                'label' => 'Received',
-                'detail' => 'Awaiting Review'
-            ];
-        } else {
-            // Only calculate processing time if received
-            $now = system_now();
-            $stepStartTime = $currentReviewer->started_processing_at;
-            $expectedProcessingMinutes = $currentReviewer->expected_processing_minutes ?? 30;
-            $stepDueTime = $stepStartTime->copy()->addMinutes($expectedProcessingMinutes);
-
-            $minutesRemaining = (int) round($now->diffInMinutes($stepDueTime, false));
-            $isOverdue = $minutesRemaining < 0;
-
-            if ($isOverdue) {
-                $overdueMinutes = abs($minutesRemaining);
-                $overdueHours = (int) floor($overdueMinutes / 60);
-                $overdueMins = $overdueMinutes % 60;
-                $overdueDays = (int) floor($overdueHours / 24);
-
-                if ($overdueDays > 0) {
-                    $detail = $overdueDays . 'd ' . ($overdueHours % 24) . 'h overdue';
-                } elseif ($overdueHours > 0) {
-                    $detail = $overdueHours . 'h ' . $overdueMins . 'm overdue';
-                } else {
-                    $detail = $overdueMins . 'm overdue';
-                }
-
-                $statusConfig = [
-                    'bg' => 'bg-red-100',
-                    'text' => 'text-red-800',
-                    'icon' => 'alert-triangle',
-                    'label' => 'Overdue',
-                    'detail' => $detail
-                ];
-            } else {
-                $remainingHours = (int) floor($minutesRemaining / 60);
-                $remainingMins = $minutesRemaining % 60;
-                $remainingDays = (int) floor($remainingHours / 24);
-
-                if ($remainingDays > 0) {
-                    $detail = $remainingDays . 'd ' . ($remainingHours % 24) . 'h left';
-                } elseif ($remainingHours > 0) {
-                    $detail = $remainingHours . 'h ' . $remainingMins . 'm left';
-                } else {
-                    $detail = $remainingMins . 'm left';
-                }
-
-                $statusConfig = [
-                    'bg' => 'bg-green-100',
-                    'text' => 'text-green-800',
-                    'icon' => 'check-circle',
-                    'label' => 'On Time',
-                    'detail' => $detail
-                ];
-            }
-        }
+        $config = $currentReviewer->getProcessingTimeBadgeConfig();
     @endphp
     <div class="inline-flex flex-col items-start process-time-countdown"
-         data-step-due="{{ isset($stepDueTime) ? $stepDueTime->toIso8601String() : '' }}"
-         data-step-start="{{ isset($stepStartTime) ? $stepStartTime->toIso8601String() : '' }}"
-         data-processing-minutes="{{ $expectedProcessingMinutes ?? 0 }}">
-        <span class="process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $statusConfig['bg'] }} {{ $statusConfig['text'] }}">
-            <i data-lucide="{{ $statusConfig['icon'] }}" class="w-3 h-3 mr-1"></i>
-            <span class="process-time-status">{{ $statusConfig['label'] }}</span>
+         data-step-due="{{ $config['dueTime'] ?? '' }}"
+         data-step-start="{{ $config['startTime'] ?? '' }}"
+         data-processing-minutes="{{ $config['expectedMinutes'] ?? 0 }}">
+        <span class="process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $config['bg'] }} {{ $config['text'] }}">
+            <i data-lucide="{{ $config['icon'] }}" class="w-3 h-3 mr-1"></i>
+            <span class="process-time-status">{{ $config['label'] }}</span>
         </span>
-        <span class="process-time-detail text-xs {{ $statusConfig['text'] }} mt-1 ml-1">
-            {{ $statusConfig['detail'] }}
+        <span class="process-time-detail text-xs {{ $config['text'] }} mt-1 ml-1">
+            {{ $config['detail'] }}
+            @if($config['additionalInfo'])
+                <span class="font-semibold ml-1">{{ $config['additionalInfo'] }}</span>
+            @endif
         </span>
     </div>
 @endif

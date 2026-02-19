@@ -78,15 +78,27 @@
                 </div>
             @else
                 <x-data-table
-                    :headers="['Code', 'Type', 'Purpose', 'Department', 'Created By', 'Status', 'Completed/Cancelled At', 'Actions']"
+                    :headers="[
+                        [ 'label' => 'ID', 'key' => 'id', 'sortable' => true ],
+                        ['label' => 'Document Tracking Number', 'key' => 'transaction_code', 'sortable' => true], 
+                        ['label' => 'Transaction Type', 'key' => 'transaction_type', 'sortable' => true], 
+                        'Purpose', 
+                        'Department', 
+                        ['label' => 'Created By', 'key' => 'creator', 'sortable' => true], 
+                        'Status', 
+                        'Completed/Cancelled At', 
+                        'Actions']"
                 >
                     @foreach ($transactions as $transaction)
                         <tr class="hover:bg-gray-50">
                             <td class="px-4 py-3">
+                                <span class="font-mono text-sm text-gray-500">{{ ($transaction->id) }}</span>
+                            </td>
+                            <td class="px-4 py-3">
                                 <span class="font-mono font-bold text-primary">{{ $transaction->transaction_code }}</span>
                             </td>
                             <td class="px-4 py-3">
-                                {{ $transaction->workflow->transaction_name ?? 'N/A' }}
+                                {{ $transaction->workflow->transactionType?->name ?? 'N/A' }}
                             </td>
                             <td class="px-4 py-3 max-w-xs truncate">
                                 {{ $transaction->purpose ?? 'N/A' }}
@@ -117,15 +129,10 @@
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex gap-2">
-                                    <a href="{{ route('transactions.show', $transaction) }}"
+                                    <a href="{{ route('transactions.show', encodeId($transaction->id)) }}"
                                         class="btn btn-sm btn-ghost"
                                         title="View Details">
                                         <i data-lucide="eye" class="w-4 h-4"></i>
-                                    </a>
-                                    <a href="{{ route('transactions.history', $transaction) }}"
-                                        class="btn btn-sm btn-ghost"
-                                        title="View History">
-                                        <i data-lucide="history" class="w-4 h-4"></i>
                                     </a>
                                 </div>
                             </td>

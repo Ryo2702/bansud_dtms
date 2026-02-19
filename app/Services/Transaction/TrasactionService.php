@@ -481,7 +481,7 @@ class TrasactionService
     protected function calculateDueDate(array $step, ?Workflow $workflow = null)
     {
         $expectedMinutes = $step['expected_processing_minutes'] ?? 30;
-        $timeMethod = $workflow ? $workflow->time_calculation_method : 'calendar_days';
+        $timeMethod = $workflow ? $workflow->time_calculation_method : 'office_days';
 
         // Use office days or calendar days based on workflow configuration
         if ($timeMethod === 'office_days') {

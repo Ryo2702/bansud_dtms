@@ -506,13 +506,13 @@
 
             // Classification
             if (workflow.classification) {
-                const classificationLabels = @json($classificationLabels);
-                const classColors = {
+                const CLASSIFICATION_COLORS = {
                     'simple': 'bg-green-100 text-green-800 border-green-300',
                     'complex': 'bg-yellow-100 text-yellow-800 border-yellow-300',
                     'highly_technical': 'bg-red-100 text-red-800 border-red-300'
                 };
-                const color = classColors[workflow.classification] || 'bg-gray-100 text-gray-800 border-gray-300';
+                const classificationLabels = @json($classificationLabels);
+                const color = CLASSIFICATION_COLORS[workflow.classification] || 'bg-gray-100 text-gray-800 border-gray-300';
                 const label = classificationLabels[workflow.classification] || workflow.classification;
 
                 document.getElementById('classificationContainer').style.display = 'block';

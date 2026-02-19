@@ -1,0 +1,313 @@
+/**
+ * report-common.js
+ *
+ * Shared JavaScript for admin-report and head-report pages.
+ *
+ * Usage – call ReportCommon.init(config) inside DOMContentLoaded:
+ *
+ *   ReportCommon.init({
+ *     statusOptions: {
+ *       created:  [{ value, label }, ...],
+ *       reviewed: [{ value, label }, ...],
+ *     },
+ *     reportUrl:        '/reports',          // fetch URL (no query string)
+ *     exportUrl:        '/reports/export',   // export URL (no query string)
+ *     extraFilters:     ['origin_department_id', 'reviewer_department_id'],  // optional
+ *     renderCreatedRow:  function(tx)     { return '<tr>...</tr>'; },
+ *     renderReviewedRow: function(review) { return '<tr>...</tr>'; },
+ *   });
+ *
+ * Shared badge HTML is exposed on ReportCommon.badges and ReportCommon.NA_BADGE
+ * so page-specific row renderers can reference them.
+ */
+
+window.ReportCommon = (function () {
+
+    // ── Shared badge definitions ──────────────────────────────────────────────
+
+    const badges = {
+        processStatus: {
+            'on_time':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>',
+            'beyond_process': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Beyond Process</span>',
+            'overdue':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>',
+        },
+
+        classification: {
+            'simple':           '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Simple</span>',
+            'complex':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Complex</span>',
+            'highly_technical': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Highly Technical</span>',
+        },
+
+        // cls + label so row renderers can pick either independently
+        reviewStatus: {
+            'pending':  { cls: 'bg-yellow-100 text-yellow-800', label: 'Pending' },
+            'returned': { cls: 'bg-red-100 text-red-800',       label: 'Returned' },
+            'approved': { cls: 'bg-green-100 text-green-800',   label: 'Approved' },
+        },
+
+        approveType: {
+            'review':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Review</span>',
+            'validate':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Validate</span>',
+            'approve':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approve</span>',
+            'certify':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-teal-100 text-teal-800">Certify</span>',
+            'return_revision': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Return Revision</span>',
+            'resubmit':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Resubmit</span>',
+        },
+    };
+
+    const NA_BADGE = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>';
+
+    // ── Base filter IDs shared by both report pages ───────────────────────────
+
+    const BASE_FILTER_IDS = [
+        'transaction_type_id',
+        'classification',
+        'date_from',
+        'date_to',
+        'requested_by',
+        'year',
+        'period',
+        'process_status',
+    ];
+
+    // ── Main initialiser ──────────────────────────────────────────────────────
+
+    function init(config) {
+        var statusOptions    = config.statusOptions;
+        var reportUrl        = config.reportUrl;
+        var exportUrl        = config.exportUrl;
+        var extraFilters     = config.extraFilters     || [];
+        var renderCreatedRow  = config.renderCreatedRow;
+        var renderReviewedRow = config.renderReviewedRow;
+
+        var reportTypeSelect   = document.getElementById('report_type');
+        var reportStatusSelect = document.getElementById('report_status');
+        var generateBtn        = document.getElementById('generateReportBtn');
+        var resetBtn           = document.getElementById('resetFiltersBtn');
+        var exportBtn          = document.getElementById('exportReportBtn');
+        var loadingIndicator   = document.getElementById('loadingIndicator');
+        var reportResults      = document.getElementById('reportResults');
+
+        // ── Status dropdown ───────────────────────────────────────────────────
+
+        function updateStatusOptions() {
+            var reportType    = reportTypeSelect.value;
+            var currentStatus = reportStatusSelect.value;
+
+            reportStatusSelect.innerHTML = '';
+
+            if (reportType && statusOptions[reportType]) {
+                statusOptions[reportType].forEach(function (option) {
+                    var el        = document.createElement('option');
+                    el.value       = option.value;
+                    el.textContent = option.label;
+                    if (currentStatus === option.value) {
+                        el.selected = true;
+                    }
+                    reportStatusSelect.appendChild(el);
+                });
+            }
+        }
+
+        updateStatusOptions();
+
+        reportTypeSelect.addEventListener('change', function () {
+            reportStatusSelect.value = '';
+            updateStatusOptions();
+        });
+
+        // ── Generate ──────────────────────────────────────────────────────────
+
+        generateBtn.addEventListener('click', function () {
+            var reportType   = reportTypeSelect.value;
+            var reportStatus = reportStatusSelect.value;
+
+            if (!reportType) {
+                alert('Please select Report Type');
+                return;
+            }
+
+            // Collect all filters
+            var filters = {
+                report_type:   reportType,
+                report_status: reportStatus,
+            };
+
+            BASE_FILTER_IDS.concat(extraFilters).forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) {
+                    filters[id] = el.value;
+                }
+            });
+
+            // Show loading state
+            loadingIndicator.classList.remove('hidden');
+            reportResults.classList.add('hidden');
+
+            var queryString = Object.entries(filters)
+                .filter(function (_ref) { return _ref[1] !== ''; })
+                .map(function (_ref) {
+                    return encodeURIComponent(_ref[0]) + '=' + encodeURIComponent(_ref[1]);
+                })
+                .join('&');
+
+            fetch(reportUrl + '?' + queryString, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept':           'application/json',
+                },
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                loadingIndicator.classList.add('hidden');
+                displayReportResults(data, reportType);
+                exportBtn.disabled = false;
+            })
+            .catch(function (error) {
+                console.error('Error fetching report:', error);
+                loadingIndicator.classList.add('hidden');
+                alert('Error generating report. Please try again.');
+            });
+        });
+
+        // ── Reset ─────────────────────────────────────────────────────────────
+
+        resetBtn.addEventListener('click', function () {
+            document.getElementById('reportFilterForm').reset();
+            reportTypeSelect.value = 'created';
+            updateStatusOptions();
+            reportResults.classList.add('hidden');
+            exportBtn.disabled = true;
+        });
+
+        // ── Export ────────────────────────────────────────────────────────────
+
+        exportBtn.addEventListener('click', function () {
+            var formData    = new FormData(document.getElementById('reportFilterForm'));
+            var queryString = new URLSearchParams(formData).toString();
+            window.location.href = exportUrl + '?' + queryString;
+        });
+
+        // ── Display helpers ───────────────────────────────────────────────────
+
+        function displayReportResults(data, reportType) {
+            reportResults.classList.remove('hidden');
+
+            document.getElementById('createdTransactionsTable').classList.add('hidden');
+            document.getElementById('reviewedTransactionsTable').classList.add('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+
+            if (reportType === 'created') {
+                var createdData = data.created_transactions || {};
+                updateSummaryCards(createdData.stats || {});
+                displayCreatedTransactions(createdData.transactions || []);
+            } else if (reportType === 'reviewed') {
+                var reviewedData = data.reviewed_transactions || {};
+                updateSummaryCards(reviewedData.stats || {});
+                displayReviewedTransactions(reviewedData.reviews || []);
+            }
+        }
+
+        function updateSummaryCards(stats) {
+            document.getElementById('summaryCards').innerHTML = `
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Total Records</p>
+                            <p class="text-3xl font-bold text-gray-900 mt-2">${stats.total || 0}</p>
+                        </div>
+                        <div class="bg-blue-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">On Time</p>
+                            <p class="text-3xl font-bold text-green-600 mt-2">${stats.on_time || 0}</p>
+                        </div>
+                        <div class="bg-green-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Beyond Process</p>
+                            <p class="text-3xl font-bold text-yellow-600 mt-2">${stats.beyond_process || 0}</p>
+                        </div>
+                        <div class="bg-yellow-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Overdue</p>
+                            <p class="text-3xl font-bold text-red-600 mt-2">${stats.overdue || 0}</p>
+                        </div>
+                        <div class="bg-red-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        }
+
+        function displayCreatedTransactions(transactions) {
+            if (!transactions || transactions.length === 0) {
+                document.getElementById('emptyState').classList.remove('hidden');
+                return;
+            }
+
+            var table = document.getElementById('createdTransactionsTable');
+            var tbody = document.getElementById('createdTransactionsBody');
+
+            document.getElementById('createdCount').textContent = transactions.length + ' transaction(s)';
+
+            tbody.innerHTML = transactions.map(function (tx) {
+                return renderCreatedRow(tx);
+            }).join('');
+
+            table.classList.remove('hidden');
+        }
+
+        function displayReviewedTransactions(reviews) {
+            if (!reviews || reviews.length === 0) {
+                document.getElementById('emptyState').classList.remove('hidden');
+                return;
+            }
+
+            var table = document.getElementById('reviewedTransactionsTable');
+            var tbody = document.getElementById('reviewedTransactionsBody');
+
+            document.getElementById('reviewedCount').textContent = reviews.length + ' review(s)';
+
+            tbody.innerHTML = reviews.map(function (review) {
+                return renderReviewedRow(review);
+            }).join('');
+
+            table.classList.remove('hidden');
+        }
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────────
+
+    return { init: init, badges: badges, NA_BADGE: NA_BADGE };
+
+})();

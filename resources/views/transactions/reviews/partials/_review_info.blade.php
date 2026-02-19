@@ -15,24 +15,8 @@
     </div>
     <div class="md:col-span-2">
         <dt class="text-sm text-gray-500">Requested By</dt>
-        <dd class="font-medium text-lg">
-            @if ($review->transaction->requested_by_staff_id && $review->transaction->requestedByStaff)
-                {{ $review->transaction->requestedByStaff->full_name }}
-                <span class="text-sm text-gray-500">({{ $review->transaction->requestedByStaff->position ?? $review->transaction->requestedByStaff->role }})</span>
-            @elseif ($review->transaction->requester)
-                {{ $review->transaction->requester->name }}
-                @if ($review->transaction->requester->email)
-                    <span class="text-sm text-gray-500">({{ $review->transaction->requester->email }})</span>
-                @endif
-            @else
-                {{ $review->transaction->creator->full_name ?? 'N/A' }}
-            @endif
-            @if ($review->transaction->creator && (($review->transaction->requested_by_staff_id && $review->transaction->creator->id != $review->transaction->requestedByStaff?->user_id) || ($review->transaction->requested_by && $review->transaction->creator->id != $review->transaction->requested_by)))
-                <div class="text-xs text-blue-600 mt-1">
-                    <i data-lucide="user-plus" class="w-3 h-3 inline"></i>
-                    Created by: {{ $review->transaction->creator->name }}
-                </div>
-            @endif
+        <dd>
+            @include('transactions.reviews.partials._requested_by', ['transaction' => $review->transaction])
         </dd>
     </div>
 
@@ -142,7 +126,7 @@
     @endif
 
     {{-- Processing Time Information --}}
-    @include('transactions.reviews.partials._processing_time', ['reviewer' => $review])
+    @include('transactions.reviews.partials._processing_time_badge', ['review' => $review])
 
     <div>
         <dt class="text-sm text-gray-500">Created At</dt>

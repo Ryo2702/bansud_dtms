@@ -14,6 +14,8 @@ export default defineConfig({
                 'resources/js/transactions-list.js',
                 'resources/js/pages/review-transaction.js',
                 'resources/js/urgent-queue.js',
+                'resources/js/workflow-form.js',
+                'resources/js/report-common.js',
             ],
             refresh: true,
         }),

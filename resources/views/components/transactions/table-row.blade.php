@@ -75,16 +75,7 @@
 
     {{-- Requested By --}}
     <td class="px-4 py-3">
-        @if ($transaction->requested_by_staff_id && $transaction->requestedByStaff)
-            <div class="font-medium text-sm">{{ $transaction->requestedByStaff->full_name }}</div>
-            <div class="text-xs text-gray-500">{{ $transaction->requestedByStaff->position ?? 'Staff' }}</div>
-        @elseif ($transaction->requester)
-            <div class="font-medium text-sm">{{ $transaction->requester->name }}</div>
-            <div class="text-xs text-gray-500">{{ $transaction->requester->email }}</div>
-        @else
-            <div class="font-medium text-sm">{{ $transaction->creator->name ?? 'N/A' }}</div>
-            <div class="text-xs text-gray-500">{{ $transaction->creator->email ?? '' }}</div>
-        @endif
+        @include('transactions.reviews.partials._requested_by', ['transaction' => $transaction])
     </td>
     {{-- Status --}}
     <td class="px-4 py-3">

@@ -282,6 +282,11 @@ class Transaction extends Model
         return null;
     }
 
+    public function getWorkflowStepsAttribute(): array
+    {
+        return $this->workflow_snapshot['steps'] ?? $this->workflow->getWorkflowSteps();
+    }
+
     public function getWorkflowSteps()  {
         return $this->workflow_snapshot['steps'] ?? $this->workflow?->getWorkflowSteps() ?? [];
     }
