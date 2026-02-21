@@ -600,3 +600,18 @@ main {
     min-width: 2.5rem !important;
     padding: 0.5rem !important;
 }
+/* Notification Animation */
+@keyframes fadeInNotification {
+    from {
+        opacity: 0;
+        transform: translateY(-1rem) translateX(1rem);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) translateX(0);
+    }
+}
+
+.animate-fade-in {
+    animation: fadeInNotification 0.3s ease-in-out forwards;
+}

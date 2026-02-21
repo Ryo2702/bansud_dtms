@@ -1246,7 +1246,80 @@ let isInitialized = false;
     }
 
     /* ------------------------------------------------------------------ */
-    /*  Public API – called from blade via window.initWorkflowForm(opts)    */
+    /*  Required Documents Management (using document attachments)         */
+    /* ------------------------------------------------------------------ */
+
+    function updateRequiredDocsCount() {
+        const checkboxes = document.querySelectorAll('.required-document-checkbox:checked');
+        const countElement = document.getElementById('requiredDocsCount');
+        const summary = document.getElementById('requiredDocsSummary');
+        const docsList = document.getElementById('requiredDocsList');
+
+        if (countElement) {
+            countElement.textContent = `${checkboxes.length} selected`;
+        }
+
+        if (checkboxes.length > 0) {
+            if (summary) summary.style.display = 'block';
+            if (docsList) {
+                docsList.innerHTML = Array.from(checkboxes).map(cb => {
+                    const label = cb.closest('label');
+                    const docName = label ? label.querySelector('span').textContent : '';
+                    return `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">${escapeHtml(docName)}</span>`;
+                }).join('');
+            }
+        } else {
+            if (summary) summary.style.display = 'none';
+        }
+    }
+
+    function updateRequiredDocsSelectAll() {
+        const selectAllCheckbox = document.getElementById('selectAllRequiredDocs');
+        const checkboxes = document.querySelectorAll('.required-document-checkbox');
+        const checkedCount = document.querySelectorAll('.required-document-checkbox:checked').length;
+        
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
+            selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+        }
+    }
+
+    function bindRequiredDocuments() {
+        const selectAllCheckbox = document.getElementById('selectAllRequiredDocs');
+        const docCheckboxes = document.querySelectorAll('.required-document-checkbox');
+
+        // Select all functionality
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function () {
+                docCheckboxes.forEach(cb => {
+                    cb.checked = this.checked;
+                });
+                updateRequiredDocsCount();
+                updateRequiredDocsSelectAll();
+            });
+        }
+
+        // Individual checkbox listeners
+        docCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function () {
+                updateRequiredDocsCount();
+                updateRequiredDocsSelectAll();
+            });
+        });
+
+        // Initial state
+        updateRequiredDocsCount();
+        updateRequiredDocsSelectAll();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Attachment modal helpers                                            */
     /* ------------------------------------------------------------------ */
 
     window.initWorkflowForm = function (opts) {
@@ -1290,6 +1363,7 @@ let isInitialized = false;
                     bindAddStep();
                     bindFormSubmit();
                     bindAttachmentModalEvents();
+                    bindRequiredDocuments();
                     
                     console.log('[WorkflowForm] Workflow form initialized successfully');
                     isInitialized = true;

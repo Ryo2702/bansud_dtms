@@ -37,6 +37,8 @@ class WorkflowConfigRequest extends FormRequest
                 'max:255'
             ],
             'description' => 'nullable|string',
+            'required_documents' => 'nullable|array',
+            'required_documents.*' => 'string|max:255',
             'classification' => 'required|in:simple,complex,highly_technical',
             'steps' => 'required|array|min:1',
             'steps.*.department_id' => 'required|exists:departments,id',
@@ -71,6 +73,9 @@ class WorkflowConfigRequest extends FormRequest
             'custom_transaction_type.string' => 'The custom transaction type must be valid text.',
             'custom_transaction_type.max' => 'The custom transaction type may not exceed 255 characters.',
             'description.string' => 'The description must be valid text.',
+            'required_documents.array' => 'Required documents must be an array.',
+            'required_documents.*.string' => 'Each required document must be text.',
+            'required_documents.*.max' => 'Each required document may not exceed 255 characters.',
             'classification.required' => 'Classification is required.',
             'classification.in' => 'Selected classification is invalid.',
             'steps.required' => 'At least one workflow step is required.',

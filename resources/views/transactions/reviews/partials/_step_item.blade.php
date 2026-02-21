@@ -36,8 +36,8 @@
     $totalProcessTime = 0;
 
     if (!$isOrigin && $processingMinutes > 0) {
-        if ($isCompleted && isset($step['completed_at']) && isset($step['started_at'])) {
-            // Step is completed/approved - calculate actual time taken
+        if (($isCompleted || $isReturned) && isset($step['completed_at']) && isset($step['started_at'])) {
+            // Step is completed/approved/returned - calculate actual time taken
             $stepStart = \Carbon\Carbon::parse($step['started_at']);
             $stepDeadline = $stepStart->copy()->addMinutes($processingMinutes);
             $completedAt = \Carbon\Carbon::parse($step['completed_at']);
@@ -75,9 +75,11 @@
     }
 
     // Border color based on time status (Red if beyond process time, Green if on time)
-    $borderColor = match($timeStatus) {
-        'on-time' => 'border-green-600',
-        'overdue' => 'border-red-600',
+    // For returned steps with no timing data, default to red border to indicate the return
+    $borderColor = match(true) {
+        $timeStatus === 'on-time' => 'border-green-600',
+        $timeStatus === 'overdue' => 'border-red-600',
+        $isReturned => 'border-red-300',
         default => 'border-gray-300'
     };
 
@@ -147,49 +149,25 @@
                     <i data-lucide="check-circle-2" class="w-3 h-3"></i>
                     Approved
                 </div>
-                {{-- Show resubmission iteration if exists --}}
-                @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
-                    <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
-                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
-                    </div>
-                @endif
+                @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @elseif($isCurrent)
                 <div class="text-xs text-blue-600 mt-1 font-medium flex items-center justify-center gap-1">
                     <i data-lucide="clock" class="w-3 h-3"></i>
                     In Progress
                 </div>
-                {{-- Show resubmission iteration if exists --}}
-                @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
-                    <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
-                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) }}
-                </div>
-                @endif
+                @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @elseif($isReturned)
                 <div class="text-xs text-red-600 mt-1 font-medium flex items-center justify-center gap-1">
                     <i data-lucide="corner-down-left" class="w-3 h-3"></i>
                     Returned
                 </div>
-                {{-- Show resubmission iteration if exists --}}
-                @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
-                    <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
-                        <i data-lucide="repeat" class="w-3 h-3"></i>
-                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
-                    </div>
-                @endif
+                @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @else
                 <div class="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1">
                     <i data-lucide="circle-dashed" class="w-3 h-3"></i>
                     Pending
                 </div>
-                {{-- Show resubmission iteration if exists --}}
-                @if(!$isOrigin && isset($step['iteration_number']) && $step['iteration_number'] > 1)
-                    <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
-                        <i data-lucide="repeat" class="w-3 h-3"></i>
-                        Resubmission #{{ max($transaction->revision_number, $step['iteration_number']) - 1 }}
-                    </div>
-                @endif
+                @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @endif
         </div>
     </div>

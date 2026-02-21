@@ -16,7 +16,8 @@ Work through the tasks below **in priority order** (P1 → P2 → P3). Each task
 ---
 
 ## ⚠️ Fix This Bug First
-<!-- 
+
+<!--
 In `workflows/create.blade.php`, inside `updateStepDetails()`, there is a copy-paste bug:
 
 ```js
@@ -44,8 +45,8 @@ These are real bugs where duplicated files diverged and now produce **different 
 
 ---
 
-## P1 — Highest Impact (do these first, ~3,300 lines eliminated)
-<!-- 
+<!-- ## P1 — Highest Impact (do these first, ~3,300 lines eliminated) -->
+<!--
 ### Task 1: Extract shared Workflow Form JS (~1,100 lines)
 
 **Problem:** `workflows/create.blade.php` and `workflows/edit.blade.php` share ~95% identical inline JS (~1,100 lines each).
@@ -62,7 +63,7 @@ These are real bugs where duplicated files diverged and now produce **different 
 ---
 
 <!-- ### Task 2: Extract shared Report JS (~450 lines) -->
-<!-- 
+<!--
 **Problem:** `reports/admin-report.blade.php` and `reports/head-report.blade.php` have ~450 lines of identical JS.
 
 **Create:** `resources/js/report-common.js`
@@ -76,8 +77,8 @@ These are real bugs where duplicated files diverged and now produce **different 
 
 ---
 
-### Task 3: Refactor Document Tracking monolith (~500 lines removable)
-<!-- 
+<!-- ### Task 3: Refactor Document Tracking monolith (~500 lines removable) -->
+<!--
 **Problem:** `transactions/_document_tracking.blade.php` is a 652-line monolith that duplicates everything the review context already extracted into reusable partials.
 
 **Already exists (reuse these):**
@@ -94,7 +95,7 @@ These are real bugs where duplicated files diverged and now produce **different 
 - Countdown timer JS per step
 
 --- -->
-
+<!--
 ### Task 4: Unify Processing Status logic (4 files → 1 component)
 
 **Problem:** 4 files independently implement the same processing status decision tree:
@@ -111,10 +112,11 @@ not_received → paused (non-working) → paused (returned) → received_not_sta
 
 **Create:** `<x-processing-status-badge :reviewer="$reviewer" />` Blade component (or a `ProcessingStatusResolver` service class). It accepts a `$reviewer`, computes the status config (`bg`, `text`, `icon`, `label`, `detail`), and renders the badge.
 
-**Update:** Replace the inline logic in all 4 files with the new component.
+**Update:** Replace the inline logic in all 4 files with the new component. -->
 
 ---
-<!-- 
+
+<!--
 ### Task 5: Unify time formatting — PHP + JS (~20+ occurrences)
 
 **Problem:** The pattern `floor($min / 60)` ... `$min % 60` ... d/h/m string is copy-pasted in 20+ PHP locations and 7 different JS functions do near-identical work.
@@ -164,11 +166,11 @@ not_received → paused (non-working) → paused (returned) → received_not_sta
 
 ## P2 — Medium Impact
 
-### Task 8: Unify receive confirmation modals (3 → 1)
+<!-- ### Task 8: Unify receive confirmation modals (3 → 1)
 
 3 files render nearly identical "confirm receive" modals: `reviews/partials/_modals.blade.php`, `reviews/partials/_next_reviewer_modals.blade.php`, `components/transactions/confirm-receive-modal.blade.php`. Also 2 "not received" modals.
 
-**Create:** `<x-receive-modal :action="..." :title="..." :warning="..." />` — replace all 3 (and the 2 not-received variants).
+**Create:** `<x-receive-modal :action="..." :title="..." :warning="..." />` — replace all 3 (and the 2 not-received variants). -->
 
 ---
 
@@ -181,7 +183,8 @@ not_received → paused (non-working) → paused (returned) → received_not_sta
 **Update:** `transactions/show.blade.php`, `transactions/create.blade.php`, `reports/admin-report.blade.php`, `workflows/create.blade.php`, `workflows/edit.blade.php`, `workflows/index.blade.php`, `workflows/archive.blade.php`. -->
 
 ---
-<!-- 
+
+<!--
 ### Task 10: Add `$transaction->workflowSteps` accessor
 
 This line appears verbatim in 5 files:
@@ -226,13 +229,14 @@ public function isReturnToOrigin(): bool
 
 **Update:** `_review_info.blade.php` and `components/transactions/table-row.blade.php` — use the updated partial instead of inline logic. -->
 
---- 
+---
 
+<!--
 ### Task 13: Deduplicate expected release date
 
 `reviews/partials/_review_info.blade.php` inlines the exact same logic that `reviews/partials/_expected_release.blade.php` already provides.
 
-**Fix:** In `_review_info.blade.php`, replace the inline calculation with `@include('transactions.reviews.partials._expected_release')`.
+**Fix:** In `_review_info.blade.php`, replace the inline calculation with `@include('transactions.reviews.partials._expected_release')`. -->
 
 ---
 
@@ -244,66 +248,80 @@ In `transactions/show.blade.php` (~lines 570-845), the approval history and reje
 
 ---
 
-### Task 15: Use `<x-status-badge>` for urgency badges
+<!-- ### Task 15: Use `<x-status-badge>` for urgency badges
 
 3 separate implementations exist for urgency badges. The `<x-status-badge>` component already exists and works.
 
-**Update:** `reviews/partials/_urgency_badge.blade.php` and `components/transactions/table-row.blade.php` — replace inline `$urgencyConfig` arrays with `<x-status-badge>`.
+**Update:** `reviews/partials/_urgency_badge.blade.php` and `components/transactions/table-row.blade.php` — replace inline `$urgencyConfig` arrays with `<x-status-badge>`. -->
 
 ---
 
-### Task 16: Resubmission badge — extract from `_step_item.blade.php`
+<!-- ### Task 16: Resubmission badge — extract from `_step_item.blade.php`
 
 The same resubmission iteration badge block is copy-pasted 4× within `reviews/partials/_step_item.blade.php` (once per status variant).
 
 **Create:** `reviews/partials/_resubmission_badge.blade.php`
 
-**Update:** Replace 4 inline blocks with `@include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))`.
+**Update:** Replace 4 inline blocks with `@include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))`. -->
 
 ---
 
 ## P3 — Polish
 
 ### Task 17: `<x-chart-card>` component
+
 Dashboard chart card HTML is repeated 9× across `dashboard/admin-charts.blade.php` (6×) and `dashboard/head-charts.blade.php` (3×). Create `<x-chart-card :title :subtitle :canvasId />`.
 
 ### Task 18: `<x-tab-nav>` component
+
 Tab navigation with badge counts is built 3 different ways in `components/transactions/tabs.blade.php`, `transactions/reviews/index.blade.php`, and `transactions/archive/index.blade.php`. Create a data-driven `<x-tab-nav :tabs="[...]" :currentTab="..." />`.
 
 ### Task 19: `<x-warning-callout>` component
+
 The yellow "Important" warning box pattern appears in 5+ modals. Create `<x-warning-callout :items="[...]" />`.
 
 ### Task 20: `<x-department-logo>` component
+
 The "if logo → img, else → building icon" pattern is in `_origin_department.blade.php` and `_forwarder.blade.php`. Create `<x-department-logo :department="..." />`.
 
 ### Task 21: `<x-user-info-card>` component
+
 User avatar + info block (blue circle + name + email + role) is copy-pasted in `_modals.blade.php` between two modals. Create `<x-user-info-card :user="..." />`.
 
 ### Task 22: `DATE_DISPLAY_FORMAT` constant
+
 `->format('M d, Y h:i A')` appears in 6+ files with minor variants. Define format constants in `config/app.php` and reference them.
 
 ### Task 23: `canReceiveTransaction()` policy method
+
 The auth check `isHead() || type === 'Staff'` is scattered in 5+ locations. Create a proper policy method.
 
 ### Task 24: Global `lucide.createIcons()` re-init
+
 30+ inline JS blocks call `lucide.createIcons()` after DOM changes. Create a global event-driven re-initialization (e.g., listen for a custom `icons:refresh` event).
 
 ### Task 25: `<x-empty-state>` and `<x-loading-spinner>` components
+
 Duplicated in 2 report files each.
 
 ### Task 26: Use `<x-toast>` for flash messages
+
 `workflows/create.blade.php` and `workflows/edit.blade.php` have inline flash message alerts. The `<x-toast>` component already exists.
 
 ### Task 27: `<x-workflow-step-flow>` component
+
 Step flow visualization (circles + arrows) is duplicated in `workflows/index.blade.php` and `workflows/archive.blade.php`.
 
 ### Task 28: Single countdown timer module
+
 3 files implement countdown timers differently. Create `resources/js/countdown-timer.js` and use it everywhere.
 
 ### Task 29: Centralize office days detection
+
 <!-- The `time_calculation_method === 'office_days'` check + branching logic appears in 3 processing time partials (and is **missing** from a 4th — that's a bug). Create `ProcessingTimeService::getDisplayMinutes($reviewer)`. -->
 
 ### Task 30: Notification refresh helper
+
 In `reviews/partials/_scripts.blade.php`, the same form submit → `setTimeout` → `fetchUnreadCount()` pattern is repeated 4×. Extract to `function attachNotificationRefresh(formSelector)`.
 
 ---
@@ -312,28 +330,28 @@ In `reviews/partials/_scripts.blade.php`, the same form submit → `setTimeout` 
 
 These already exist but aren't used where they should be. As you work through tasks above, swap them in:
 
-| Component | Should Replace |
-|-----------|---------------|
-| `<x-status-badge>` | All inline badge HTML in `_review_status`, `_urgency_badge`, `_receiving_status`, `table-row`, `row-actions`, `_actions` |
-| `<x-form.input>` | Manual `<input>` elements in filter forms and modals |
-| `<x-form.select>` | Manual `<select>` elements in filter forms and modals |
-| `<x-filter-section>` | Both `_filter_form.blade.php` files |
-| `<x-data-table>` | Table wrappers in `reviews/index`, `transactions/list` |
+| Component            | Should Replace                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `<x-status-badge>`   | All inline badge HTML in `_review_status`, `_urgency_badge`, `_receiving_status`, `table-row`, `row-actions`, `_actions` |
+| `<x-form.input>`     | Manual `<input>` elements in filter forms and modals                                                                     |
+| `<x-form.select>`    | Manual `<select>` elements in filter forms and modals                                                                    |
+| `<x-filter-section>` | Both `_filter_form.blade.php` files                                                                                      |
+| `<x-data-table>`     | Table wrappers in `reviews/index`, `transactions/list`                                                                   |
 
 ---
 
 ## Files with Most Duplicated Logic (prioritize these)
 
-| File | Removable Lines |
-|------|----------------|
-| `workflows/create.blade.php` | ~1,000 |
-| `workflows/edit.blade.php` | ~1,000 |
-| `transactions/_document_tracking.blade.php` | ~500 |
-| `reports/admin-report.blade.php` | ~400 |
-| `reports/head-report.blade.php` | ~400 |
-| `reviews/partials/_processing_status_card.blade.php` | ~200 |
-| `transactions/show.blade.php` | ~200 |
-| `reviews/partials/_processing_time_badge.blade.php` | ~100 |
-| `reviews/partials/_modals.blade.php` | ~80 |
-| `transactions/partials/_processing_status.blade.php` | ~80 |
-| `reviews/partials/_actions.blade.php` | ~60 |
+| File                                                 | Removable Lines |
+| ---------------------------------------------------- | --------------- |
+| `workflows/create.blade.php`                         | ~1,000          |
+| `workflows/edit.blade.php`                           | ~1,000          |
+| `transactions/_document_tracking.blade.php`          | ~500            |
+| `reports/admin-report.blade.php`                     | ~400            |
+| `reports/head-report.blade.php`                      | ~400            |
+| `reviews/partials/_processing_status_card.blade.php` | ~200            |
+| `transactions/show.blade.php`                        | ~200            |
+| `reviews/partials/_processing_time_badge.blade.php`  | ~100            |
+| `reviews/partials/_modals.blade.php`                 | ~80             |
+| `transactions/partials/_processing_status.blade.php` | ~80             |
+| `reviews/partials/_actions.blade.php`                | ~60             |

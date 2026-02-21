@@ -243,7 +243,8 @@
                                 <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5"></i>
                                 <div class="text-sm text-red-800">
                                     <strong>Daily Hour Limit Reached</strong>
-                                    <p class="mt-1">Cannot create transaction. The total processing time exceeds the 9-hour daily limit.</p>
+                                    <p class="mt-1">Cannot create transaction. The total processing time exceeds the
+                                        9-hour daily limit.</p>
                                 </div>
                             </div>
                         </div>
@@ -480,7 +481,7 @@
             // Update summary (include origin in count)
             document.getElementById('totalStepsCount').textContent = workflow.steps.length + 1;
             document.getElementById('totalDepartments').textContent = departmentsSet.size;
-            
+
             // Use workflow's expected_processing_time directly (no recalculation)
             const totalMinutesForSummary = currentWorkflowData.expected_processing_time || 0;
             document.getElementById('totalEstimatedTime').textContent = formatExactTime(totalMinutesForSummary);
@@ -559,7 +560,7 @@
             // Use the workflow's expected_processing_time directly (no recalculation)
             const totalMinutes = workflow.expected_processing_time || 0;
             document.getElementById('estimatedTime').textContent = formatExactTime(totalMinutes);
-            
+
             // Check 9-hour limit
             const totalHours = totalMinutes / 60;
             checkHourLimit(totalHours);
@@ -574,7 +575,7 @@
             const submitBtn = document.getElementById('submitTransactionBtn');
             const warningDiv = document.getElementById('hourLimitWarning');
             const warningMessage = warningDiv.querySelector('p');
-            
+
             // Check if hour limit is enabled
             if (!dailyLimitInfo.enabled) {
                 // Enable submit button
@@ -584,7 +585,7 @@
                 warningDiv.classList.add('hidden');
                 return;
             }
-            
+
             // Calculate total minutes if this transaction is created
             const workflowMinutes = currentWorkflowData?.expected_processing_time || 0;
             const accumulatedMinutes = dailyLimitInfo.accumulated_minutes || 0;
@@ -592,10 +593,10 @@
 
             // Multi-day workflows should not count against the daily cap
             const isMultiDayWorkflow = workflowMinutes > maxMinutes;
-            const totalAfterMinutes = isMultiDayWorkflow
-                ? accumulatedMinutes
-                : accumulatedMinutes + workflowMinutes;
-            
+            const totalAfterMinutes = isMultiDayWorkflow ?
+                accumulatedMinutes :
+                accumulatedMinutes + workflowMinutes;
+
             console.log('Hour Limit Check:', {
                 workflowMinutes,
                 accumulatedMinutes,
@@ -603,31 +604,31 @@
                 maxMinutes,
                 exceeds: totalAfterMinutes > maxMinutes
             });
-            
+
             // Allow first transaction of the day regardless of size (multi-day workflows)
             // Only enforce limit when there's already accumulated time
             const shouldBlock = !isMultiDayWorkflow && totalAfterMinutes > maxMinutes && accumulatedMinutes > 0;
-            
+
             if (shouldBlock) {
                 // Disable submit button
                 submitBtn.disabled = true;
                 submitBtn.classList.add('bg-gray-400', 'cursor-not-allowed');
                 submitBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
-                
+
                 // Update warning message with details
                 const accumulated = formatMinutes(accumulatedMinutes);
                 const totalAfter = formatMinutes(totalAfterMinutes);
                 const maxLimit = formatMinutes(maxMinutes);
-                
+
                 warningMessage.innerHTML = `You have already used <strong>${accumulated}</strong> today, ` +
                     `and this would total <strong>${totalAfter}</strong>. The daily limit is <strong>${maxLimit}</strong>.`;
-                
+
                 // Show warning
                 warningDiv.classList.remove('hidden');
-                
+
                 // Update daily limit display
                 updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, false);
-                
+
                 // Re-initialize lucide icons for warning
                 if (typeof lucide !== 'undefined') {
                     lucide.createIcons();
@@ -637,41 +638,42 @@
                 submitBtn.disabled = false;
                 submitBtn.classList.remove('bg-gray-400', 'cursor-not-allowed');
                 submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
-                
+
                 // Hide warning
                 warningDiv.classList.add('hidden');
-                
+
                 // Update daily limit display
                 updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, true);
             }
         }
-        
+
         function updateDailyLimitDisplay(totalAfterMinutes, maxMinutes, allowed) {
             if (!dailyLimitInfo.enabled) return;
-            
+
             const progressBar = document.getElementById('dailyLimitProgressBar');
             const remainingTimeEl = document.getElementById('dailyRemainingTime');
-            
+
             if (progressBar) {
                 const percentage = Math.min(100, (totalAfterMinutes / maxMinutes) * 100);
                 progressBar.style.width = percentage + '%';
-                
+
                 // Change color based on usage
                 if (percentage > 100) {
                     progressBar.className = 'bg-gradient-to-r from-red-500 to-red-600 h-3 transition-all duration-300';
                 } else if (percentage > 80) {
-                    progressBar.className = 'bg-gradient-to-r from-orange-500 to-orange-600 h-3 transition-all duration-300';
+                    progressBar.className =
+                    'bg-gradient-to-r from-orange-500 to-orange-600 h-3 transition-all duration-300';
                 } else {
                     progressBar.className = 'bg-gradient-to-r from-blue-500 to-blue-600 h-3 transition-all duration-300';
                 }
             }
-            
+
             if (remainingTimeEl) {
                 const remaining = Math.max(0, maxMinutes - totalAfterMinutes);
                 const hours = Math.floor(remaining / 60);
                 const mins = Math.floor(remaining % 60);
                 remainingTimeEl.textContent = `${hours}h ${mins}m`;
-                
+
                 if (!allowed) {
                     remainingTimeEl.classList.remove('text-green-700');
                     remainingTimeEl.classList.add('text-red-700');
@@ -681,20 +683,20 @@
                 }
             }
         }
-        
+
         // Unified time formatting — mirrors resources/js/utils/time-formatter.js
         function formatMinutes(minutes) {
             if (!minutes || minutes <= 0) return '0m';
             minutes = Math.floor(minutes);
             const hours = Math.floor(minutes / 60);
-            const mins  = minutes % 60;
+            const mins = minutes % 60;
             if (hours === 0) return `${mins}m`;
             const days = Math.floor(hours / 24);
-            const rh   = hours % 24;
+            const rh = hours % 24;
             if (days === 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
             if (days < 7) return rh > 0 ? `${days}d ${rh}h` : `${days}d`;
             const weeks = Math.floor(days / 7);
-            const rd    = days % 7;
+            const rd = days % 7;
             return rd > 0 ? `${weeks}w ${rd}d` : `${weeks}w`;
         }
 
@@ -712,6 +714,17 @@
                     }
                 });
             }
+
+            if (workflow.document_tags && Array.isArray(workflow.document_tags)) {
+                workflow.document_tags.forEach(tag => {
+                    allDocumentTags.add(tag.id || tag);
+                });
+            }
+            console.log('Workflow Document Tags Check:', {
+                workflowDocTags: workflow.document_tags,
+                stepsDocTags: workflow.steps?.map(s => s.document_tags),
+                allCollected: Array.from(allDocumentTags)
+            });
 
             if (allDocumentTags.size > 0) {
                 let html = '<div class="space-y-2">';

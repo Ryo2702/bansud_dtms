@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\TransactionReview\ReceiveTransactionRequest;
 use App\Http\Requests\TransactionReview\NextReviewerReceiveRequest;
 use App\Models\TransactionReviewer;
+use App\Repositories\TransactionReviewerRepository;
 use App\Traits\Transaction\AuthorizesTransactionActions;
 use App\Traits\TransactionReview\ValidatesReviewerAuthorization;
 use Illuminate\Http\Request;
@@ -19,7 +20,8 @@ class TransactionReceiveController extends Controller
 
     public function __construct(
         protected ReceiveTransactionAction $receiveAction,
-        protected ResubmitTransactionAction $resubmitAction
+        protected ResubmitTransactionAction $resubmitAction,
+        protected TransactionReviewerRepository $reviewerRepository
     ) {}
 
     /**
@@ -98,18 +100,11 @@ class TransactionReceiveController extends Controller
         // Create or update the next reviewer record
         $nextStep = $steps[$currentStep]; // Current step (0-indexed, current_workflow_step is 1-indexed)
         $nextDepartmentId = $nextStep['department_id'];
-        $nextReviewerUser = \App\Models\User::where('department_id', $nextDepartmentId)
-            ->where(function($q) {
-                $q->where('type', 'Head')->orWhere('type', 'Staff');
-            })
-            ->first();
+        $nextReviewerUser = $this->reviewerRepository->findDepartmentReviewerUser($nextDepartmentId);
 
         if ($nextReviewerUser) {
             // Find existing next reviewer or create new one
-            $nextReviewer = $transaction->reviewers()
-                ->where('reviewer_id', $nextReviewerUser->id)
-                ->where('status', 'pending')
-                ->first();
+            $nextReviewer = $this->reviewerRepository->findPendingReviewerForTransaction($transaction, $nextReviewerUser->id);
 
             if ($nextReviewer) {
                 $nextStepConfig = $steps[$currentStep] ?? null;

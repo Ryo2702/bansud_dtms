@@ -14,6 +14,7 @@ class Workflow extends Model
         'classification',
         'workflow_config',
         'origin_departments',
+        'required_documents',
         'expected_processing_time',
         'beyond_processing_threshold',
         'overdue_threshold',
@@ -34,6 +35,7 @@ class Workflow extends Model
     protected $casts = [
         'workflow_config' => 'array',
         'origin_departments' => 'array',
+        'required_documents' => 'array',
         'expected_processing_time' => 'integer',
         'beyond_processing_threshold' => 'integer',
         'overdue_threshold' => 'integer',

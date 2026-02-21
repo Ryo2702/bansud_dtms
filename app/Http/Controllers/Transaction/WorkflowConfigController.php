@@ -100,6 +100,7 @@ class WorkflowConfigController extends Controller
                 'classification' => $request->input('classification'),
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
+                'required_documents' => array_values(array_filter(array_map('intval', $request->input('required_documents', [])))),
                 'expected_processing_time' => $totalMinutes,
                 'time_calculation_method' => $request->input('time_calculation_method', 'office_days'),
                 'business_hours_start' => $request->input('business_hours_start'),
@@ -118,6 +119,21 @@ class WorkflowConfigController extends Controller
 
             // Collect and sync document tags (unchanged)
             $allDocumentTags = [];
+            
+            // First, add required documents from the workflow level
+            $requiredDocIds = $request->input('required_documents', []);
+            foreach ($requiredDocIds as $tagId) {
+                $tagId = intval($tagId);
+                if (!isset($allDocumentTags[$tagId])) {
+                    $allDocumentTags[$tagId] = [
+                        'id' => $tagId,
+                        'is_required' => true,
+                        'steps' => []
+                    ];
+                }
+            }
+            
+            // Then, add document tags from steps
             foreach ($steps as $stepIndex => $step) {
                 if (isset($step['document_tags']) && is_array($step['document_tags'])) {
                     foreach ($step['document_tags'] as $tagId) {
@@ -229,13 +245,29 @@ class WorkflowConfigController extends Controller
                 'classification' => $request->input('classification'),
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
+                'required_documents' => array_values(array_filter(array_map('intval', $request->input('required_documents', [])))),
             ]);
 
             // Update workflow steps in relational table
             $this->configService->updateWorkflowSteps($workflow, $steps);
 
-            // Collect all document tags from all steps
+            // Collect all document tags from all steps and required documents
             $allDocumentTags = [];
+            
+            // First, add required documents from the workflow level
+            $requiredDocIds = $request->input('required_documents', []);
+            foreach ($requiredDocIds as $tagId) {
+                $tagId = intval($tagId);
+                if (!isset($allDocumentTags[$tagId])) {
+                    $allDocumentTags[$tagId] = [
+                        'id' => $tagId,
+                        'is_required' => true,
+                        'steps' => []
+                    ];
+                }
+            }
+            
+            // Then, add document tags from steps
             foreach ($steps as $stepIndex => $step) {
                 if (isset($step['document_tags']) && is_array($step['document_tags'])) {
                     foreach ($step['document_tags'] as $tagId) {

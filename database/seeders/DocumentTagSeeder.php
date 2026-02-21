@@ -84,6 +84,21 @@ class DocumentTagSeeder extends Seeder
             ['name' => 'Office Order'],
             ['name' => 'Routing Slip'],
             ['name' => 'Sanggunian Resolution'],
+
+            ['name' => 'Approve DTR'],
+            ['name' => 'DTR'],
+            ['name' => 'Vouchers'],
+            ['name' => 'SALN'],
+            ['name' => 'NOSA'],
+            ['name' => 'Photocopy of appointment'],
+            ['name' => 'Leave Cards'],
+            ['name' => 'Clearance'],
+            ['name' => 'Certificate of No Pending Administrative'],
+            ['name' => 'GSIS Clearance'],
+            ['name' => 'Service Record'],
+            ['name' => 'Accomplishment Report'],
+            ['name' => 'Logbook/Biometric Records'],
+            ['name' => 'Approved Payroll']
         ];
 
         foreach ($documentTags as $tag) {

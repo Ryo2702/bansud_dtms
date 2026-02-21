@@ -20,18 +20,18 @@
         ->where('transaction_status', 'in_progress')
         ->count();
 
-    $totalReturnedToOrigin = \App\Models\Transaction::where('current_state', 'like', 'returned_to_%')
+    $totalReturnedToOrigin = \App\Models\Transaction::where('current_state', 'returned_to_origin')
         ->where('transaction_status', 'in_progress')
-        ->whereHas('reviewers', function ($q) {
-            $q->where('status', 'pending')->where('selection_type', 'origin');
-        })->count();
+        ->count();
 
-    $totalReturnedToPrevious = $totalReturnedTransactions - $totalReturnedToOrigin;
+    $totalReturnedToPrevious = \App\Models\Transaction::where('current_state', 'returned_to_previous_step')
+        ->where('transaction_status', 'in_progress')
+        ->count();
     
     //Level of urgency (from transactions table)
     $totalNormal = \App\Models\Transaction::where('level_of_urgency', 'normal')->count();
     $totalUrgent = \App\Models\Transaction::where('level_of_urgency', 'urgent')->count();
-    $totalImmediate = \App\Models\Transaction::where('level_of_urgency', 'highly_urgent')->count();
+    $totalHighlyUrgent = \App\Models\Transaction::where('level_of_urgency', 'highly_urgent')->count();
 
     // Classifications (from workflows table)
     $totalSimple = \App\Models\Transaction::whereHas('workflow', function($q) {
@@ -103,9 +103,9 @@
 
     <x-stat-card 
         title="Urgency Levels" 
-        :value="$totalNormal + $totalUrgent + $totalImmediate" 
+        :value="$totalNormal + $totalUrgent + $totalHighlyUrgent" 
         icon="clock" 
         color="yellow"
-        description="Normal: {{ $totalNormal }} | Urgent: {{ $totalUrgent }} | Immediate: {{ $totalImmediate }}" 
+        description="Normal: {{ $totalNormal }} | Urgent: {{ $totalUrgent }} | Highly Urgent: {{ $totalHighlyUrgent }}" 
     />
 </div>

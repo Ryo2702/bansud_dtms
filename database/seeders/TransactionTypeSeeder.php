@@ -19,7 +19,7 @@ class TransactionTypeSeeder extends Seeder
             'Disbursement Voucher',
             'Travel Order',
             'Obligation Request and Status',
-            'Payroll Processing',
+            'Payroll Preparation/Processing',
             'Job Order / Contract of Service',
             'Purchase Order',
             'Inspection and Acceptance Report',
@@ -30,6 +30,7 @@ class TransactionTypeSeeder extends Seeder
             'Voucher for Utilities and Services',
             'Memorandum / Office Order',
             'Annual Procurement Plan Update',
+            'Terminal Leave Benefits'
         ];
 
         $timestamp = now();

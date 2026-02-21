@@ -1,39 +1,37 @@
 @if (isset($currentStepInfo))
     @php
-        // Check if processing has started (not just received)
+        // Get the reviewer and resolve status via ProcessingStatusResolver (single source of truth)
+        $currentReviewer = $currentStepInfo['reviewer'] ?? null;
+        $timeMethod = $currentStepInfo['time_method'] ?? 'calendar_days';
+        $isOfficeDays = $timeMethod === 'office_days';
+
+        // Resolve processing status from the centralized resolver
+        $ps = null;
         $hasStartedProcessing = isset($currentStepInfo['step_start']) && $currentStepInfo['step_start'] !== null;
         $isReceived = isset($currentStepInfo['received_status']) && $currentStepInfo['received_status'] === 'received';
 
-        // Get time calculation method and reviewer from parent
-        $timeMethod = $currentStepInfo['time_method'] ?? 'calendar_days';
-        $currentReviewer = $currentStepInfo['reviewer'] ?? null;
-        $isOfficeDays = $timeMethod === 'office_days';
-
-        // Detect non-working day pause for office_days workflows
-        $isPausedForNonWorkingDay = false;
-        if ($hasStartedProcessing && $isOfficeDays && isNonWorkingDay()) {
-            $isPausedForNonWorkingDay = true;
+        if ($currentReviewer) {
+            $ps = app(\App\Services\ProcessingStatusResolver::class)->resolve($currentReviewer);
         }
 
-        // Use getDisplayMinutes() for all in-progress overdue / remaining-time computation
+        // For the JS countdown, we still need the server-computed values
         $displayMinutes = null;
         $isOfficeDaysOverdue = false;
-        if ($hasStartedProcessing && $currentReviewer && !$isPausedForNonWorkingDay) {
-            $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-            $displayMinutes = $processingTimeService->getDisplayMinutes($currentReviewer) ?? 0;
-            $isOfficeDaysOverdue = $isOfficeDays && ($displayMinutes > ($currentStepInfo['processing_minutes'] ?? 0));
+        if ($ps && $ps->isInProgress() && $hasStartedProcessing && !$ps->isPausedForNonWorkingDay()) {
+            $displayMinutes = $ps->effectiveMinutes ?? 0;
+            $isOfficeDaysOverdue = $isOfficeDays && $ps->isOverdue();
         }
     @endphp
     <div class="rounded-lg p-4 border-2 transition-all duration-300
-        {{ $isPausedForNonWorkingDay ? 'bg-orange-50 border-orange-400 text-orange-900' : (!$hasStartedProcessing ? 'bg-blue-50 border-blue-400' : '') }}"
+        {{ $ps && $ps->isPausedForNonWorkingDay() ? 'bg-orange-50 border-orange-400 text-orange-900' : (!$hasStartedProcessing ? 'bg-blue-50 border-blue-400' : '') }}"
         id="processing-status-box">
         <div class="flex items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-                <i data-lucide="{{ $isPausedForNonWorkingDay ? 'calendar-off' : ($hasStartedProcessing ? 'timer' : ($isReceived ? 'package-check' : 'package')) }}" class="w-5 h-5"></i>
+                <i data-lucide="{{ $ps && $ps->isPausedForNonWorkingDay() ? 'calendar-off' : ($hasStartedProcessing ? 'timer' : ($isReceived ? 'package-check' : 'package')) }}" class="w-5 h-5"></i>
                 <div>
                     <div class="text-xs font-medium opacity-80">
                         {{ $currentStepInfo['department'] ?? 'Current Step' }} -
-                        @if ($isPausedForNonWorkingDay)
+                        @if ($ps && $ps->isPausedForNonWorkingDay())
                             ⏸️ Timer Paused (Non-Working Day)
                         @elseif ($hasStartedProcessing)
                             Time Remaining
@@ -43,17 +41,13 @@
                             Pending Receive
                         @endif
                     </div>
-                    @if ($isPausedForNonWorkingDay)
+                    @if ($ps && $ps->isPausedForNonWorkingDay())
                         {{-- Office days: paused on non-working day - show effective time --}}
                         @php
-                            if ($displayMinutes === null && $currentReviewer) {
-                                $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-                                $displayMinutes = $processingTimeService->getDisplayMinutes($currentReviewer) ?? 0;
-                            }
                             $expectedMin = $currentStepInfo['processing_minutes'] ?? 0;
                         @endphp
                         <div class="text-lg font-bold text-orange-700">
-                            Effective: {{ formatProcessingTime($displayMinutes ?? 0) }}
+                            Effective: {{ formatProcessingTime($ps->effectiveMinutes ?? 0) }}
                             / {{ formatProcessingTime($expectedMin) }}
                         </div>
                         <div class="text-xs text-orange-600 mt-1">
@@ -80,10 +74,10 @@
                     @endif
                 </div>
             </div>
-            @if ($isPausedForNonWorkingDay)
+            @if ($ps && $ps->isPausedForNonWorkingDay())
             <div class="text-right">
                 <div class="text-xs opacity-70">
-                    Started: {{ $currentStepInfo['step_start']->format('M d, h:i A') }}
+                    Started: {{ optional($currentStepInfo['step_start'] ?? null)->format('M d, h:i A') ?? 'N/A' }}
                 </div>
                 <div class="text-xs font-medium mt-1">
                     @php
@@ -95,10 +89,10 @@
             @elseif ($hasStartedProcessing)
             <div class="text-right">
                 <div class="text-xs opacity-70">
-                    Started: {{ $currentStepInfo['step_start']->format('M d, h:i A') }}
+                    Started: {{ optional($currentStepInfo['step_start'] ?? null)->format('M d, h:i A') ?? 'N/A' }}
                 </div>
                 <div class="text-xs opacity-70">
-                    Due: {{ $currentStepInfo['step_end']->format('M d, h:i A') }}
+                    Due: {{ optional($currentStepInfo['step_end'] ?? null)->format('M d, h:i A') ?? 'N/A' }}
                 </div>
                 <div class="text-xs font-medium mt-1">
                     @php
@@ -114,7 +108,7 @@
         </div>
     </div>
 
-    @if ($hasStartedProcessing && !$isPausedForNonWorkingDay)
+    @if ($hasStartedProcessing && !($ps && $ps->isPausedForNonWorkingDay()))
     <script>
         (function() {
             const countdownElement = document.getElementById('countdown-timer');

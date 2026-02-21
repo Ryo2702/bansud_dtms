@@ -6,31 +6,20 @@
         <h4 class="font-semibold text-blue-900">Processing Time Tracking</h4>
     </div>
 
-    {{-- Processing Status Alert --}}
+    {{-- Processing Status Alert — resolved via ProcessingStatusResolver (single source of truth) --}}
     @php
-        $currentStep = collect($workflowProgress['steps'] ?? [])->firstWhere('status', 'current');
-        $expectedMinutes = $currentStep['expected_processing_minutes'] ?? ($reviewer->expected_processing_minutes ?? 30);
-        $isPaused = $reviewer->is_processing_paused ?? false;
+        /** @var \App\DataTransferObjects\ProcessingStatusData $ps */
+        $ps = app(\App\Services\ProcessingStatusResolver::class)->resolve($reviewer);
 
-        $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-        $workflow = $reviewer->transaction->workflow;
-        $isOfficeDays = $workflow && $workflow->time_calculation_method === 'office_days';
+        $expectedMinutes = $ps->expectedMinutes;
+        $effectiveMinutes = $ps->effectiveMinutes;
+        $isProcessOverdue = $ps->isOverdue();
         $startTime = $reviewer->started_processing_at ?? $reviewer->original_started_processing_at;
+        $isOfficeDays = $ps->isOfficeDays;
 
-        // Initialize variables
-        $isProcessOverdue = false;
-        $timeUntilDeadline = null;
+        // Calculate a projected deadline for display
         $deadline = null;
-        $effectiveMinutes = null;
-
-        // Calculate processing status using the centralized method
         if ($startTime) {
-            $effectiveMinutes = $processingTimeService->getDisplayMinutes($reviewer) ?? 0;
-            $isProcessOverdue = $effectiveMinutes > $expectedMinutes;
-            $minutesRemaining = max(0, $expectedMinutes - $effectiveMinutes);
-            $timeUntilDeadline = formatProcessingTime($minutesRemaining) . ' remaining';
-
-            // Calculate a projected deadline for display
             $timeMethod = $isOfficeDays ? 'office_days' : 'calendar_days';
             $holidays = $isOfficeDays ? \App\Services\TimeCalculationService::getDefaultHolidays($startTime->year) : [];
             $deadline = \App\Services\TimeCalculationService::calculateExpectedCompletionTime(
@@ -40,9 +29,13 @@
                 $startTime
             );
         }
+
+        $timeUntilDeadline = $ps->remainingMinutes !== null
+            ? formatProcessingTime($ps->remainingMinutes) . ' remaining'
+            : null;
     @endphp
     
-    @if($isPaused)
+    @if($ps->isPausedForReturn())
         {{-- Paused Status Alert --}}
         <div class="alert alert-warning mb-4">
             <div class="flex items-start gap-3">
@@ -57,7 +50,7 @@
                 </div>
             </div>
         </div>
-    @elseif(isset($isProcessOverdue) && $isProcessOverdue)
+    @elseif($ps->isOverdue() && $ps->isInProgress())
         {{-- Overdue Alert --}}
         <div class="alert alert-error mb-4">
             <div class="flex items-start gap-3">
@@ -80,7 +73,7 @@
                 </div>
             </div>
         </div>
-    @elseif(isset($isProcessOverdue) && !$isProcessOverdue)
+    @elseif($ps->isOnTime() && $ps->isInProgress())
         {{-- On Time Alert --}}
         <div class="alert alert-success mb-4">
             <div class="flex items-start gap-3">
@@ -194,9 +187,9 @@
 
         {{-- Processing Deadline Status --}}
         @php
-            // $deadline and $isProcessOverdue are already computed above via getDisplayMinutes()
+            // $deadline and overdue status are already computed above via ProcessingStatusResolver
             $deadlineForDisplay = $deadline ?? null;
-            $isOverdueForDisplay = $isProcessOverdue ?? false;
+            $isOverdueForDisplay = $ps->isOverdue();
         @endphp
         @if(isset($deadlineForDisplay) && $deadlineForDisplay)
         <div class="bg-white rounded p-3 border {{ $isOverdueForDisplay ? 'border-red-200' : 'border-blue-100' }}">

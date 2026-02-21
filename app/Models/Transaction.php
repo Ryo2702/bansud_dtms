@@ -327,7 +327,8 @@ class Transaction extends Model
     }
 
     public static function IncrementCount(): int {
-        return static::whereDate('created_at', system_now())->count();
+        $year = system_now()->year;
+        return static::whereYear('created_at', $year)->count();
     }
 
     //transactionn tracking number

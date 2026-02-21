@@ -329,148 +329,23 @@ class TransactionReviewer extends Model
 
     /**
      * Get comprehensive processing time badge configuration.
-     * Single source of truth for processing time display across all views.
+     * Delegates to ProcessingStatusResolver (single source of truth).
      *
      * @return array{bg: string, text: string, icon: string, label: string, detail: string, additionalInfo: ?string, dueTime: ?string, startTime: ?string, expectedMinutes: int}
      */
     public function getProcessingTimeBadgeConfig(): array
     {
-        $isReceivedByReviewer = $this->received_status === 'received';
-        $isPaused = $this->is_processing_paused ?? false;
-        $hasBeenReturned = $this->has_been_returned ?? false;
-        $expectedMinutes = $this->expected_processing_minutes ?? 30;
-        $stepDueTime = null;
-        $stepStartTime = $this->started_processing_at;
+        return app(\App\Services\ProcessingStatusResolver::class)
+            ->resolve($this)
+            ->toBadgeConfig();
+    }
 
-        // Check if paused for non-working day
-        $isPausedForNonWorkingDay = false;
-        if ($isReceivedByReviewer && !$isPaused) {
-            $workflow = $this->transaction->workflow;
-            $timeMethod = $workflow ? $workflow->time_calculation_method : 'office_days';
-            if ($timeMethod === 'office_days' && isNonWorkingDay()) {
-                $isPausedForNonWorkingDay = true;
-            }
-        }
-
-        if (!$isReceivedByReviewer) {
-            return [
-                'bg' => 'bg-purple-100',
-                'text' => 'text-purple-800',
-                'icon' => 'inbox',
-                'label' => 'Not Received',
-                'detail' => 'Awaiting receipt',
-                'additionalInfo' => null,
-                'dueTime' => null,
-                'startTime' => null,
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        if ($isPausedForNonWorkingDay) {
-            return [
-                'bg' => 'bg-orange-100',
-                'text' => 'text-orange-800',
-                'icon' => 'pause-circle',
-                'label' => '⏸️ Paused',
-                'detail' => 'Non-Working Day',
-                'additionalInfo' => 'Timer stopped',
-                'dueTime' => null,
-                'startTime' => $stepStartTime?->toIso8601String(),
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        if ($isPaused) {
-            return [
-                'bg' => 'bg-yellow-100',
-                'text' => 'text-yellow-800',
-                'icon' => 'pause-circle',
-                'label' => '⏸️ Paused',
-                'detail' => 'Waiting for resubmission',
-                'additionalInfo' => $hasBeenReturned ? '(Returned)' : null,
-                'dueTime' => null,
-                'startTime' => $stepStartTime?->toIso8601String(),
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        if (!$this->started_processing_at) {
-            return [
-                'bg' => 'bg-blue-100',
-                'text' => 'text-blue-800',
-                'icon' => 'package-check',
-                'label' => 'Received',
-                'detail' => 'Awaiting Review',
-                'additionalInfo' => null,
-                'dueTime' => null,
-                'startTime' => null,
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        if ($this->actual_processing_minutes) {
-            // Completed review — show final processing time
-            $isOverdue = $this->actual_processing_minutes > $expectedMinutes;
-            $detail = self::formatMinutesDisplay($this->actual_processing_minutes) . ' total';
-
-            return [
-                'bg' => $isOverdue ? 'bg-red-100' : 'bg-green-100',
-                'text' => $isOverdue ? 'text-red-800' : 'text-green-800',
-                'icon' => $isOverdue ? 'alert-triangle' : 'check-circle',
-                'label' => $isOverdue ? 'Overdue' : 'On Time',
-                'detail' => $detail,
-                'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null,
-                'dueTime' => null,
-                'startTime' => $stepStartTime?->toIso8601String(),
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        // In progress — calculate countdown respecting office_days if applicable
-        $workflow = $this->transaction->workflow;
-        $timeMethod = $workflow ? $workflow->time_calculation_method : 'office_days';
-
-        if ($timeMethod === 'office_days') {
-            $processingTimeService = app(\App\Services\ProcessingTimeService::class);
-            $effectiveMinutes = $processingTimeService->getEffectiveProcessingMinutes($this) ?? 0;
-            $minutesRemaining = $expectedMinutes - $effectiveMinutes;
-            $isOverdue = $effectiveMinutes > $expectedMinutes;
-        } else {
-            $now = system_now();
-            $stepDueTime = $stepStartTime->copy()->addMinutes($expectedMinutes);
-            $minutesRemaining = (int) floor($now->diffInMinutes($stepDueTime, false));
-            $isOverdue = $minutesRemaining < 0;
-        }
-
-        if ($isOverdue) {
-            $detail = self::formatMinutesDisplay(abs($minutesRemaining)) . ' overdue';
-
-            return [
-                'bg' => 'bg-red-100',
-                'text' => 'text-red-800',
-                'icon' => 'alert-triangle',
-                'label' => 'Overdue',
-                'detail' => $detail,
-                'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null,
-                'dueTime' => $stepDueTime?->toIso8601String() ?? '',
-                'startTime' => $stepStartTime?->toIso8601String() ?? '',
-                'expectedMinutes' => $expectedMinutes,
-            ];
-        }
-
-        $detail = self::formatMinutesDisplay($minutesRemaining) . ' left';
-
-        return [
-            'bg' => 'bg-green-100',
-            'text' => 'text-green-800',
-            'icon' => 'check-circle',
-            'label' => 'On Time',
-            'detail' => $detail,
-            'additionalInfo' => $hasBeenReturned ? '(Resubmitted)' : null,
-            'dueTime' => $stepDueTime?->toIso8601String() ?? '',
-            'startTime' => $stepStartTime?->toIso8601String() ?? '',
-            'expectedMinutes' => $expectedMinutes,
-        ];
+    /**
+     * Get the full ProcessingStatusData object for this reviewer.
+     */
+    public function getProcessingStatus(): \App\DataTransferObjects\ProcessingStatusData
+    {
+        return app(\App\Services\ProcessingStatusResolver::class)->resolve($this);
     }
 
     /**

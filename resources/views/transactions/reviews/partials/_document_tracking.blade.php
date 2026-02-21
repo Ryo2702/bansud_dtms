@@ -12,8 +12,9 @@
     $originDept = $transaction->originDepartment;
     
     // Find the latest returned reviewer (the one that did the returning)
+    // Status 'returned' is used by the new ReturnTransactionAction; 're_submit' is the legacy status
     $latestReturnedReviewer = $transaction->reviewers()
-        ->where('status', 're_submit')
+        ->whereIn('status', ['returned', 're_submit'])
         ->latest('reviewed_at')
         ->first();
     
@@ -61,18 +62,20 @@
                     ->first();
                 
                 // Check if this step has returned the document
+                // Status 'returned' is used by the new ReturnTransactionAction; 're_submit' is the legacy status
                 $returnedReviewer = $transaction->reviewers()
                     ->where('department_id', $step['department_id'])
-                    ->where('status', 're_submit')
+                    ->whereIn('status', ['returned', 're_submit'])
                     ->latest('reviewed_at')
                     ->first();
                 
-                if ($returnedReviewer && $returnedReviewer->id === $latestReturnedReviewer->id) {
+                if ($returnedReviewer && $latestReturnedReviewer && $returnedReviewer->id === $latestReturnedReviewer->id) {
                     // This is the step that DID the returning
                     $stepStatus = 'returned';
-                    $step['started_at'] = $completedReviewer->received_at ?? $completedReviewer->created_at ?? null;
+                    // Use the returned reviewer's own received_at for started_at (not the completed reviewer)
+                    $step['started_at'] = $returnedReviewer->received_at ?? $returnedReviewer->created_at ?? null;
                     $step['completed_at'] = $returnedReviewer->reviewed_at;
-                    $step['expected_processing_time'] = $completedReviewer->expected_processing_minutes ?? 0;
+                    $step['expected_processing_time'] = $returnedReviewer->expected_processing_minutes ?? ($completedReviewer->expected_processing_minutes ?? 0);
                 } elseif ($returnTargetReviewer && isset($step['department_id']) && $step['department_id'] === $returnTargetReviewer->department_id) {
                     // This is the step that is receiving the return (return target)
                     $stepStatus = 'current';
@@ -155,7 +158,7 @@
         @php
             $lastRejectedReviewer = $transaction
                 ->reviewers()
-                ->where('status', 're_submit')
+                ->whereIn('status', ['returned', 're_submit'])
                 ->latest('reviewed_at')
                 ->with(['reviewer', 'department'])
                 ->first();

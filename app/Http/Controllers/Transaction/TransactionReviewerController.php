@@ -197,15 +197,14 @@ class TransactionReviewerController extends Controller
         ])
         ->where(function($q) {
             // Case 1: This user returned the transaction to a previous/specific step (NOT origin)
+            // Use selection_type to discriminate — 'origin' means return-to-originator,
+            // 'previous' / 'specific' mean step returns we want to show here.
             $q->where(function($q1) {
                 $q1->whereIn('status', ['returned', 're_submit'])
-                    ->where(function($q1a) {
-                        $q1a->where('return_type', '!=', 'return_to_originator')
-                             ->orWhereNull('return_type');
-                    });
+                   ->where('selection_type', '!=', 'origin');
             })
             // Case 2: Transaction was returned TO this user (pending with return_source set)
-            // Exclude origin returns — those belong in the My Transactions returned tab
+            // Exclude origin returns (selection_type = 'origin') — those belong in My Transactions.
             ->orWhere(function($q2) {
                 $q2->where('status', 'pending')
                    ->whereNotNull('return_source')
@@ -213,10 +212,18 @@ class TransactionReviewerController extends Controller
             });
         })
         ->whereHas('transaction', function($q) {
-            // Only include transactions that are CURRENTLY in a returned state.
-            // This eliminates stale records from previous revision cycles where the
-            // transaction has since been resubmitted and moved on to another state.
-            $q->where('current_state', 'like', 'returned_to_%');
+            // Only include transactions that are CURRENTLY in a non-origin returned state.
+            // Excludes 'returned_to_origin' (seeded literal) and dynamic origin returns
+            // where department_id matches origin_department_id (excluding the
+            // 'returned_to_previous_step' literal which coincidentally may share the same dept).
+            $q->where('current_state', 'like', 'returned_to_%')
+              ->where(function($inner) {
+                  $inner->where('current_state', 'returned_to_previous_step')
+                        ->orWhere(function($x) {
+                            $x->where('current_state', '!=', 'returned_to_origin')
+                              ->whereColumn('department_id', '!=', 'origin_department_id');
+                        });
+              });
         });
 
         if (!$user->isAdmin()) {

@@ -16,73 +16,48 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(RoleSeeder::class);
+        // $this->call(RoleSeeder::class);
 
-        $adminDepartment = Department::firstOrCreate(
-            ['code' => 'ADM'],
-            [
-                'name' => 'System Administrator',
-                'logo' => null,
-                'status' => true,
-            ]
-        );
+        // $adminDepartment = Department::firstOrCreate(
+        //     ['code' => 'ADM'],
+        //     [
+        //         'name' => 'System Administrator',
+        //         'logo' => null,
+        //         'status' => true,
+        //     ]
+        // );
 
-        $employeeIdGenerate = app(UserService::class);
-        $adminEmployeeId = $employeeIdGenerate->generate($adminDepartment, 'Admin');
-        $adminEmployeeId = 'ADMA-2026-999';
+        // $employeeIdGenerate = app(UserService::class);
+        // $adminEmployeeId = $employeeIdGenerate->generate($adminDepartment, 'Admin');
+        // $adminEmployeeId = 'ADMA-2026-999';
 
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@example.com'],
-            [
-                'first_name' => 'System',
-                'last_name' => 'Admin',
-                'employee_id' => $adminEmployeeId,
-                'password' => Hash::make('password'),
-                'department_id' => $adminDepartment->id,
-                'type' => 'Admin',
-                'status' => true,
-                'email_verified_at' => now(),
-            ]
-        );
-        $admin->assignRole('Admin');
+        // $admin = User::firstOrCreate(
+        //     ['email' => 'admin@example.com'],
+        //     [
+        //         'first_name' => 'System',
+        //         'last_name' => 'Admin',
+        //         'employee_id' => $adminEmployeeId,
+        //         'password' => Hash::make('password'),
+        //         'department_id' => $adminDepartment->id,
+        //         'type' => 'Admin',
+        //         'status' => true,
+        //         'email_verified_at' => now(),
+        //     ]
+        // );
+        // $admin->assignRole('Admin');
 
-        $this->call(DepartmentSeeder::class);
+        // $this->call(DepartmentSeeder::class);
+        // $this->call(UserAccountSeeder::class);
 
-        $departmentAccounts = [
-            ['code' => 'MAYOR', 'email' => 'mayor@example.com', 'first_name' => 'Municipal', 'last_name' => 'Mayor'],
-            ['code' => 'HRMO', 'email' => 'hrmo@example.com', 'first_name' => 'HR', 'last_name' => 'Manager'],
-            ['code' => 'TOUR', 'email' => 'tourism@example.com', 'first_name' => 'Tourism', 'last_name' => 'Officer'],
-            ['code' => 'GSO', 'email' => 'gso@example.com', 'first_name' => 'General Services', 'last_name' => 'Officer'],
-            ['code' => 'ACCT', 'email' => 'acct@example.com', 'first_name' => 'Accounting', 'last_name' => 'Officer'],
-            ['code' => 'TREAS', 'email' => 'treas@example.com', 'first_name' => 'Treasury', 'last_name' => 'Officer'],
-            ['code' => 'MPDO', 'email' => 'plan@example.com', 'first_name' => 'Planning', 'last_name' => 'Officer'],
-            ['code' => 'BUDGET', 'email' => 'budget@example.com', 'first_name' => 'Planning', 'last_name' => 'Officer'],
-            ];
-
-        foreach ($departmentAccounts as $account) {
-            $department = Department::where('code', $account['code'])->first();
-
-            if ($department) {
-                $employeeId = $employeeIdGenerate->generate($department, 'Head');
-
-                $user = User::firstOrCreate(
-                    ['email' => $account['email']],
-                    [
-                        'first_name' => $account['first_name'],
-                        'last_name' => $account['last_name'],
-                        'employee_id' => $employeeId,
-                        'password' => Hash::make('password'),
-                        'department_id' => $department->id,
-                        'type' => 'Head',
-                        'status' => true,
-                        'email_verified_at' => now(),
-                    ]
-                );
-                $user->assignRole('Head');
-            }
-        }
-
-        $this->call(DocumentTagSeeder::class);
-        $this->call(TransactionTypeSeeder::class);
+        // $this->call(DocumentTagSeeder::class);
+        // $this->call(TransactionTypeSeeder::class);
+        // $this->call(WorkflowSeeder::class);
+        
+        // Uncomment the seeder calls above to run them
+        // Or run individually with: php artisan db:seed --class=WorkflowSeeder
+        
+        // $this->call(AssignStaffSeeder::class);
+        $this->call(TransactionSeeder::class);
+        $this->call(TransactionReviewerSeeder::class);
     }
 }

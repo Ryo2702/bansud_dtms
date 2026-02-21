@@ -87,24 +87,7 @@
     <div>
         <dt class="text-sm text-gray-500">Expected Release Date</dt>
         <dd class="font-medium">
-            @php
-                $expectedRelease = null;
-                if ($review->transaction->workflow && $review->transaction->created_at) {
-                    $totalProcessingMinutes = 0;
-                    $workflowSteps = $review->transaction->workflow_snapshot['steps'] ?? $review->transaction->workflow->getWorkflowSteps();
-                    foreach ($workflowSteps as $step) {
-                        $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;
-                    }
-                    $expectedRelease = $review->transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
-                }
-            @endphp
-            @if ($expectedRelease)
-                <i data-lucide="calendar-check" class="w-4 h-4 inline mr-1 text-blue-400"></i>
-                {{ $expectedRelease->format('M d, Y h:i A') }}
-                <span class="text-xs text-gray-500">({{ $expectedRelease->diffForHumans() }})</span>
-            @else
-                <span class="text-gray-400">N/A</span>
-            @endif
+            @include('transactions.reviews.partials._expected_release', ['transaction' => $review->transaction])
         </dd>
     </div>
     <div>

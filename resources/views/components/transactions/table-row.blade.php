@@ -7,7 +7,7 @@
     $displayStep = $transaction->current_workflow_step;
     if (str_starts_with($transaction->current_state, 'returned_to_')) {
         $lastRejectedReviewer = $transaction->reviewers()
-            ->where('status', 're_submit')
+            ->where('status', 'returned')
             ->latest('reviewed_at')
             ->first();
 
@@ -112,19 +112,15 @@
 
     {{-- Urgency --}}
     <td class="px-4 py-3">
-        @php
-            $urgencyConfig = [
-                'highly_urgent' => ['bg' => 'bg-red-100', 'text' => 'text-red-800', 'icon' => 'alert-triangle', 'label' => 'Highly Urgent'],
-                'urgent' => ['bg' => 'bg-orange-100', 'text' => 'text-orange-800', 'icon' => 'alert-circle', 'label' => 'Urgent'],
-                'normal' => ['bg' => 'bg-blue-100', 'text' => 'text-blue-800', 'icon' => 'info', 'label' => 'Normal'],
-            ];
-            $urgency = $transaction->level_of_urgency ?? 'normal';
-            $urgencyStyle = $urgencyConfig[$urgency] ?? $urgencyConfig['normal'];
-        @endphp
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $urgencyStyle['bg'] }} {{ $urgencyStyle['text'] }}" data-urgency="{{ $urgencyStyle['label'] }}">
-            <i data-lucide="{{ $urgencyStyle['icon'] }}" class="w-3 h-3 mr-1"></i>
-            {{ $urgencyStyle['label'] }}
-        </span>
+        <x-status-badge :status="$transaction->level_of_urgency ?? 'normal'" :labels="[
+            'normal' => 'Normal',
+            'urgent' => 'Urgent',
+            'highly_urgent' => 'Highly Urgent',
+        ]" :variants="[
+            'normal' => 'badge-ghost',
+            'urgent' => 'badge-warning',
+            'highly_urgent' => 'badge-error',
+        ]" />
     </td>
 
     {{-- Created --}}

@@ -79,7 +79,6 @@ class TransactionController extends Controller
         // Time calculation method labels
         $timeCalculationLabels = [
             'office_days' => 'Office Days',
-            'working_hours' => 'Working Hours',
         ];
 
         // Check if any workflow uses office_days to hide transaction type filter
@@ -171,8 +170,6 @@ class TransactionController extends Controller
         // Time calculation method labels
         $timeCalculationLabels = [
             'office_days' => 'Office Days',
-            'calendar_days' => 'Calendar Days',
-            'working_hours' => 'Working Hours',
         ];
 
         // If AJAX request, return JSON with rendered HTML for modal

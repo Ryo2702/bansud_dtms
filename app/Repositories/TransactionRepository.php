@@ -71,16 +71,19 @@ class TransactionRepository
                 }),
             'cancelled' => $query->clone()
                 ->where('transaction_status', 'cancelled'),
-            'rejected' => $query->clone()
-                ->where(function($q) {
-                    $q->where('current_state', 'like', 'returned_to_%')
-                      ->orWhereHas('reviewers', function($rq) {
-                          $rq->whereIn('status', ['returned', 're_submit']);
-                      });
-                }),
             'returned' => $query->clone()
                 ->where('current_state', 'like', 'returned_to_%')
-                ->where('current_workflow_step', 0),
+                ->where(function($q) {
+                    // 'returned_to_origin' is the literal seeded state;
+                    // for real data, the state is 'returned_to_{dept_name}' so we
+                    // match by department_id = origin_department_id, but exclude
+                    // 'returned_to_previous_step' to avoid seeded false-positives.
+                    $q->where('current_state', 'returned_to_origin')
+                      ->orWhere(function($inner) {
+                          $inner->where('current_state', '!=', 'returned_to_previous_step')
+                                ->whereColumn('department_id', 'origin_department_id');
+                      });
+                }),
             default => $query->clone()
                 ->where('transaction_status', '!=', 'completed'),
         };
@@ -143,7 +146,13 @@ class TransactionRepository
                 ->count(),
             'returned' => $baseQuery->clone()
                 ->where('current_state', 'like', 'returned_to_%')
-                ->where('current_workflow_step', 0)
+                ->where(function($q) {
+                    $q->where('current_state', 'returned_to_origin')
+                      ->orWhere(function($inner) {
+                          $inner->where('current_state', '!=', 'returned_to_previous_step')
+                                ->whereColumn('department_id', 'origin_department_id');
+                      });
+                })
                 ->count(),
             'pending_receipt' => $baseQuery->clone()
                 ->where('transaction_status', 'completed')

@@ -108,6 +108,7 @@ class DepartmentSeeder extends Seeder
                 'code' => 'BAC',
                 'logo' => 'images/logo/default.png'
             ]
+            
         ];
 
 $publicLogosDir = storage_path('app/public/logos');
