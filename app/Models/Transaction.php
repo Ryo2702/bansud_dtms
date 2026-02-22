@@ -106,13 +106,18 @@ class Transaction extends Model
     public function currentReviewer()  {
         return $this->hasOne(TransactionReviewer::class)
             ->where('status', 'pending')
-            ->where('revision_number', $this->revision_number ?: 1)
+            ->orderByDesc('revision_number')
             ->latest('created_at');
     }
 
     public function transactionLogs()
     {
         return $this->hasMany(TransactionLog::class)->orderBy('created_at', 'desc');
+    }
+
+    public function resubmissions()
+    {
+        return $this->hasMany(TransactionResubmission::class)->orderBy('created_at', 'desc');
     }
 
     public function department() {

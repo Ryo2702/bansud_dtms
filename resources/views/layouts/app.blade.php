@@ -36,7 +36,7 @@
             @endphp
 
 
-            <div class="navbar flex navbar-custom justify-between">
+            <div class="navbar flex navbar-custom justify-between ">
                 <div class="navbar-start flex items-center justify-center">
                     <!-- Hamburger Menu Button (Mobile Only) -->
                     <button id="hamburger-btn" class="hamburger-btn p-2 mr-2 rounded-lg lg:hidden">

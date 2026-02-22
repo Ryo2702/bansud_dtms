@@ -3,6 +3,108 @@
  */
 
 /**
+ * Toggle staff/myself selection inside a receive modal.
+ * Called by the receive-modal component's onchange handler.
+ */
+window.toggleStaffSelection = function(selectElement, modalId) {
+    const prefix = modalId ? modalId + '_' : '';
+    const myselfInfo = document.getElementById(prefix + 'myself_info');
+    const staffSelection = document.getElementById(prefix + 'staff_selection');
+    const staffSelect = document.getElementById(prefix + 'staff_id');
+
+    if (!myselfInfo || !staffSelection || !staffSelect) {
+        console.warn('[toggleStaffSelection] Elements not found for modalId:', modalId, '— expected IDs:', prefix + 'myself_info', prefix + 'staff_selection', prefix + 'staff_id');
+        return;
+    }
+
+    if (selectElement.value === 'staff') {
+        myselfInfo.classList.add('hidden');
+        staffSelection.classList.remove('hidden');
+        staffSelect.required = true;
+        console.debug('[toggleStaffSelection] Switched to staff mode for modal:', modalId);
+    } else {
+        myselfInfo.classList.remove('hidden');
+        staffSelection.classList.add('hidden');
+        staffSelect.required = false;
+        staffSelect.value = '';
+        console.debug('[toggleStaffSelection] Switched to myself mode for modal:', modalId);
+    }
+};
+
+/**
+ * Open reviewer receive modal (Confirm Received).
+ * Sets form action to /transactions/reviews/{reviewerId}/receive
+ */
+window.showReceiveModal = function(reviewerId, transactionCode) {
+    console.log('[showReceiveModal] Opening — reviewer:', reviewerId, '| transaction:', transactionCode);
+
+    const codeElement = document.getElementById('receiveModalTransactionCode');
+    const formElement = document.getElementById('receiveModalForm');
+
+    if (!codeElement || !formElement) {
+        console.error('[showReceiveModal] Required elements not found. Ensure <x-receive-modal id="receiveModal"> is included in the page.');
+        return;
+    }
+
+    codeElement.textContent = transactionCode;
+    formElement.action = `/transactions/reviews/${reviewerId}/receive`;
+    console.debug('[showReceiveModal] Form action set to:', formElement.action);
+
+    // Reset receive-type dropdown to "myself"
+    const receiveTypeEl = document.getElementById('receiveModal_receive_type');
+    if (receiveTypeEl) {
+        receiveTypeEl.value = 'myself';
+        toggleStaffSelection(receiveTypeEl, 'receiveModal');
+    }
+
+    const modal = window['receiveModal'];
+    if (modal && typeof modal.showModal === 'function') {
+        modal.showModal();
+    } else {
+        console.warn('[showReceiveModal] window.receiveModal not found, falling back to getElementById');
+        const el = document.getElementById('receiveModal');
+        if (el) el.classList.remove('hidden');
+    }
+
+    setTimeout(() => {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }, 100);
+};
+
+/**
+ * Open reviewer not-received modal.
+ * Sets form action to /transactions/reviews/{reviewerId}/receive
+ */
+window.showNotReceivedModal = function(reviewerId, transactionCode) {
+    console.log('[showNotReceivedModal] Opening — reviewer:', reviewerId, '| transaction:', transactionCode);
+
+    const codeElement = document.getElementById('notReceivedModalTransactionCode');
+    const formElement = document.getElementById('notReceivedModalForm');
+
+    if (!codeElement || !formElement) {
+        console.error('[showNotReceivedModal] Required elements not found. Ensure <x-receive-modal id="notReceivedModal"> is included in the page.');
+        return;
+    }
+
+    codeElement.textContent = transactionCode;
+    formElement.action = `/transactions/reviews/${reviewerId}/receive`;
+    console.debug('[showNotReceivedModal] Form action set to:', formElement.action);
+
+    const modal = window['notReceivedModal'];
+    if (modal && typeof modal.showModal === 'function') {
+        modal.showModal();
+    } else {
+        console.warn('[showNotReceivedModal] window.notReceivedModal not found, falling back to getElementById');
+        const el = document.getElementById('notReceivedModal');
+        if (el) el.classList.remove('hidden');
+    }
+
+    setTimeout(() => {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }, 100);
+};
+
+/**
  * Open confirm receive modal
  */
 window.openConfirmReceiveModal = function(transactionId, transactionCode) {
@@ -19,40 +121,26 @@ window.openConfirmReceiveModal = function(transactionId, transactionCode) {
 };
 
 /**
- * Confirm reviewer received resubmission
+ * Confirm reviewer received resubmission (legacy – kept for backward compatibility).
+ * NOTE: The list view now uses showReceiveModal() which calls the correct
+ *       /transactions/reviews/{reviewerId}/receive endpoint instead.
+ *       This function is no longer called from row-actions.blade.php.
+ * @deprecated Use showReceiveModal(reviewerId, transactionCode) instead.
  */
 window.confirmReviewerReceived = function(transactionId, transactionCode) {
-    if (!confirm(`Confirm that you have received the resubmitted transaction ${transactionCode}?`)) {
-        return;
-    }
-
-    fetch(`/transactions/${transactionId}/confirm-reviewer-received`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showReminderToast('Receipt Confirmed', `You have confirmed receipt of ${transactionCode}`, 'success');
-            setTimeout(() => window.location.reload(), 1500);
-        } else {
-            showReminderToast('Error', data.message || 'Failed to confirm receipt', 'error');
-        }
-    })
-    .catch(error => {
-        console.error('Error confirming receipt:', error);
-        showReminderToast('Error', 'An error occurred while confirming receipt', 'error');
-    });
+    console.warn('[confirmReviewerReceived] DEPRECATED — use showReceiveModal() instead. Called with transactionId:', transactionId, '| transactionCode:', transactionCode);
+    // Fallback: redirect to transaction detail page so the user can act there
+    console.info('[confirmReviewerReceived] Redirecting to transaction detail page as fallback.');
+    window.location.href = `/transactions/${transactionId}`;
 };
 
 /**
- * Open review modal for resubmission
+ * Open review modal for resubmission (legacy – kept for backward compatibility).
+ * NOTE: The list view now uses a direct anchor link to the review route instead.
+ * @deprecated Row actions use <a href="{{ route('transactions.reviews.review', ...) }}"> now.
  */
 window.openReviewModal = function(transactionId, transactionCode) {
+    console.warn('[openReviewModal] DEPRECATED — list view now uses a direct link. Redirecting to transaction page as fallback. transactionId:', transactionId);
     window.location.href = `/transactions/${transactionId}`;
 };
 

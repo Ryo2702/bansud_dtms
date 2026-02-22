@@ -148,6 +148,36 @@ class TransactionReportQuery
             });
         }
 
+        if (!empty($filters['classification'])) {
+            $query->whereHas('transaction', function ($q) use ($filters) {
+                $q->whereHas('workflow', function ($workflowQuery) use ($filters) {
+                    $workflowQuery->where('classification', $filters['classification']);
+                });
+            });
+        }
+
+        if (!empty($filters['report_status'])) {
+            if ($filters['report_status'] === 'returned') {
+                $query->whereIn('status', ['returned', 're_submit', 'return_to_orginator']);
+            } else {
+                $query->where('status', $filters['report_status']);
+            }
+        }
+
+        if (!empty($filters['requested_by'])) {
+            $query->whereHas('transaction', function ($q) use ($filters) {
+                if (strpos($filters['requested_by'], 'user_') === 0) {
+                    $userId = str_replace('user_', '', $filters['requested_by']);
+                    $q->where('created_by', $userId);
+                } elseif (strpos($filters['requested_by'], 'staff_') === 0) {
+                    $staffId = str_replace('staff_', '', $filters['requested_by']);
+                    $q->where('requested_by_staff_id', $staffId);
+                } else {
+                    $q->where('created_by', $filters['requested_by']);
+                }
+            });
+        }
+
         $this->filterService->applyDateFilters($query, $filters, 'transaction_reviewers.created_at');
         $this->filterService->applyYearPeriodFilters($query, $filters, 'transaction_reviewers.created_at');
 
@@ -279,11 +309,13 @@ class TransactionReportQuery
             'type' => $review->transaction?->workflow?->transactionType?->name,
             'classification' => $review->transaction?->workflow?->classification,
             'reviewer' => $review->reviewer?->full_name,
+            'reviewer_name' => $review->reviewer?->full_name,
             'reviewer_department' => $review->department?->name,
             'department' => $review->department?->name,
             'origin_department' => $review->transaction?->originDepartment?->name ?? $review->transaction?->department?->name,
             'offices_involved' => array_values($officesInvolved),
             'status' => $review->status,
+            'review_status' => $review->status,
             'status_label' => $statusLabels[$review->status] ?? $review->status,
             'approve_type' => $review->approve_type,
             'process_status' => $processStatus,

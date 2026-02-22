@@ -27,6 +27,7 @@
     <div class="bg-white rounded-lg shadow-md p-6 mb-6">
         <h2 class="text-xl font-semibold text-gray-900 mb-4">Report Filters</h2>
         <form id="reportFilterForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <input type="hidden" name="is_head_report" value="1">
             {{-- Report Type Filter --}}
             <div>
                 <label for="report_type" class="block text-sm font-medium text-gray-700 mb-1">Report Type <span class="text-red-500">*</span></label>
@@ -238,7 +239,9 @@
                             <div class="max-w-xs truncate" title="${offices}">${offices}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${rs.cls}">${rs.label}</span>
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${rs.cls}">
+                                ${review.status_label || rs.label}
+                            </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[review.process_status] || NA}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

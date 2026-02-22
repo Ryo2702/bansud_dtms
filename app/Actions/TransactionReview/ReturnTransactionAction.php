@@ -135,7 +135,7 @@ class ReturnTransactionAction
             NotificationHelper::notifyTransactionReturned(
                 $transaction,
                 $newReviewer->reviewer,
-                $data['return_reason'] . " (Revision #{$newRevisionNumber})"
+                ($data['return_reason'] ?? '') . " (Revision #{$newRevisionNumber})"
             );
         }
     }
@@ -194,7 +194,7 @@ class ReturnTransactionAction
             'to_state' => $targetState,
             'action' => 'return_to_origin',
             'action_by' => $user->id,
-            'remarks' => $data['return_reason'] . " (Returned to origin: {$originDepartment->name})",
+            'remarks' => ($data['return_reason'] ?? '') . " (Returned to origin: {$originDepartment->name})",
         ]);
 
         // Get the original first reviewer if exists, otherwise get department head or default reviewer
@@ -247,7 +247,7 @@ class ReturnTransactionAction
             NotificationHelper::notifyTransactionReturned(
                 $transaction,
                 $newReviewer->reviewer,
-                $data['return_reason'] . " (Revision #{$newRevisionNumber})"
+                ($data['return_reason'] ?? '') . " (Revision #{$newRevisionNumber})"
             );
         }
     }

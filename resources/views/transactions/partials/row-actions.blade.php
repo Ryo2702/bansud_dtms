@@ -51,26 +51,48 @@
     </a>
 
     @if ($transaction->transaction_status !== 'cancelled' && !Auth::user()->isAdmin())
-        {{-- Reviewer Confirm Received/Not Received buttons when transaction is returned --}}
-        @if (str_starts_with($transaction->current_state, 'returned_to_') && (auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer && auth()->user()->department_id === $currentReviewer->department_id)
-            <x-receive-action-buttons :reviewerId="encodeId($currentReviewer->id)" :transactionCode="$transaction->transaction_code" />
+        {{-- Creator: Confirm Received / Not Received when returned to origin --}}
+        @if (
+            str_starts_with($transaction->current_state, 'returned_to_') &&
+            Auth::id() === $transaction->created_by &&
+            $currentReviewer &&
+            $currentReviewer->reviewer_id === Auth::id() &&
+            in_array($currentReviewer->received_status, ['pending', 'not_received'])
+        )
+            <x-receive-action-buttons
+                :reviewerId="encodeId($currentReviewer->id)"
+                :transactionCode="$transaction->transaction_code"
+            />
         @endif
 
-         @if (str_starts_with($transaction->current_state, 'returned_to_') && $transaction->current_workflow_step == 0 && Auth::id() === $transaction->created_by)
-            <form action="{{ route('transactions.creator-resubmit', $transaction) }}" method="POST" class="inline">
-                @csrf
-                <button type="submit"
-                        class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-                        title="Resubmit Transaction">
-                    <i data-lucide="send" class="w-4 h-4 mr-1"></i>
-                    Resubmit
-                </button>
-            </form>
-        @endif
-
-        @if ($currentReviewer && $currentReviewer->received_status === 'pending' && $transaction->transaction_status === 'in_progress' && str_contains($transaction->current_state, 'resubmitted'))
+        {{-- Creator: Resubmit when returned and already received --}}
+        @if (
+            str_starts_with($transaction->current_state, 'returned_to_') &&
+            Auth::id() === $transaction->created_by &&
+            $currentReviewer &&
+            $currentReviewer->reviewer_id === Auth::id() &&
+            $currentReviewer->received_status === 'received'
+        )
             <button type="button"
-                    onclick="confirmReviewerReceived('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+               onclick="openCreatorResubmitModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+               class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+               title="Resubmit Returned Transaction">
+                <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
+                Resubmit
+            </button>
+        @endif
+
+        {{-- Resubmitted: Confirm Received (pending/not_received) — uses correct review receive endpoint --}}
+        @if (
+            $currentReviewer &&
+            in_array($currentReviewer->received_status, ['pending', 'not_received']) &&
+            $transaction->transaction_status === 'in_progress' &&
+            str_contains($transaction->current_state, 'resubmitted') &&
+            (auth()->user()->isHead() || auth()->user()->type === 'Staff') &&
+            auth()->user()->department_id === $currentReviewer->department_id
+        )
+            <button type="button"
+                    onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
                     class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors"
                     title="Confirm Received Resubmission">
                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
@@ -78,25 +100,37 @@
             </button>
         @endif
 
-        @if ($currentReviewer && $currentReviewer->received_status === 'received' && $transaction->transaction_status === 'in_progress' && str_contains($transaction->current_state, 'resubmitted'))
-            <button type="button"
-                    onclick="openReviewModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
-                    title="Review Resubmission">
+        {{-- Resubmitted: Review (already received) — links directly to review page --}}
+        @if (
+            $currentReviewer &&
+            $currentReviewer->received_status === 'received' &&
+            $transaction->transaction_status === 'in_progress' &&
+            str_contains($transaction->current_state, 'resubmitted') &&
+            (auth()->user()->isHead()) &&
+            auth()->user()->department_id === $currentReviewer->department_id
+        )
+            <a href="{{ route('transactions.reviews.review', $currentReviewer) }}"
+               class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+               title="Review Resubmission">
                 <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
                 Review
-            </button>
+            </a>
         @endif
 
-        {{-- Reviewer Confirm Received/Not Received buttons for all workflows --}}
-        @if ((auth()->user()->isHead() || auth()->user()->type === 'Staff') && $currentReviewer && $currentReviewer->received_status === 'pending' && $transaction->transaction_status === 'in_progress' && auth()->user()->department_id === $currentReviewer->department_id)
+        {{-- General: Reviewer Confirm Received / Not Received (all non-resubmitted in-progress workflows) --}}
+        @if (
+            (auth()->user()->isHead() || auth()->user()->type === 'Staff') &&
+            $currentReviewer &&
+            in_array($currentReviewer->received_status, ['pending', 'not_received']) &&
+            $transaction->transaction_status === 'in_progress' &&
+            auth()->user()->department_id === $currentReviewer->department_id &&
+            !str_contains($transaction->current_state, 'resubmitted') &&
+            $currentReviewer->reviewer_id !== $transaction->created_by
+        )
             <x-receive-action-buttons :reviewerId="encodeId($currentReviewer->id)" :transactionCode="$transaction->transaction_code" />
         @endif
 
         @php
-            // Show confirm received button if:
-            // 1. Transaction is completed and awaiting receipt confirmation
-            // 2. User is from the origin department OR (user is head/staff and viewing pending_receipt tab)
             $canConfirmReceipt = $transaction->transaction_status === 'completed' &&
                                  $transaction->receiving_status === 'pending' &&
                                  ($transaction->origin_department_id === Auth::user()->department_id ||

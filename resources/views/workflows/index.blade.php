@@ -99,7 +99,7 @@
                         'Steps',
                         'Document',
                         ['label' => 'Classification', 'key' => 'classification', 'sortable' => true],
-                        ['label' => 'Estimated Time', 'key' => 'estimated_time', 'sortable' => true],
+                        ['label' => 'Total  Processing Time', 'key' => 'estimated_time', 'sortable' => true],
                         ['label' => 'Status', 'key' => 'status', 'sortable' => true],
                         'Actions'
                     ]"

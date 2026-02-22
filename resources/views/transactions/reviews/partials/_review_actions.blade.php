@@ -1,5 +1,24 @@
 {{-- Review Actions Partial --}}
 @if ($reviewer->received_status === 'received' && $reviewer->status === 'pending')
+@php
+    $transaction = $reviewer->transaction;
+    $isAtOrigin = false; // Always allow returning to origin even if in the same department
+    $availableReviewers = $reviewer->transaction->reviewers()
+        ->where('status', 'approved')
+        ->where('department_id', '!=', $reviewer->department_id)
+        ->where(function($query) use ($reviewer) {
+            $query->where('revision_number', '<', $reviewer->revision_number)
+                  ->orWhere(function($q) use ($reviewer) {
+                      $q->where('revision_number', '=', $reviewer->revision_number)
+                        ->where('created_at', '<', $reviewer->created_at);
+                  });
+        })
+        ->where('id', '!=', $reviewer->id)
+        ->with(['reviewer', 'department'])
+        ->orderBy('created_at', 'desc')
+        ->get()
+        ->unique('department_id');
+@endphp
 <x-card title="Your Decision">
     {{-- Decision Type Dropdown --}}
     <div class="mb-6">
@@ -55,7 +74,6 @@
                         placeholder="Add any comments, notes, or recommendations..."></textarea>
                 </div>
                 @php
-                    $transaction = $reviewer->transaction;
                     $isLastStep = $transaction->current_workflow_step >= $transaction->total_workflow_steps;
                     $buttonText = $isLastStep ? 'Forward Submit' : 'Submit Approve';
                 @endphp
@@ -86,28 +104,7 @@
                     <label class="block mb-2">
                         <span class="font-medium">Return To <span class="text-red-500">*</span></span>
                     </label>
-                    @php
-                       $availableReviewers = $reviewer->transaction->reviewers()
-                            ->where('status', 'approved')
-                            ->where('department_id', '!=', $reviewer->department_id) // Exclude same-department (prevents self-loop returns)
-                            ->where(function($query) use ($reviewer) {
-                                $query->where('revision_number', '<', $reviewer->revision_number)
-                                      ->orWhere(function($q) use ($reviewer) {
-                                          $q->where('revision_number', '=', $reviewer->revision_number)
-                                            ->where('created_at', '<', $reviewer->created_at);
-                                      });
-                            })
-                            ->where('id', '!=', $reviewer->id) // Exclude current reviewer
-                            ->with(['reviewer', 'department'])
-                            ->orderBy('created_at', 'desc')
-                            ->get()
-                            ->unique('department_id'); // Deduplicate: one entry per department (most recent kept)
-                    @endphp
-                    
-                    @php
-                        $transaction = $reviewer->transaction;
-                        $isAtOrigin = $reviewer->department_id === $transaction->origin_department_id;
-                    @endphp
+
                     <select name="return_target_reviewer_id" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
                         <option value="">Select where to return...</option>
                         
@@ -182,7 +179,20 @@
 @else
 <x-card>
     <div class="p-6 text-center">
-        @if(in_array($reviewer->status, ['returned', 're_submit']))
+        @if($reviewer->status === 'approved')
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 mb-4">
+                <i data-lucide="check-circle" class="w-8 h-8 text-green-600"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">Already Approved</h3>
+            <p class="text-gray-600 mb-4">
+                You have already approved this transaction. It has been forwarded to the next step in the workflow.
+            </p>
+            <a href="{{ route('transactions.reviews.index') }}"
+                class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Back to Reviews
+            </a>
+        @elseif(in_array($reviewer->status, ['returned', 're_submit']))
             <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-orange-100 mb-4">
                 <i data-lucide="clock" class="w-8 h-8 text-orange-600"></i>
             </div>
@@ -231,19 +241,46 @@
                         This transaction was returned for corrections. Please confirm receipt of the resubmission.
                     </p>
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                        <form action="{{ route('transactions.reviews.resubmit', $reviewer) }}" method="POST" class="inline">
+                        <form action="{{ route('transactions.reviews.resubmit', $reviewer) }}" method="POST" class="inline w-full max-w-md text-left">
                             @csrf
-                            <button type="submit"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors duration-200">
-                                <i data-lucide="rotate-ccw" class="w-4 h-4 mr-2"></i>
-                                Confirm Resubmission Receipt
-                            </button>
+                            
+                            <div class="mb-4">
+                                <label class="block mb-2">
+                                    <span class="font-medium text-gray-700">Resubmission Category <span class="text-red-500">*</span></span>
+                                </label>
+                                <select name="resubmission_category" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                    <option value="">Select category...</option>
+                                    <option value="documents_completed">Documents Completed</option>
+                                    <option value="information_corrected">Information Corrected</option>
+                                    <option value="signatures_completed">Signatures Completed</option>
+                                    <option value="compliance_resolved">Compliance Resolved</option>
+                                    <option value="budget_addressed">Budget Addressed</option>
+                                    <option value="policy_adhered">Policy Adhered</option>
+                                    <option value="technical_fixed">Technical Fixed</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="block mb-2">
+                                    <span class="font-medium text-gray-700">Remarks</span>
+                                </label>
+                                <textarea name="remarks" class="w-full border rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500" rows="3" placeholder="Add any comments about the resubmission..."></textarea>
+                            </div>
+
+                            <div class="flex justify-center gap-3">
+                                <button type="submit"
+                                    class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors duration-200">
+                                    <i data-lucide="rotate-ccw" class="w-4 h-4 mr-2"></i>
+                                    Confirm Resubmission Receipt
+                                </button>
+                                <a href="{{ route('transactions.reviews.index') }}"
+                                    class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                                    <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
+                                    Back to Reviews
+                                </a>
+                            </div>
                         </form>
-                        <a href="{{ route('transactions.reviews.index') }}"
-                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
-                            <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
-                            Back to Reviews
-                        </a>
                     </div>
                 @else
                     {{-- First-time / fresh receipt --}}

@@ -1,3 +1,6 @@
+{{-- Receive / Resubmit Modals — only rendered when the reviewer is still pending and has NOT received the transaction yet --}}
+@if(!isset($reviewer) || ($reviewer->status === 'pending' && $reviewer->received_status !== 'received'))
+
 {{-- Receive Confirmation Modal --}}
 <x-receive-modal
     id="receiveModal"
@@ -50,7 +53,10 @@
     By clicking "Confirm Resubmission", you acknowledge that the corrections have been made and the transaction is ready for the next review cycle.
 </x-receive-modal>
 
-{{-- Approve Confirmation Modal --}}
+
+@endif
+
+{{-- Approve Confirmation Modal — always rendered so the review actions JS can find it --}}
 <x-modal id="approveConfirmModal" title="Confirm Approval" size="md">
     <div class="space-y-4">
         <div class="flex items-center gap-3 p-4 bg-green-50 rounded-lg border border-green-200">
@@ -93,7 +99,7 @@
     </x-slot>
 </x-modal>
 
-{{-- Return Confirmation Modal --}}
+{{-- Return Confirmation Modal — always rendered so the review actions JS can find it --}}
 <x-modal id="returnConfirmModal" title="Confirm Return" size="md">
     <div class="space-y-4">
         <div class="flex items-center gap-3 p-4 bg-yellow-50 rounded-lg border border-yellow-200">

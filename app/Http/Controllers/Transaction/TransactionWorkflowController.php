@@ -46,28 +46,6 @@ class TransactionWorkflowController extends Controller
             return back()->with('error', 'Failed to process action: ' . $e->getMessage());
         }
     }
-
-    /**
-     * Display transaction workflow progress/tracker
-     */
-    public function tracker(Transaction $transaction)
-    {
-        $transaction = $this->transactionService->getTransactionDetails($transaction);
-        $workflowProgress = $this->transactionService->getWorkflowProgress($transaction);
-
-        return view('transactions.tracker', compact('transaction', 'workflowProgress'));
-    }
-
-    /**
-     * Display transaction history/logs
-     */
-    public function history(Transaction $transaction)
-    {
-        $transaction->load(['transactionLogs.actionBy', 'reviewers.reviewer']);
-
-        return view('transactions.history', compact('transaction'));
-    }
-
     /**
      * Get default workflow configuration for a transaction (from its workflow template)
      */

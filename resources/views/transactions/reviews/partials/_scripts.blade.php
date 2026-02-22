@@ -1,15 +1,18 @@
 <script>
     function showReceiveModal(reviewId, transactionCode) {
-        const codeElement = document.getElementById('receiveTransactionCode');
-        const formElement = document.getElementById('receiveForm');
+        const codeElement = document.getElementById('receiveModalTransactionCode');
+        const formElement = document.getElementById('receiveModalForm');
 
         if (codeElement && formElement) {
             codeElement.textContent = transactionCode;
             formElement.action = `/transactions/reviews/${reviewId}/receive`;
         }
 
-        document.getElementById('receive_type').value = 'myself';
-        toggleStaffSelection(document.getElementById('receive_type'));
+        const receiveTypeEl = document.getElementById('receiveModal_receive_type');
+        if (receiveTypeEl) {
+            receiveTypeEl.value = 'myself';
+            toggleStaffSelection(receiveTypeEl, 'receiveModal');
+        }
 
         if (typeof receiveModal !== 'undefined' && receiveModal.showModal) {
             receiveModal.showModal();
@@ -28,10 +31,13 @@
         }, 100);
     }
 
-    function toggleStaffSelection(selectElement) {
-        const myselfInfo = document.getElementById('myself_info');
-        const staffSelection = document.getElementById('staff_selection');
-        const staffSelect = document.getElementById('staff_id');
+    function toggleStaffSelection(selectElement, modalId) {
+        const prefix = modalId ? modalId + '_' : '';
+        const myselfInfo = document.getElementById(prefix + 'myself_info');
+        const staffSelection = document.getElementById(prefix + 'staff_selection');
+        const staffSelect = document.getElementById(prefix + 'staff_id');
+
+        if (!myselfInfo || !staffSelection || !staffSelect) return;
 
         if (selectElement.value === 'staff') {
             myselfInfo.classList.add('hidden');
@@ -46,8 +52,8 @@
     }
 
     function showNotReceivedModal(reviewId, transactionCode) {
-        const codeElement = document.getElementById('notReceivedTransactionCode');
-        const formElement = document.getElementById('notReceivedForm');
+        const codeElement = document.getElementById('notReceivedModalTransactionCode');
+        const formElement = document.getElementById('notReceivedModalForm');
 
         if (codeElement && formElement) {
             codeElement.textContent = transactionCode;
@@ -73,10 +79,10 @@
 
     function showResubmitModal(reviewId, transactionCode, revisionNumber, receiverName = null, receiverEmail = null, receiverType = null, receivedBy = null) {
         try {
-            const codeElement = document.getElementById('resubmitTransactionCode');
-            const revisionElement = document.getElementById('resubmitIterationNumber');
-            const formElement = document.getElementById('resubmitForm');
-            const receiverInfoElement = document.getElementById('resubmitReceiverInfo');
+            const codeElement = document.getElementById('resubmitModalTransactionCode');
+            const revisionElement = document.getElementById('resubmitModalIterationNumber');
+            const formElement = document.getElementById('resubmitModalForm');
+            const receiverInfoElement = document.getElementById('resubmitModalReceiverInfo');
 
             if (codeElement) {
                 codeElement.textContent = transactionCode;
@@ -199,7 +205,7 @@
         }
 
         // Add submit handlers to forms to trigger notification refresh
-        const receiveForm = document.getElementById('receiveForm');
+        const receiveForm = document.getElementById('receiveModalForm');
         if (receiveForm) {
             receiveForm.addEventListener('submit', function() {
                 // Trigger notification refresh after form submission
@@ -214,7 +220,7 @@
             });
         }
 
-        const notReceivedForm = document.getElementById('notReceivedForm');
+        const notReceivedForm = document.getElementById('notReceivedModalForm');
         if (notReceivedForm) {
             notReceivedForm.addEventListener('submit', function() {
                 // Trigger notification refresh after form submission
@@ -229,7 +235,7 @@
             });
         }
 
-        const resubmitForm = document.getElementById('resubmitForm');
+        const resubmitForm = document.getElementById('resubmitModalForm');
         if (resubmitForm) {
             resubmitForm.addEventListener('submit', function() {
                 // Trigger notification refresh after form submission

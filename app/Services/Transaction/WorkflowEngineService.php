@@ -447,7 +447,7 @@ class WorkflowEngineService
                 } elseif ($latestReviewer->status === 'returned') {
                     $stepData['action'] = 'returned';
                     $stepData['return_type'] = $latestReviewer->return_type ?? 'return_for_resubmission';
-                    $stepData['remarks'] = $latestReviewer->return_reason ?? $latestReviewer->review_return_reason ?? $latestReviewer->rejection_reason;
+                    $stepData['remarks'] = $latestReviewer->return_reason ?? $latestReviewer->review_return_reason;
                     $stepData['return_category'] = $latestReviewer->return_reason_category ?? null;
                 } elseif ($latestReviewer->status === 'pending') {
                     $stepData['action'] = 'pending';

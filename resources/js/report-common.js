@@ -185,6 +185,7 @@ window.ReportCommon = (function () {
         exportBtn.addEventListener('click', function () {
             var formData    = new FormData(document.getElementById('reportFilterForm'));
             var queryString = new URLSearchParams(formData).toString();
+            
             window.location.href = exportUrl + '?' + queryString;
         });
 

@@ -63,6 +63,39 @@
     {{-- Modals --}}
     <x-transactions.confirm-receive-modal />
     <x-transactions.reminder-modal />
+    <x-transactions.creator-resubmit-modal />
+
+    {{-- Reviewer Receive Modals (for returned-to-origin and general reviewer receipt from the list view) --}}
+    <x-receive-modal
+        id="receiveModal"
+        title="Confirm Receipt of Transaction"
+        type="received"
+        icon="package-check"
+        iconColor="green"
+        hasReceiverSelection="true"
+    >
+        <x-slot:warning>
+            <ul class="list-disc list-inside space-y-1">
+                <li>The review timer will start immediately after receiving</li>
+                <li>You must complete the review before the deadline</li>
+                <li>This action cannot be undone</li>
+            </ul>
+        </x-slot:warning>
+        By clicking "Confirm Receipt", you acknowledge that you have received this transaction and the review
+        timer will begin.
+    </x-receive-modal>
+
+    <x-receive-modal
+        id="notReceivedModal"
+        title="Mark as Not Received"
+        type="not_received"
+        icon="package-x"
+        iconColor="red"
+    >
+        This transaction will be marked as not received. The review timer will <strong>not start</strong>
+        until the transaction is marked as received.<br><br>
+        Are you sure you want to mark this transaction as not received?
+    </x-receive-modal>
 @endsection
 
 @push('scripts')

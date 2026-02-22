@@ -163,11 +163,6 @@
                                                 <i data-lucide="alert-triangle" class="w-3 h-3"></i>
                                                 <span class="font-semibold">Processing time exceeded by <span id="process-countdown">{{ $deadline->diffForHumans(null, true) }}</span></span>
                                             </span>
-                                        @else
-                                            <span class="badge badge-success gap-1">
-                                                <i data-lucide="timer" class="w-3 h-3"></i>
-                                                <span class="font-semibold" id="process-countdown">{{ $deadline->diffForHumans() }}</span>
-                                            </span>
                                         @endif
                                     </div>
                                 </dd>

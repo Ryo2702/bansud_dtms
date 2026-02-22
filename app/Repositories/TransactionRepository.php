@@ -74,10 +74,6 @@ class TransactionRepository
             'returned' => $query->clone()
                 ->where('current_state', 'like', 'returned_to_%')
                 ->where(function($q) {
-                    // 'returned_to_origin' is the literal seeded state;
-                    // for real data, the state is 'returned_to_{dept_name}' so we
-                    // match by department_id = origin_department_id, but exclude
-                    // 'returned_to_previous_step' to avoid seeded false-positives.
                     $q->where('current_state', 'returned_to_origin')
                       ->orWhere(function($inner) {
                           $inner->where('current_state', '!=', 'returned_to_previous_step')

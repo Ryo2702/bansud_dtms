@@ -532,15 +532,12 @@
 
                                 @if (Auth::check() && Auth::id() === $transaction->created_by)
                                     <div class="mt-4 pt-4 border-t border-red-200">
-                                        <form action="{{ route('transactions.creator-resubmit', $transaction) }}"
-                                            method="POST"
-                                            onsubmit="return confirm('Are you sure you want to resubmit this transaction? Make sure you have made the required corrections.')">
-                                            @csrf
-                                            <button type="submit" class="btn btn-warning w-full">
-                                                <i data-lucide="refresh-cw" class="w-4 h-4 mr-2"></i>
-                                                Resubmit Transaction After Corrections
-                                            </button>
-                                        </form>
+                                        <button type="button" 
+                                            onclick="openCreatorResubmitModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                                            class="btn btn-warning w-full">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4 mr-2"></i>
+                                            Resubmit Transaction After Corrections
+                                        </button>
                                     </div>
                                 @endif
                             </div>
@@ -666,6 +663,94 @@
                                                         </span>
                                                     @endforeach
                                                 </div>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-card>
+                @endif
+
+                {{-- Resubmission History --}}
+                @php
+                    $resubmissionHistory = $transaction->resubmissions()
+                        ->with(['reviewer', 'department'])
+                        ->get();
+                @endphp
+                @if ($resubmissionHistory->isNotEmpty())
+                    <x-card title="Resubmission History">
+                        <div class="space-y-4">
+                            @foreach ($resubmissionHistory as $resubmission)
+                                <div class="p-4 bg-indigo-50 rounded-lg border border-indigo-200 space-y-3">
+                                    <div class="flex items-center gap-2 text-indigo-700">
+                                        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                                        <span class="font-semibold">Resubmitted - Revision #{{ $resubmission->revision_number ?? '1' }}</span>
+                                    </div>
+
+                                    {{-- Resubmitted By --}}
+                                    <div class="space-y-2">
+                                        <div class="text-xs text-gray-500 font-semibold">RESUBMITTED BY</div>
+                                        <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-indigo-100">
+                                            <div class="relative">
+                                                @if ($resubmission->department->logo ?? null)
+                                                    <div class="w-10 h-10 rounded-full ring-2 ring-indigo-500 ring-offset-2">
+                                                        <img src="{{ asset('storage/' . $resubmission->department->logo) }}"
+                                                            alt="{{ $resubmission->department->name ?? 'Department' }} Logo"
+                                                            class="rounded-full object-cover w-full h-full" />
+                                                    </div>
+                                                @else
+                                                    <div class="w-10 h-10 rounded-full bg-indigo-500 text-white flex items-center justify-center">
+                                                        <span class="text-lg font-semibold">{{ substr($resubmission->department->name ?? 'D', 0, 1) }}</span>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="text-sm font-semibold text-gray-900">
+                                                    {{ $resubmission->reviewer->full_name ?? $resubmission->reviewer->name ?? 'Unknown Reviewer' }}
+                                                </div>
+                                                <div class="text-xs text-gray-600">
+                                                    {{ $resubmission->department->name ?? 'Unknown Department' }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Resubmission Info --}}
+                                    <div class="space-y-2">
+                                        @if ($resubmission->previous_step)
+                                            <div class="text-xs text-gray-500 font-semibold">RETURNED FROM</div>
+                                            <div class="mb-2">
+                                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                                    <i data-lucide="corner-down-left" class="w-3 h-3 mr-1"></i>
+                                                    {{ $resubmission->previous_step }}
+                                                </span>
+                                            </div>
+                                        @endif
+
+                                        @if ($resubmission->resubmission_category)
+                                            <div class="text-xs text-gray-500 font-semibold">RESUBMISSION CATEGORY</div>
+                                            <div class="mb-2">
+                                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                                                    <i data-lucide="tag" class="w-3 h-3 mr-1"></i>
+                                                    {{ ucwords(str_replace('_', ' ', $resubmission->resubmission_category)) }}
+                                                </span>
+                                            </div>
+                                        @endif
+
+                                        <div class="text-xs text-gray-500 font-semibold mt-2">DATE & TIME</div>
+                                        <div class="p-3 bg-white rounded-lg border border-indigo-100 flex items-center gap-2">
+                                            <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+                                            <span class="text-sm text-gray-900">{{ $resubmission->created_at->format('M d, Y \\a\\t h:i A') }}</span>
+                                        </div>
+                                    </div>
+
+                                    {{-- Remarks --}}
+                                    @if ($resubmission->remarks)
+                                        <div class="space-y-2">
+                                            <div class="text-xs text-gray-500 font-semibold">REMARKS / REASON</div>
+                                            <div class="p-3 bg-white rounded-lg border border-indigo-100">
+                                                <p class="text-sm text-gray-900 leading-relaxed whitespace-pre-wrap">{{ $resubmission->remarks }}</p>
                                             </div>
                                         </div>
                                     @endif
@@ -835,6 +920,7 @@
 
         {{-- Modals --}}
         <x-transactions.confirm-receive-modal />
+        <x-transactions.creator-resubmit-modal />
     </x-container>
 @endsection
 

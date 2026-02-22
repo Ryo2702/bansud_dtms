@@ -2,24 +2,22 @@
 
 namespace App\Http\Controllers\Transaction;
 
+use App\Actions\TransactionReview\ResubmitTransactionAction;
 use App\Helpers\NotificationHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionLog;
-use App\Models\TransactionReviewer;
-use App\Models\User;
-use App\Services\Transaction\TrasactionService;
 use App\Traits\Transaction\AuthorizesTransactionActions;
-use App\Traits\TransactionReview\CalculatesProcessingTime;
+use App\Traits\TransactionReview\ValidatesReviewerAuthorization;
 use Illuminate\Http\Request;
 
 class TransactionStatusController extends Controller
 {
     use AuthorizesTransactionActions;
-    use CalculatesProcessingTime;
+    use ValidatesReviewerAuthorization;
 
     public function __construct(
-        protected TrasactionService $transactionService
+        protected ResubmitTransactionAction $resubmitAction,
     ) {}
 
     /**
@@ -142,7 +140,8 @@ class TransactionStatusController extends Controller
     }
 
     /**
-     * Creator resubmits a rejected transaction to continue the workflow
+     * Creator resubmits a rejected transaction to continue the workflow.
+     * Delegates to ResubmitTransactionAction — same logic used by the reviewer resubmission flow.
      */
     public function creatorResubmit(Request $request, Transaction $transaction)
     {
@@ -157,126 +156,42 @@ class TransactionStatusController extends Controller
                 ->with('error', 'This transaction is not in a state that can be resubmitted.');
         }
 
-        // Get the last returned reviewer to find the department to resubmit to
-        $lastReturnedReviewer = $transaction->reviewers()
-            ->where('status', 're_submit')
-            ->latest('reviewed_at')
+        // Find the pending reviewer record created for the creator when the transaction was returned
+        $reviewer = $transaction->reviewers()
+            ->where('reviewer_id', $user->id)
+            ->where('status', 'pending')
+            ->where('selection_type', 'origin')
+            ->where('revision_number', $transaction->revision_number ?: 1)
+            ->latest('created_at')
             ->first();
 
-        if (!$lastReturnedReviewer) {
+        if (!$reviewer) {
             return redirect()->back()
-                ->with('error', 'Unable to find resubmission information.');
+                ->with('error', 'No pending resubmission record found. Please confirm receipt of the returned transaction first.');
         }
 
-        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
-        $returningDepartmentStep = null;
-        $returningStep = null;
-
-        // Check the return type to determine where to send the transaction
-        if ($lastReturnedReviewer->return_type === 'return_to_originator') {
-            // Return to originator means start from Step 1
-            $returningDepartmentStep = 1;
-            $returningStep = $steps[0];
-        } else {
-            // For return_to_previous or other return types, go back to the department that returned it
-            foreach ($steps as $index => $step) {
-                if (isset($step['department_id']) && $step['department_id'] == $lastReturnedReviewer->department_id) {
-                    $returningDepartmentStep = $index + 1; // 1-indexed
-                    $returningStep = $step;
-                    break;
-                }
-            }
-        }
-
-        if (!$returningDepartmentStep || !$returningStep) {
+        // Block resubmission on non-working days for office_days workflows
+        if ($this->checkNonWorkingDay($reviewer)) {
             return redirect()->back()
-                ->with('error', 'Unable to determine the correct workflow step.');
+                ->with('error', 'Transactions cannot be resubmitted on non-working days (weekends and holidays) for office days workflows. Please come back on the next working day.');
         }
 
-        // Execute the resubmit action through workflow engine
+        // Reviewer must have confirmed receipt before resubmitting
+        if ($reviewer->received_status !== 'received') {
+            return redirect()->back()
+                ->with('error', 'You must confirm receipt of the returned transaction before resubmitting.');
+        }
+
+        $validated = $request->validate([
+            'resubmission_category' => 'required|string|in:documents_completed,information_corrected,signatures_completed,compliance_resolved,budget_addressed,policy_adhered,technical_fixed,other',
+            'remarks' => 'nullable|string',
+        ]);
+
         try {
-            $this->transactionService->executeAction(
-                $transaction,
-                'resubmit',
-                $user,
-                'Transaction resubmitted after corrections by creator.'
-            );
+            $this->resubmitAction->execute($reviewer, $user, $validated);
 
-            // Determine the target department for resubmission
-            $targetDepartmentId = $returningStep['department_id'];
-            
-            // Create a new reviewer entry for the target department
-            $nextReviewerUser = null;
-
-            // For return to originator, start fresh at Step 1
-            // For return to previous, try to use the same reviewer who returned it
-            if ($lastReturnedReviewer->return_type === 'return_to_originator') {
-                // Get the head of Step 1 department
-                $nextReviewerUser = User::where('department_id', $targetDepartmentId)
-                    ->where('type', 'Head')
-                    ->first();
-            } else {
-                // Try to use the same reviewer who returned it
-                if ($lastReturnedReviewer->reviewer_id) {
-                    $nextReviewerUser = User::find($lastReturnedReviewer->reviewer_id);
-                }
-
-                if (!$nextReviewerUser) {
-                    $nextReviewerUser = User::where('department_id', $targetDepartmentId)
-                        ->where('type', 'Head')
-                        ->first();
-                }
-            }
-
-            if ($nextReviewerUser) {
-                // Find the previous reviewer (the one who approved before the target department)
-                $previousApprovedReviewer = null;
-                $returningStepIndex = $returningDepartmentStep - 1; // Convert to 0-based index
-
-                // For return to originator (Step 1), there's no previous approved reviewer
-                // For other steps, look for the approved reviewer from the step before
-                if ($returningStepIndex > 0 && $lastReturnedReviewer->return_type !== 'return_to_originator') {
-                    $previousStepIndex = $returningStepIndex - 1;
-                    if (isset($steps[$previousStepIndex])) {
-                        $previousDeptId = $steps[$previousStepIndex]['department_id'];
-                        $previousApprovedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
-                            ->where('department_id', $previousDeptId)
-                            ->where('status', 'approved')
-                            ->latest('reviewed_at')
-                            ->first();
-                    }
-                }
-
-                $expectedMinutes = $returningStep['expected_processing_minutes'] ?? 30;
-                $reviewer = TransactionReviewer::create([
-                    'transaction_id' => $transaction->id,
-                    'reviewer_id' => $nextReviewerUser->id,
-                    'department_id' => $nextReviewerUser->department_id,
-                    'requested_by' => $transaction->requested_by ?? $transaction->created_by,
-                    'status' => 'pending',
-                    'received_status' => 'pending',
-                    'due_date' => $this->calculateReviewerDueDate($transaction, $expectedMinutes),
-                    'expected_processing_minutes' => $expectedMinutes,
-                    'iteration_number' => ($lastReturnedReviewer->iteration_number ?? 1) + 1,
-                    'previous_reviewer_id' => $previousApprovedReviewer ? $previousApprovedReviewer->reviewer_id : null,
-                ]);
-
-                // Set grace period for the resubmitted reviewer
-                \App\Services\GracePeriodService::setGracePeriodForReviewer($reviewer);
-
-                // Update transaction to the correct step and department
-                $transaction->update([
-                    'department_id' => $nextReviewerUser->department_id,
-                    'current_workflow_step' => $returningDepartmentStep,
-                ]);
-
-                // Send notification to the reviewer
-                NotificationHelper::notifyNewReview($transaction, $nextReviewerUser, $reviewer);
-            }
-
-            return redirect()->route('transactions.list', ['tab' => 'in_progress'])
+            return redirect()->route('transactions.list', ['tab' => 'returned'])
                 ->with('success', 'Transaction resubmitted successfully and sent back for review.');
-
         } catch (\Exception $e) {
             return redirect()->back()
                 ->with('error', 'Failed to resubmit transaction: ' . $e->getMessage());

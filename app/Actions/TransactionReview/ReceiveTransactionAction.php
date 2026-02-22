@@ -2,6 +2,7 @@
 
 namespace App\Actions\TransactionReview;
 
+use App\Models\AssignStaff;
 use App\Models\TransactionReviewer;
 use App\Models\User;
 use App\Services\ProcessingTimeService;
@@ -31,14 +32,30 @@ class ReceiveTransactionAction
         if ($receivedStatus === 'received') {
             // Determine who received it
             if ($receiveType === 'staff' && $staffId) {
-                $staff = User::find($staffId);
-                if (!$staff) {
-                    throw new \Exception('Staff member not found.');
+                if (str_starts_with($staffId, 'user_')) {
+                    $userId = (int) substr($staffId, 5);
+                    $staff = User::find($userId);
+                    if (!$staff) {
+                        throw new \Exception('Staff member not found.');
+                    }
+                    $updates['received_by'] = $staff->id;
+                    $updates['received_by_staff_id'] = null;
+                    $receiverName = $staff->name;
+                } elseif (str_starts_with($staffId, 'assigned_')) {
+                    $assignedId = (int) substr($staffId, 9);
+                    $assignedStaff = AssignStaff::find($assignedId);
+                    if (!$assignedStaff) {
+                        throw new \Exception('Assigned staff member not found.');
+                    }
+                    $updates['received_by'] = $user->id;
+                    $updates['received_by_staff_id'] = $assignedStaff->id;
+                    $receiverName = $assignedStaff->full_name;
+                } else {
+                    throw new \Exception('Invalid staff selection.');
                 }
-                $updates['received_by'] = $staff->id;
-                $receiverName = $staff->name;
             } else {
                 $updates['received_by'] = $user->id;
+                $updates['received_by_staff_id'] = null;
             }
 
             $now = system_now();

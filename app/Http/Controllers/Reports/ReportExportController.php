@@ -63,14 +63,13 @@ class ReportExportController extends Controller
 
         $reportType = $filters['report_type'] ?? 'created';
         $transactions = collect();
+        
+        // Determine if this should be treated as a head report
+        $isHeadReport = $request->has('is_head_report') || !$user->hasRole('Admin');
 
         if ($reportType === 'reviewed') {
-            // For reviewed transactions, use the report query service
-            $reportData = $this->reportQuery->getReviewedTransactions($filters);
-            
-            // Get the actual transaction models for the reviews
-            $reviewIds = collect($reportData['reviews'])->pluck('id');
-            $reviews = TransactionReviewer::with([
+            // Build query for reviewed transactions
+            $query = TransactionReviewer::with([
                 'transaction.creator',
                 'transaction.workflow.transactionType',
                 'transaction.department',
@@ -79,7 +78,105 @@ class ReportExportController extends Controller
                 'transaction.originDepartment',
                 'reviewer',
                 'department'
-            ])->whereIn('id', $reviewIds)->get();
+            ]);
+
+            // Apply role-based filtering for Head
+            if ($isHeadReport && $user->department_id) {
+                $query->where('department_id', $user->department_id);
+            }
+
+            // Apply filters
+            if (!empty($filters['transaction_type_id'])) {
+                $query->whereHas('transaction.workflow', function ($q) use ($filters) {
+                    $q->where('transaction_type_id', $filters['transaction_type_id']);
+                });
+            }
+
+            if (!empty($filters['classification'])) {
+                $query->whereHas('transaction', function ($q) use ($filters) {
+                    $q->whereHas('workflow', function ($workflowQuery) use ($filters) {
+                        $workflowQuery->where('classification', $filters['classification']);
+                    });
+                });
+            }
+
+            if (!empty($filters['origin_department_id'])) {
+                $query->whereHas('transaction', function ($q) use ($filters) {
+                    $q->where('origin_department_id', $filters['origin_department_id']);
+                });
+            }
+
+            if (!empty($filters['reviewer_department_id'])) {
+                $query->where('department_id', $filters['reviewer_department_id']);
+            }
+
+            if (!empty($filters['report_status'])) {
+                if ($filters['report_status'] === 'returned') {
+                    $query->whereIn('status', ['returned', 're_submit', 'return_to_orginator']);
+                } else {
+                    $query->where('status', $filters['report_status']);
+                }
+            }
+
+            if (!empty($filters['requested_by'])) {
+                $query->whereHas('transaction', function ($q) use ($filters) {
+                    if (strpos($filters['requested_by'], 'user_') === 0) {
+                        $userId = str_replace('user_', '', $filters['requested_by']);
+                        $q->where('created_by', $userId);
+                    } elseif (strpos($filters['requested_by'], 'staff_') === 0) {
+                        $staffId = str_replace('staff_', '', $filters['requested_by']);
+                        $q->where('requested_by_staff_id', $staffId);
+                    } else {
+                        $q->where('created_by', $filters['requested_by']);
+                    }
+                });
+            }
+
+            $this->filterService->applyDateFilters($query, $filters, 'transaction_reviewers.created_at');
+            $this->filterService->applyYearPeriodFilters($query, $filters, 'transaction_reviewers.created_at');
+
+            // Filter by process status
+            if (!empty($filters['process_status'])) {
+                $processStatus = $filters['process_status'];
+                $now = system_now();
+
+                $query->where(function ($q) use ($processStatus, $now) {
+                    if ($processStatus === 'on_time') {
+                        $q->where(function ($subQ) use ($now) {
+                            $subQ->whereIn('status', ['approved', 'returned'])
+                                ->whereNotNull('due_date')
+                                ->whereColumn('reviewed_at', '<=', 'due_date');
+                        })->orWhere(function ($subQ) use ($now) {
+                            $subQ->whereNotIn('status', ['approved', 'returned'])
+                                ->whereNotNull('due_date')
+                                ->where('due_date', '>=', $now);
+                        });
+                    } elseif ($processStatus === 'beyond_process') {
+                        $q->whereNotIn('status', ['approved', 'returned'])
+                            ->whereNotNull('due_date')
+                            ->where('due_date', '<', $now)
+                            ->where('due_date', '>=', $now->copy()->subDays(2));
+                    } elseif ($processStatus === 'overdue') {
+                        $q->where(function ($subQ) use ($now) {
+                            $subQ->whereIn('status', ['approved', 'returned'])
+                                ->whereNotNull('due_date')
+                                ->whereColumn('reviewed_at', '>', 'due_date');
+                        })->orWhere(function ($subQ) use ($now) {
+                            $subQ->whereNotIn('status', ['approved', 'returned'])
+                                ->whereNotNull('due_date')
+                                ->where('due_date', '<', $now->copy()->subDays(2));
+                        });
+                    }
+                });
+            }
+
+            $query->orderBy('transaction_reviewers.created_at', 'desc');
+
+            // Log the SQL query for debugging
+            \Log::info('Export Reviewed SQL: ' . $query->toSql());
+            \Log::info('Export Reviewed bindings: ' . json_encode($query->getBindings()));
+
+            $reviews = $query->get();
             
             // Map reviews to transactions for PDF export
             $transactions = $reviews->map(function($review) use ($filters) {
@@ -91,6 +188,7 @@ class ReportExportController extends Controller
                     $transaction->reviewed_at = $review->reviewed_at;
                     $transaction->reviewer_name = $review->reviewer?->full_name ?? 'N/A';
                     $transaction->reviewer_department = $review->department?->name ?? 'N/A';
+                    $transaction->processing_time_status = $review->processing_time_status;
                     
                     // Add offices involved
                     $officesInvolved = [];
@@ -120,13 +218,13 @@ class ReportExportController extends Controller
             ]);
 
             // Apply role-based filtering
-            if ($user->hasRole('Head') && $user->department_id) {
+            if ($isHeadReport && $user->department_id) {
                 // For Head: filter by origin department
                 $query->where('origin_department_id', $user->department_id);
             }
 
             // Apply filters using service
-            $query = $this->filterService->applyFilters($query, $filters, $user->hasRole('Head'));
+            $query = $this->filterService->applyFilters($query, $filters, $isHeadReport);
             $query->orderBy('created_at', 'desc');
 
             // Log the SQL query for debugging

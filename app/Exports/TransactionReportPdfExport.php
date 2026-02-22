@@ -237,7 +237,9 @@ class TransactionReportPdfExport
             $columns['created_at'] = ['label' => 'Created At', 'width' => '10%'];
         }
         
-        if (empty($this->filters['transaction_status']) || $this->filters['transaction_status'] === 'completed') {
+        if (isset($this->filters['report_type']) && $this->filters['report_type'] === 'reviewed') {
+            $columns['completed_at'] = ['label' => 'Reviewed At', 'width' => '10%'];
+        } else if (empty($this->filters['transaction_status']) || $this->filters['transaction_status'] === 'completed') {
             $columns['completed_at'] = ['label' => 'Completed At', 'width' => '10%'];
         }
 
@@ -366,7 +368,9 @@ class TransactionReportPdfExport
 
             case 'reviewer':
                 // Handle both transaction object and array data from reviewed transactions
-                if (isset($transaction->reviewer)) {
+                if (isset($transaction->reviewer_name)) {
+                    $content = htmlspecialchars($transaction->reviewer_name);
+                } elseif (isset($transaction->reviewer)) {
                     $content = htmlspecialchars($transaction->reviewer ?? 'N/A');
                 } elseif ($transaction->assignStaff) {
                     $content = htmlspecialchars($transaction->assignStaff->full_name);
@@ -376,18 +380,56 @@ class TransactionReportPdfExport
                 break;
 
             case 'process_status':
-                $processStatus = $this->calculateProcessStatus($transaction);
-                $content = match($processStatus) {
-                    'on_time' => 'On Time',
-                    'beyond_process' => 'Beyond Process',
-                    'overdue' => 'Overdue',
-                    default => 'N/A',
-                };
+                if (isset($transaction->review_status)) {
+                    $processStatus = $transaction->review_status;
+                    $content = match($processStatus) {
+                        'approved' => 'Approved',
+                        'returned' => 'Returned',
+                        'pending' => 'Pending',
+                        default => ucfirst(str_replace('_', ' ', $processStatus)),
+                    };
+                } else {
+                    $processStatus = $this->calculateProcessStatus($transaction);
+                    $content = match($processStatus) {
+                        'on_time' => 'On Time',
+                        'beyond_process' => 'Beyond Process',
+                        'overdue' => 'Overdue',
+                        default => 'N/A',
+                    };
+                }
                 $class = 'text-center';
                 break;
 
             case 'process_time':
-                $content = $this->calculateProcessingTime($transaction);
+                if (isset($transaction->reviewed_at) && isset($transaction->created_at)) {
+                    $startedAt = $transaction->created_at;
+                    $completedAt = $transaction->reviewed_at;
+                    
+                    if ($this->timeMethod === 'office_days') {
+                        $holidays = TimeCalculationService::getDefaultHolidays($startedAt->year);
+                        if ($completedAt->year !== $startedAt->year) {
+                            $holidays = array_merge($holidays, TimeCalculationService::getDefaultHolidays($completedAt->year));
+                        }
+
+                        $totalMinutes = TimeCalculationService::calculateMinutes(
+                            $startedAt,
+                            $completedAt,
+                            'office_days',
+                            $holidays,
+                            '08:00',
+                            '17:00'
+                        );
+
+                        $content = TimeCalculationService::formatMinutes($totalMinutes);
+                    } else {
+                        $totalHours = (int) $startedAt->diffInHours($completedAt);
+                        $days = (int) floor($totalHours / 24);
+                        $hours = $totalHours % 24;
+                        $content = $days > 0 ? "{$days}d {$hours}h" : "{$totalHours}h";
+                    }
+                } else {
+                    $content = $this->calculateProcessingTime($transaction);
+                }
                 $class = 'text-center nowrap';
                 break;
 
@@ -401,10 +443,18 @@ class TransactionReportPdfExport
                 break;
 
             case 'completed_at':
-                if ($transaction->completed_at) {
-                    $content = $transaction->completed_at->format('M d, Y H:i');
+                if (isset($this->filters['report_type']) && $this->filters['report_type'] === 'reviewed') {
+                    if (isset($transaction->reviewed_at)) {
+                        $content = $transaction->reviewed_at->format('M d, Y H:i');
+                    } else {
+                        $content = 'N/A';
+                    }
                 } else {
-                    $content = 'N/A';
+                    if ($transaction->completed_at) {
+                        $content = $transaction->completed_at->format('M d, Y H:i');
+                    } else {
+                        $content = 'N/A';
+                    }
                 }
                 $class = 'nowrap';
                 break;
@@ -450,6 +500,10 @@ class TransactionReportPdfExport
      */
     protected function calculateProcessStatus($transaction): ?string
     {
+        if (isset($transaction->processing_time_status)) {
+            return $transaction->processing_time_status;
+        }
+
         if (!$transaction || !$transaction->due_date) {
             return null;
         }

@@ -59,8 +59,10 @@ class TransactionReviewerController extends Controller
         $filters = ReviewFiltersDTO::fromRequest($request->all());
         $sorting = SortingOptionsDTO::fromRequest($request->all());
 
-        // Pending reviews
+        // Pending reviews — exclude resubmissions (iteration > 1 or returned from a step)
+        // so they appear only in the Resubmission tab, not here.
         $pendingQuery = $this->pendingReviewsQuery->get($user, $filters->toArray());
+        $pendingQuery->where('iteration_number', 1)->whereNull('return_source');
         $this->sortingQuery->apply($pendingQuery, $sorting->sortBy, $sorting->sortOrder);
         $pendingReviews = $pendingQuery->paginate(20)->appends($request->except('page'));
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($pendingReviews, $user);
@@ -84,17 +86,16 @@ class TransactionReviewerController extends Controller
         );
 
         // Resubmission reviews - includes:
-        // 1. Pending reviews with iteration > 1 (already resubmitted)
-        // 2. Pending reviews returned from next step
+        // 1. Pending reviews with iteration > 1 (resubmitted after return to origin)
+        // 2. Pending reviews returned from any later step (return_source IS NOT NULL)
         // 3. Reviews that current user returned (re_submit status) - to track what they sent back
         // BUT exclude transactions where the user is the creator
-        // AND only show if received (not pending receive)
+        // NOTE: No received_status filter — show resubmissions regardless of receive state
         $resubmissionQueryPending = $this->pendingReviewsQuery->get($user, $filters->toArray())
             ->where(function($q) {
                 $q->where('iteration_number', '>', 1)
-                  ->orWhere('return_source', 'from_next_step');
+                  ->orWhereNotNull('return_source'); // catches from_later_step, from_next_step, etc.
             })
-            ->where('received_status', 'received') // Only show resubmissions that have been received
             ->whereHas('transaction', function($q) use ($user) {
                 $q->where('created_by', '!=', $user->id); // Exclude if user is creator
             });
@@ -153,36 +154,8 @@ class TransactionReviewerController extends Controller
                 $pending = $reviewers->where('status', 'pending')->first();
                 return $pending ?: $reviewers->first();
             })
-            ->values(); // Reset keys
-
-        // Apply sorting
-        $sortBy = $sorting->sortBy ?? 'created_at';
-        $sortOrder = $sorting->sortOrder ?? 'desc';
-        $allResubmissions = $allResubmissions->sortBy($sortBy, SORT_REGULAR, $sortOrder === 'desc')->values();
-
-        // Manually paginate
-        $currentPageResubmission = LengthAwarePaginator::resolveCurrentPage();
-        $perPageResubmission = 20;
-        $currentPageItemsResubmission = $allResubmissions->slice(($currentPageResubmission - 1) * $perPageResubmission, $perPageResubmission)->values();
-        $resubmissionReviews = new LengthAwarePaginator(
-            $currentPageItemsResubmission,
-            $allResubmissions->count(),
-            $perPageResubmission,
-            $currentPageResubmission,
-            ['path' => $request->url(), 'query' => $request->except('page')]
-        );
-
-        $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($resubmissionReviews, $user);
-
-        // Returned reviews shows two types of records for the current user:
-        // 1. Records where THIS USER returned the transaction (their record has 'returned'/'re_submit'
-        //    status) AND the transaction is still actively in a returned_to_* state.
-        // 2. Records where the transaction was returned BACK TO THIS USER from a later step
-        //    (their record is 'pending' with a non-null return_source indicating origin).
-        //    These appear in both the Pending tab AND the Returned tab so the user can clearly
-        //    see WHY the transaction is pending (it was returned to them).
-        // The transaction's current_state will no longer be 'returned_to_%' once resubmitted,
-        // so stale records from previous revision cycles are automatically excluded.
+            ->values(); // reset keys
+            
         $returnedQueryBase = TransactionReviewer::with([
             'transaction.workflow',
             'transaction.creator',
@@ -248,12 +221,13 @@ class TransactionReviewerController extends Controller
                 $q->where('workflow_id', 'like', '%' . $filters->workflowId . '%');
             });
         }
-
-        // Get all returned reviews and keep only latest per transaction
         $allReturnedReviews = $returnedQueryBase->get()
+            ->merge($allResubmissions)
+            ->unique('id')
             ->groupBy('transaction_id')
             ->map(function($reviewers) {
-                return $reviewers->sortByDesc('reviewed_at')->first();
+                $pending = $reviewers->where('status', 'pending')->first();
+                return $pending ?: $reviewers->sortByDesc('reviewed_at')->first();
             })
             ->values();
 
@@ -313,7 +287,6 @@ class TransactionReviewerController extends Controller
         );
 
         $stats = $statsDTO->toArray();
-        $stats['resubmission'] = $resubmissionReviews->total();
         $stats['returned'] = $returnedReviews->total();
 
         // Get default grace period from cache (used for UI thresholds)
@@ -323,7 +296,6 @@ class TransactionReviewerController extends Controller
             'pendingReviews',
             'reviewedByMe',
             'allReviews',
-            'resubmissionReviews',
             'returnedReviews',
             'stats',
             'tab',
@@ -436,6 +408,13 @@ class TransactionReviewerController extends Controller
             $successMessage = $result['is_last_step']
                 ? 'Transaction approved and completed. Awaiting confirmation from origin department.'
                 : 'Transaction approved and forwarded to the next department.';
+
+            // If the approver is the transaction creator (resubmitting after return to origin),
+            // redirect them to their transactions list with the in-progress tab.
+            if ($reviewer->transaction->created_by === $user->id) {
+                return redirect()->route('transactions.list', ['tab' => 'in_progress'])
+                    ->with('success', 'Transaction resubmitted successfully and sent back for review.');
+            }
 
             return redirect()->route('transactions.reviews.index')
                 ->with('success', $successMessage);
