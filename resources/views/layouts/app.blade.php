@@ -83,35 +83,57 @@
                     </div> --}}
 
                     <!-- Notification bell -->
-                    <div class="relative">
+                    <div class="relative" id="notification-container">
                         <button id="notification-bell"
-                            class="notification-bell-btn relative inline-flex items-center justify-center p-2 rounded-full transition-colors">
+                            class="notification-bell-btn relative inline-flex items-center justify-center p-2 rounded-full transition-colors"
+                            aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
                             <div class="relative">
                                 <i data-lucide="bell" class="notification-bell-icon w-6 h-6"></i>
                                 <span id="notification-badge"
-                                    class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full"></span>
+                                    class="hidden absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-xs font-bold leading-none text-white bg-red-600 rounded-full"></span>
                             </div>
                         </button>
 
                         <!-- Notification Dropdown -->
                         <div id="notification-dropdown"
-                            class="hidden absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto bg-white text-gray-900 rounded-lg shadow-xl z-100 notification-dropdown">
-                            <div class="p-4 bg-gray-50 notification-dropdown-header">
-                                <h3 class="font-bold text-lg" style="color: #27548A;">Notifications</h3>
-                                <p class="text-sm text-gray-600">Recent updates</p>
+                            class="hidden absolute right-0 mt-3 w-96 bg-white text-gray-900 rounded-xl shadow-2xl notification-dropdown overflow-hidden"
+                            style="z-index: 200;">
+
+                            <!-- Header -->
+                            <div class="px-4 py-3 notification-dropdown-header flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-base" style="color: #27548A;">Notifications</h3>
+                                    <p class="text-xs text-gray-500" id="notification-subtitle">Recent updates</p>
+                                </div>
+                                <button id="mark-all-read"
+                                    class="text-xs px-3 py-1.5 font-medium rounded-md transition-colors notification-mark-read-btn whitespace-nowrap">
+                                    Mark all read
+                                </button>
                             </div>
 
-                            <div id="notification-list" class="divide-y notification-dropdown-list">
-                                <div class="p-4 text-center text-sm text-gray-500">
-                                    Loading notifications...
+                            <!-- Filter Tabs -->
+                            <div class="flex border-b border-gray-100 px-4 gap-5">
+                                <button class="notification-tab active-tab py-2 text-sm font-medium transition-colors" data-tab="all">
+                                    All
+                                </button>
+                                <button class="notification-tab py-2 text-sm font-medium transition-colors text-gray-400" data-tab="unread">
+                                    Unread
+                                    <span id="unread-tab-badge"
+                                        class="hidden ml-1 text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-semibold"></span>
+                                </button>
+                            </div>
+
+                            <!-- Notification List -->
+                            <div id="notification-list" class="overflow-y-auto max-h-80 notification-dropdown-list divide-y divide-gray-50">
+                                <div class="py-8 text-center text-sm text-gray-400">
+                                    <i data-lucide="loader-circle" class="w-6 h-6 mx-auto mb-2 animate-spin"></i>
+                                    Loading...
                                 </div>
                             </div>
 
-                            <div class="p-3 bg-gray-50 text-center notification-dropdown-footer">
-                                <button id="mark-all-read"
-                                    class="px-4 py-2 text-sm font-medium rounded transition-colors notification-mark-read-btn">
-                                    Mark all as read
-                                </button>
+                            <!-- Footer -->
+                            <div class="px-4 py-2.5 notification-dropdown-footer text-center">
+                                <span class="text-xs text-gray-400" id="notification-footer-info">Showing recent notifications</span>
                             </div>
                         </div>
                     </div>
@@ -203,6 +225,9 @@
             notificationsMarkAllRead: '{{ route('notifications.mark-all-read') }}',
             messagesRecent: '{{ route('messages.recent') }}',
             messagesCount: '{{ route('messages.count') }}'
+        };
+        window.userConfig = {
+            isAdmin: {{ auth()->check() && auth()->user()->isAdmin() ? 'true' : 'false' }},
         };
     </script>
 

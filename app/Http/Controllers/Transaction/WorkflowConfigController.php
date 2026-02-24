@@ -110,6 +110,8 @@ class WorkflowConfigController extends Controller
                 'skippable_steps' => $request->input('skippable_steps', []),
                 'skip_conditions' => $request->input('skip_conditions', []),
                 'allow_return_to_originator' => $request->input('allow_return_to_originator', true),
+                'allow_return_to_previous' => $request->input('allow_return_to_previous', true),
+                'allow_return_to_any_previous' => $request->input('allow_return_to_any_previous', false),
                 'allow_return_to_specific_step' => $request->input('allow_return_to_specific_step', true),
                 'status' => true,
             ]);
@@ -246,6 +248,10 @@ class WorkflowConfigController extends Controller
                 'workflow_config' => $config,
                 'origin_departments' => $originDepartments,
                 'required_documents' => array_values(array_filter(array_map('intval', $request->input('required_documents', [])))),
+                'allow_return_to_originator' => $request->input('allow_return_to_originator', true),
+                'allow_return_to_previous' => $request->input('allow_return_to_previous', true),
+                'allow_return_to_any_previous' => $request->input('allow_return_to_any_previous', false),
+                'allow_return_to_specific_step' => $request->input('allow_return_to_specific_step', true),
             ]);
 
             // Update workflow steps in relational table

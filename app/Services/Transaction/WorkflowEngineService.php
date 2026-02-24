@@ -208,27 +208,10 @@ class WorkflowEngineService
      */
     protected function resolveReturnToOriginNextState(Transaction $transaction): string
     {
-        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
-        $originDeptId = $transaction->origin_department_id;
-
-        // Detect whether the origin department is the first workflow step.
-        $isOriginFirstStep = !empty($steps) && ($steps[0]['department_id'] == $originDeptId);
-
-        if ($isOriginFirstStep) {
-            if (count($steps) > 1) {
-                // Origin == step 1 and the origin reviewer has already approved.
-                // Move forward to step 2 to avoid re-creating a step-1 reviewer (loop).
-                $nextDeptName = $this->sanitizeDepartmentName($steps[1]['department_name']);
-                return "pending_{$nextDeptName}_review";
-            }
-
-            // Only one workflow step (origin = step 1 = only step) → complete.
-            return 'completed';
-        }
-
-        // Origin is outside or at a non-first step of the workflow.
-        // Find the reviewer who did return_to_originator — the transaction should route back
-        // to that department (the one that initiated the return to origin).
+        // Always route back to the department that initiated the return_to_originator,
+        // regardless of where origin sits in the workflow steps.
+        // (A reviewer at step 3 returning to origin must receive the resubmission,
+        //  not the step-2 reviewer who was already approved.)
         $returnerReviewer = $transaction->reviewers()
             ->where('return_type', 'return_to_originator')
             ->where('status', 'returned')
@@ -238,6 +221,22 @@ class WorkflowEngineService
         if ($returnerReviewer && $returnerReviewer->department) {
             $returnerDeptName = $this->sanitizeDepartmentName($returnerReviewer->department->name);
             return "pending_{$returnerDeptName}_review";
+        }
+
+        // Fallback: no returner found — if origin is the first workflow step, advance
+        // to step 2 to avoid re-creating a step-1 reviewer loop; otherwise restart.
+        $steps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
+        $originDeptId = $transaction->origin_department_id;
+        $isOriginFirstStep = !empty($steps) && ($steps[0]['department_id'] == $originDeptId);
+
+        if ($isOriginFirstStep) {
+            if (count($steps) > 1) {
+                $nextDeptName = $this->sanitizeDepartmentName($steps[1]['department_name']);
+                return "pending_{$nextDeptName}_review";
+            }
+
+            // Only one workflow step → complete.
+            return 'completed';
         }
 
         // Ultimate fallback: restart at step 1.

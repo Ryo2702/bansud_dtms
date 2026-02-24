@@ -128,8 +128,8 @@ class ResubmitTransactionAction
                 'iteration_number' => $targetReviewer->iteration_number + 1,
                 'revision_number' => $transaction->revision_number,
                 'selection_type' => $targetReviewer->selection_type ?? 'specific',
-                'previous_reviewer_id' => $user->id,
-                'return_source' => 'from_originator',
+                'previous_reviewer_id' => $reviewer->reviewer_id, // Who resubmitted it
+                'return_source' => 'from_originator', // We'll keep it as from_originator for resubmissions
             ]);
             
             // Set grace period for auto-receive

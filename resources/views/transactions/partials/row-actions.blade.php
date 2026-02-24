@@ -19,27 +19,7 @@
         }
     }
 
-    $isNotReceivedByOrigin = $transaction->receiving_status === 'pending' && $transaction->transaction_status === 'completed';
-
     $currentReviewer = $transaction->currentReviewer;
-    $isNotReceivedByReviewer = $currentReviewer &&
-                               $currentReviewer->received_status === 'pending' &&
-                               $transaction->transaction_status === 'in_progress';
-
-    $isOverdueAndReceived = $isBeyondProcessing && (!$currentReviewer || $currentReviewer->received_status === 'received');
-
-    $showReminder = $isNotReceivedByOrigin || $isNotReceivedByReviewer || $isBeyondProcessing;
-
-    $reminderType = false;
-    $showOverdue = false;
-    if ($isNotReceivedByOrigin) {
-        $reminderType = 'origin';
-    } elseif ($isNotReceivedByReviewer) {
-        $reminderType = 'reviewer';
-    } elseif ($isOverdueAndReceived) {
-        $reminderType = false;
-        $showOverdue = true;
-    }
 @endphp
 
 <div class="flex items-center gap-2">
@@ -148,11 +128,11 @@
         @endif
     @endif
 
-    {{-- Reminder button - Available for both admins and users --}}
-    @if ($transaction->transaction_status !== 'cancelled' && $showReminder)
+    {{-- Reminder button - only shown when transaction is overdue --}}
+    @if ($transaction->transaction_status !== 'cancelled' && $isBeyondProcessing)
         <button type="button"
-                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}', {{ $showOverdue ? 'true' : 'false' }}, {{ $reminderType ? "'" . $reminderType . "'" : 'false' }})"
-                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white {{ $showOverdue ? 'bg-red-600 hover:bg-red-700' : 'bg-yellow-600 hover:bg-yellow-700' }} rounded-lg transition-colors"
+                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
                 title="Send Reminder">
             <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
             Reminder

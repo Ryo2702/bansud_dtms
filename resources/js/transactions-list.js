@@ -147,7 +147,7 @@ window.openReviewModal = function(transactionId, transactionCode) {
 /**
  * Open reminder modal
  */
-window.openReminderModal = function(transactionId, transactionCode, isOverdueAndReceived, isNotReceived) {
+window.openReminderModal = function(transactionId, transactionCode) {
     // Check if modal elements exist
     const modalCodeElement = document.getElementById('reminderModalTransactionCode');
     const reasonsElement = document.getElementById('reminderReasons');
@@ -161,34 +161,8 @@ window.openReminderModal = function(transactionId, transactionCode, isOverdueAnd
 
     modalCodeElement.textContent = transactionCode;
 
-    let reasonsHtml = '<div class="space-y-2">';
-
-    if (isNotReceived === 'reviewer') {
-        reasonsHtml += `
-            <div class="flex items-start gap-2 p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                <i data-lucide="inbox" class="w-5 h-5 text-orange-600 mt-0.5 flex-shrink-0"></i>
-                <div>
-                    <p class="text-sm font-semibold text-orange-900">Not Received by Reviewer</p>
-                    <p class="text-xs text-orange-700 mt-1">Reminder will be sent to the current reviewer to check and confirm if they have received this transaction.</p>
-                </div>
-            </div>
-        `;
-    }
-
-    if (isNotReceived === 'origin') {
-        reasonsHtml += `
-            <div class="flex items-start gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <i data-lucide="package-x" class="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0"></i>
-                <div>
-                    <p class="text-sm font-semibold text-yellow-900">Not Yet Received by Origin</p>
-                    <p class="text-xs text-yellow-700 mt-1">The transaction has been completed but not yet confirmed as received by the origin department.</p>
-                </div>
-            </div>
-        `;
-    }
-
-    if (isOverdueAndReceived) {
-        reasonsHtml += `
+    reasonsElement.innerHTML = `
+        <div class="space-y-2">
             <div class="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
                 <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"></i>
                 <div>
@@ -196,11 +170,8 @@ window.openReminderModal = function(transactionId, transactionCode, isOverdueAnd
                     <p class="text-xs text-red-700 mt-1">This transaction has exceeded its due date and requires immediate attention.</p>
                 </div>
             </div>
-        `;
-    }
-
-    reasonsHtml += '</div>';
-    reasonsElement.innerHTML = reasonsHtml;
+        </div>
+    `;
 
     reminderModal.showModal();
 

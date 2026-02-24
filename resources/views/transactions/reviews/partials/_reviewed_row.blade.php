@@ -50,10 +50,17 @@
         @include('transactions.reviews.partials._receiving_status', ['review' => $review])
     </td>
     <td class="px-4 py-3">
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
-            <i data-lucide="check" class="w-3 h-3 mr-1"></i>
-            Approved
-        </span>
+        @if($review->approve_type === 'resubmit')
+            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">
+                <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
+                Resubmitted
+            </span>
+        @else
+            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+                <i data-lucide="check" class="w-3 h-3 mr-1"></i>
+                Approved
+            </span>
+        @endif
     </td>
     <td class="px-4 py-3">
         <a href="{{ route('transactions.reviews.review', $review) }}"

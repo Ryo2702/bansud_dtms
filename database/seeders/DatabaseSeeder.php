@@ -58,6 +58,13 @@ class DatabaseSeeder extends Seeder
         
         // $this->call(AssignStaffSeeder::class);
         $this->call(TransactionSeeder::class);
-        $this->call(TransactionReviewerSeeder::class);
+        // TransactionReviewerSeeder is intentionally NOT called here.
+        // TransactionSeeder already creates the correct, contextual reviewers
+        // for every transaction type it seeds. Running TransactionReviewerSeeder
+        // on top causes: duplicate reviewers, wrong department assignments, and
+        // state corruption on returned/cancelled transactions.
+        // Use TransactionReviewerSeeder standalone only when transactions already
+        // exist in the DB and you explicitly want to add extra reviewer records.
+        // $this->call(TransactionReviewerSeeder::class);
     }
 }

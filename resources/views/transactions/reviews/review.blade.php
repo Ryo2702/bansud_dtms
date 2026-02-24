@@ -1,6 +1,9 @@
+@php
+    $isResubmission = in_array($reviewer->return_source ?? '', ['from_later_step', 'from_next_step']);
+@endphp
 @extends('layouts.app')
 
-@section('title', 'Review Transaction')
+@section('title', $isResubmission ? 'Resubmit Transaction' : 'Review Transaction')
 
 @section('content')
     <x-container>
@@ -9,11 +12,11 @@
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
                 <a href="{{ route('transactions.reviews.index') }}" class="hover:text-primary">My Reviews</a>
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                <span>Review Transaction</span>
+                <span>{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}</span>
             </div>
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
-                    <h1 class="text-3xl font-bold">Review Transaction</h1>
+                    <h1 class="text-3xl font-bold">{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}</h1>
                     <p class="text-gray-600 mt-1">{{ $reviewer->transaction->transaction_code }}</p>
                 </div>
                 <div class="flex gap-2">

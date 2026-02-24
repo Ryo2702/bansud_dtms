@@ -152,6 +152,16 @@
                                                             <i data-lucide="corner-up-left" class="w-3 h-3"></i>
                                                         </span>
                                                     @endif
+                                                    @if ($workflow->allow_return_to_previous)
+                                                        <span class="inline-flex items-center p-1 bg-gray-100 text-gray-600 rounded" title="Return to previous step enabled">
+                                                            <i data-lucide="arrow-left" class="w-3 h-3"></i>
+                                                        </span>
+                                                    @endif
+                                                    @if ($workflow->allow_return_to_any_previous)
+                                                        <span class="inline-flex items-center p-1 bg-gray-100 text-gray-600 rounded" title="Return to any previous step enabled">
+                                                            <i data-lucide="corner-up-left" class="w-3 h-3"></i>
+                                                        </span>
+                                                    @endif
                                                     @if ($workflow->allow_return_to_specific_step)
                                                         <span class="inline-flex items-center p-1 bg-gray-100 text-gray-600 rounded" title="Return to specific step enabled">
                                                             <i data-lucide="git-branch" class="w-3 h-3"></i>

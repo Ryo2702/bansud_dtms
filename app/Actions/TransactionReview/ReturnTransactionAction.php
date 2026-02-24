@@ -176,8 +176,7 @@ class ReturnTransactionAction
 
         $originDepartmentId = $transaction->origin_department_id ?? $firstStep['department_id'];
         $originDepartment = \App\Models\Department::find($originDepartmentId);
-        $sanitizedName = $this->sanitizeDepartmentName($originDepartment->name);
-        $targetState = "returned_to_{$sanitizedName}";
+        $targetState = "returned_to_origin";
         
         // Update transaction to first step with new revision number
         $transaction->update([
@@ -350,11 +349,6 @@ class ReturnTransactionAction
             return 'previous';
         }
 
-        // Check if returning to first step (origin)
-        if ($targetStepNumber === 1) {
-            return 'origin';
-        }
-
         // Otherwise, it's a specific step
         return 'specific';
     }
@@ -379,11 +373,6 @@ class ReturnTransactionAction
         // Check if returning to previous step
         if ($targetStepNumber === $currentStep - 1) {
             return 'return_to_previous';
-        }
-
-        // Check if returning to first step (origin)
-        if ($targetStepNumber === 1) {
-            return 'return_to_originator';
         }
 
         // Otherwise, it's a specific step

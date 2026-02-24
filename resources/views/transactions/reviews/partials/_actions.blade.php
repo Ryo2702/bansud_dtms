@@ -33,11 +33,14 @@
     @elseif($review->status === 'pending' && $review->received_status === 'received')
         {{-- Show review button for received transactions (hidden for admin) --}}
         @if(!auth()->user()->isAdmin())
+            @php
+                $isResubmission = in_array($review->return_source ?? '', ['from_later_step', 'from_next_step']);
+            @endphp
             <a href="{{ route('transactions.reviews.review', $review) }}"
                 class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
-                title="Review Transaction">
-                <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
-                Review
+                title="{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}">
+                <i data-lucide="{{ $isResubmission ? 'rotate-ccw' : 'clipboard-check' }}" class="w-4 h-4 mr-1"></i>
+                {{ $isResubmission ? 'Resubmit' : 'Review' }}
             </a>
         @else
             <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-gray-500 bg-gray-100 rounded">

@@ -20,13 +20,15 @@ Location: `app/Services/TimeCalculationService.php`
 
 Type: Date-Time Interval Calculation with Business Rules
 
-What it does: 
+What it does:
 This algorithm calculates how much time has passed, but it's smart enough to skip:
+
 - Weekends (Saturday/Sunday)
 - Public holidays
 - Non-business hours (anything outside 08:00-17:00)
 
 Key features:
+
 - Goes through each day one by one
 - Adjusts time to fit within business hours
 - Skips holidays by checking a list
@@ -35,6 +37,7 @@ Key features:
 Time Complexity: O(n) where n = number of days in the date range
 
 How it's implemented:
+
 ```php
 protected static function calculateBusinessMinutes(
     Carbon $startTime,
@@ -46,6 +49,7 @@ protected static function calculateBusinessMinutes(
 ```
 
 Where it's used:
+
 - Tracking how long each review takes
 - Making sure deadlines are met
 - Calculating when documents are due
@@ -59,13 +63,10 @@ Location: `app/Services/ProcessingTimeService.php`
 Type: State-based Time Tracking with Pause/Resume
 
 What it does:
-ThiStart: Records when someone begins working
-2. Accumulate: Adds up the time spent (skipping non-working hours)
-3. Pause: Saves where they left off, doesn't count pause time
-4. Resume: Starts counting again, remembers previous time
-5. Calculate Effective Time: Total time worked minus time paused
+ThiStart: Records when someone begins working 2. Accumulate: Adds up the time spent (skipping non-working hours) 3. Pause: Saves where they left off, doesn't count pause time 4. Resume: Starts counting again, remembers previous time 5. Calculate Effective Time: Total time worked minus time paused
 
 Key features:
+
 - Tracks each work session separately
 - Skips weekends and holidays
 - Keeps a history of all pauses
@@ -73,11 +74,13 @@ Key features:
 
 The formula
 **Formula**:
+
 ```
 effective_time = accumulated_time - total_paused_time - non_working_time
 ```
 
 How it tracks state:
+
 - `started_processing_at`: When the current work session began
 - `original_started_processing_at`: When they first started (never changes)
 - `accumulated_processing_minutes`: Total of all work sessions
@@ -95,6 +98,7 @@ Location: `app/Queries/TransactionReview/ReviewSortingQuery.php`
 Type: Database Query Optimization
 
 WhID numbers, workflow types, transaction codes
+
 - Urgency level (custom priority: highly urgent → urgent → normal)
 - Due dates, status, whether it's been received
 - When it was reviewed, which iteration it's on
@@ -102,8 +106,9 @@ WhID numbers, workflow types, transaction codes
 
 Special case - How urgency sorting works
 **Special Implementation - Urgency Sorting**:
-```php
-$query->orderByRaw("FIELD(t_sort.level_of_urgency, 'highly_urgent', 'urgent', 'normal') " 
+
+````php
+$query->orderByRaw("FIELD(t_sort.level_of_urgency, 'highly_urgent', 'urgent', 'normal') "
     . ($sortOrder === 'asc' ? 'DESC' : 'ASC'))
 This uses MySQL's FIELD() function to sort by custom priority order.
 
@@ -125,7 +130,7 @@ Example
 ```php
 Transaction::onTime()->orderByProcessingMetrics('desc')->get();
 // Uses index: overall_processing_status + total_processing_minutes
-Performance impact: 
+Performance impact:
 - Queries run about 70% faster with 100,000+ records
 - Full details in `docs/PROCESSING_METRICS_INDEX_UPDATE.md`
 
@@ -137,31 +142,35 @@ Performance impact:
 
 Location
 #### 3.1 Urgent Transaction Priority Queue
-**Location**: 
+**Location**:
 - Backend: `app/Http/Controllers/Transaction/TransactionReviewerController.php::urgentQueue()`
 Type: Priority Queue with Auto-Refresh
 
 How it decides what's urgenty Queue with Auto-Refresh
 
 **Urgency Detection Logic**:
-```
+````
+
 Transaction is URGENT if:
-  (remaining_minutes ≤ 0) OR (percent_used ≥ 80%)
+(remaining_minutes ≤ 0) OR (percent_used ≥ 80%)
 
 Where:
-  elapsed_time = current_time - started_processing_at
-  remaining_time = expected_processing_minutes - elapsed_time
-  percent_used = (elapsed_time / expected_processing_minutes) × 100
+elapsed_time = current_time - started_processing_at
+remaining_time = expected_processing_minutes - elapsed_time
+percent_used = (elapsed_time / expected_processing_minutes) × 100
 How it sorts urgent items:
+
 - Most overdue items come first
 - Then by highest percentage of time used
 
 Auto-refresh features:
+
 - Checks the server every 30 seconds for new urgent items
 - Also checks when you switch back to the browser tab
 - Shows a modal that you can't dismiss until you handle the urgent items
 
 What it looks like:
+
 - Modal window that locks the screen
 - Calculates urgency in real-time
 - Shows red progress bars when over 80% of time is used
@@ -176,15 +185,13 @@ Location: `app/Services/Transaction/WorkflowEngineService.php`
 
 Type: Finite State Machine (FSM)
 
-TheStates: Where the document is (pending review, approved, rejected, returned, etc.)
-2. Actions: What people can do (approve, reject, return, resubmit)
-3. Transitions: Rules for moving from one state to another
+TheStates: Where the document is (pending review, approved, rejected, returned, etc.) 2. Actions: What people can do (approve, reject, return, resubmit) 3. Transitions: Rules for moving from one state to another
 
-How it validates actionsrove`, `reject`, `return_to_previous`, `resubmit`
-3. **Transitions**: State × Action → Next State mapping
+How it validates actionsrove`, `reject`, `return_to_previous`, `resubmit` 3. **Transitions**: State × Action → Next State mapping
 
 **Validation Logic**:
-```php
+
+````php
 if (!isset($transitions[$currentState][$action])) {
     throw new Exception("Invalid action for current state");
 }
@@ -485,16 +492,18 @@ Location: `transaction_reviewers.pause_history` (JSON column in database)
 
 What it looks like
 });
-```
+````
 
 ---
 
 ### 13. **Data Structures**
 
 #### 13.1 Pause History (Array of Objects)
+
 **Location**: `transaction_reviewers.pause_history` (JSON column)
 
 What you can do with it:
+
 - Add a new entry when work is paused
 - Update the last entry when work resumes
 - Add up all the pause times to get the total
@@ -508,6 +517,7 @@ Location: `transactions.workflow_snapshot` (JSON column in database)
 What it looks like
 
 **Operations**:
+
 - Append on pause
 - Update last entry on resume
 - Sum for total pause time
@@ -515,9 +525,11 @@ What it looks like
 ---
 
 #### 13.2 Workflow Snapshot (Nested JSON)
+
 **Location**: `transactions.workflow_snapshot` (JSON column)
 
 **Structure**:
+
 ```json
 Why this exists: It saves a copy of the workflow setup when a transaction is created, so changes to the workflow later won't affect transactions already in progress.
 
@@ -588,9 +600,9 @@ The architecture shows thoughtful planning in how different parts work together,
 
 ---
 
-Document created: February 15, 2026  
-Project: DTMS-V2 (Document Tracking Management System)  
-Framework: Laravel 12 with Tailwind CSS v4  
+Document created: February 15, 2026
+Project: DTMS-V2 (Document Tracking Management System)
+Framework: Laravel 12 with Tailwind CSS v4
 Analysis method: Code review and documentation examinations hour calculations
 - **Sorting/Searching**: Multi-field composite sorting with custom prioritization
 - **State Machines**: Workflow transition management
@@ -602,6 +614,7 @@ The architecture demonstrates strong use of design patterns, separation of conce
 
 ---
 
-**Document Generated**: February 15, 2026  
-**Project**: DTMS-V2 (Document Tracking Management System)  
+**Document Generated**: February 15, 2026
+**Project**: DTMS-V3 (Document Tracking Management System)
 **Framework**: Laravel 12 + Tailwind CSS v4
+```

@@ -34,7 +34,20 @@ class ReviewedByMeQuery
             $query->forReviewer($user->id);
         }
 
-        $query->where('status', 'approved');
+        $query->where('status', 'approved')
+            ->whereHas('transaction', function($q) {
+                // Exclude transactions currently in returned-to-previous-step state.
+                // Those belong to the "Returned" tab, not "Reviewed".
+                $q->where(function($q2) {
+                    $q2->whereNull('current_state')
+                       ->orWhere('current_state', 'not like', 'returned_to_%')
+                       ->orWhere('current_state', 'returned_to_origin')
+                       ->orWhereHas('reviewers', function($inner) {
+                           $inner->where('status', 'pending')
+                                 ->where('selection_type', 'origin');
+                       });
+                });
+            });
 
         $this->applyFilters($query, $filters);
 

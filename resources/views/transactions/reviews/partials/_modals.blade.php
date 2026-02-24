@@ -56,11 +56,14 @@
 
 @endif
 
+@php
+    $isResubmission = isset($reviewer) && in_array($reviewer->return_source ?? '', ['from_later_step', 'from_next_step']);
+@endphp
 {{-- Approve Confirmation Modal — always rendered so the review actions JS can find it --}}
-<x-modal id="approveConfirmModal" title="Confirm Approval" size="md">
+<x-modal id="approveConfirmModal" title="{{ $isResubmission ? 'Confirm Resubmission' : 'Confirm Approval' }}" size="md">
     <div class="space-y-4">
         <div class="flex items-center gap-3 p-4 bg-green-50 rounded-lg border border-green-200">
-            <i data-lucide="check-circle" class="w-8 h-8 text-green-600"></i>
+            <i data-lucide="{{ $isResubmission ? 'rotate-ccw' : 'check-circle' }}" class="w-8 h-8 text-green-600"></i>
             <div class="flex-1">
                 <p class="font-semibold text-green-900">Confirm Your Decision</p>
                 <p class="text-sm text-green-700">Action: <span id="approveConfirmActionType" class="font-bold"></span></p>

@@ -76,6 +76,8 @@ return new class extends Migration
                 'certify',
                 'return_revision',
                 'resubmit',
+                'return_to_previous',
+                'return_to_any_previous',
             ])->nullable();
 
             $table->text('remarks')->nullable();
@@ -100,9 +102,7 @@ return new class extends Migration
             $table->integer('accumulated_processing_minutes')->default(0); // Time spent before any returns
             $table->boolean('has_been_returned')->default(false); // Track if this step was returned
             $table->enum('return_source', [
-                        'from_next_step',         // Returned from the next step after skip
-                        'from_later_step',        // Returned from a later step (not immediate next)
-                        'from_originator',        // Returned from originating department
+                       'from_originator',        // Returned from originating department
                         'from_completed_workflow' // NEW: Returned after workflow completion
             ])->nullable();
 
@@ -113,6 +113,7 @@ return new class extends Migration
             $table->enum('return_type', [
                 'return_to_previous',      // Return to immediate previous step
                 'return_to_specific_step', // Return to any previous step
+                'return_to_any_previous',  // Return to any previous step
                 'return_to_originator',     // Return to originating department
                 'return_to_skipped_step'     // Return to a step that was previously skipped
             ])->nullable();

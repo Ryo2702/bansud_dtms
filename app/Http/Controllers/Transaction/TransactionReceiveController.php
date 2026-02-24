@@ -183,7 +183,7 @@ class TransactionReceiveController extends Controller
         // Verify the status is re_submit or returned (awaiting resubmission)
         // If status is pending but it's a resubmission (revision > 1), allow if receiving not yet confirmed
         if ($reviewer->status === 'pending') {
-             if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1) {
+             if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1 && empty($reviewer->return_source)) {
                  return back()->with('error', 'This transaction is not in resubmission status.');
              }
              // For pending resubmissions, we allow this action as a way to confirm receipt
@@ -191,7 +191,7 @@ class TransactionReceiveController extends Controller
             return back()->with('error', 'This transaction is not in resubmission status.');
         }
         
-        if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1 && !in_array($reviewer->status, ['returned', 're_submit'])) {
+        if ($reviewer->revision_number <= 1 && $reviewer->iteration_number <= 1 && empty($reviewer->return_source) && !in_array($reviewer->status, ['returned', 're_submit'])) {
             return back()->with('error', 'This action is only available for resubmissions.');
         }
 

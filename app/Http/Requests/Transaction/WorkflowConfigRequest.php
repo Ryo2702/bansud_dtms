@@ -58,6 +58,8 @@ class WorkflowConfigRequest extends FormRequest
 
             // Return options
             'allow_return_to_originator' => 'nullable|boolean',
+            'allow_return_to_previous' => 'nullable|boolean',
+            'allow_return_to_any_previous' => 'nullable|boolean',
             'allow_return_to_specific_step' => 'nullable|boolean',
             'allow_return_to_skipped_step' => 'nullable|boolean',
             'max_return_count' => 'nullable|integer|min:0',
@@ -96,6 +98,8 @@ class WorkflowConfigRequest extends FormRequest
             'excluded_dates.*.date' => 'Each excluded date must be a valid date.',
 
             'allow_return_to_originator.boolean' => 'Allow return to originator must be true or false.',
+            'allow_return_to_previous.boolean' => 'Allow return to previous must be true or false.',
+            'allow_return_to_any_previous.boolean' => 'Allow return to any previous must be true or false.',
             'allow_return_to_specific_step.boolean' => 'Allow return to specific step must be true or false.',
             'allow_return_to_skipped_step.boolean' => 'Allow return to skipped step must be true or false.',
             'max_return_count.integer' => 'Maximum return count must be a number.',

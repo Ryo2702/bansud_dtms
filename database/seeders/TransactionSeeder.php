@@ -28,16 +28,16 @@ class TransactionSeeder extends Seeder
         }
 
         // 5 in_progress transactions
-        $this->createInProgressTransactions($workflows, $departments, $users, $staffMembers, 5);
+        $this->createInProgressTransactions($workflows, $departments, $users, $staffMembers, 8);
 
         // 5 cancelled transactions
-        $this->createCancelledTransactions($workflows, $departments, $users, $staffMembers, 5);
+        $this->createCancelledTransactions($workflows, $departments, $users, $staffMembers, 4);
 
         // 3 returned to origin
-        $this->createReturnedToOriginTransactions($workflows, $departments, $users, $staffMembers, 3);
+        $this->createReturnedToOriginTransactions($workflows, $departments, $users, $staffMembers, 10);
 
         // 3 returned to previous
-        $this->createReturnedToPreviousTransactions($workflows, $departments, $users, $staffMembers, 3);
+        $this->createReturnedToPreviousTransactions($workflows, $departments, $users, $staffMembers, 13);
 
         // 4 approved/completed transactions (two reviewers each)
         $this->createApprovedTransactions($workflows, $departments, $users, $staffMembers, 4);
@@ -179,6 +179,8 @@ class TransactionSeeder extends Seeder
             $staff = $staffMembers->random();
             $requesterStaff = $staffMembers->random();
 
+            $originDeptState = 'returned_to_' . strtolower(str_replace([' ', '/', '-', '&', ',', '.', '(', ')'], '_', trim($originDept->name)));
+
             $transaction = Transaction::create([
                 'transaction_code' => Transaction::generateTransactionCode(),
                 'level_of_urgency' => collect(['normal', 'urgent', 'highly_urgent'])->random(),
@@ -192,8 +194,8 @@ class TransactionSeeder extends Seeder
                 'receiving_status' => 'received',
                 'overall_processing_status' => 'overdue',
                 'total_processing_minutes' => 120,
-                'current_state' => 'returned_to_origin',
-                'revision_number' => 1,
+                'current_state' => $originDeptState,
+                'revision_number' => 2,
                 'created_by' => $firstReviewer->id,
                 'requested_by' => $firstReviewer->id,
                 'requested_by_staff_id' => $requesterStaff->id,
@@ -201,13 +203,13 @@ class TransactionSeeder extends Seeder
                 'received_at' => system_now()->subDays(2),
             ]);
 
-            // Create first (approved) reviewer
+            // Create first (returning) reviewer — the one who initiated the return
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $firstReviewer->id,
                 'department_id' => $currentDept->id,
                 'requested_by' => $firstReviewer->id,
-                'status' => 'approved',
+                'status' => 'returned',
                 'due_date' => system_now()->subDays(2)->addDays(3),
                 'received_status' => 'received',
                 'received_by' => $firstReviewer->id,
@@ -228,13 +230,13 @@ class TransactionSeeder extends Seeder
                 'revision_number' => 1,
             ]);
 
-            // Create second (pending) reviewer for returned transaction
+            // Create second (pending) reviewer for returned transaction — origin awaiting resubmission
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $firstReviewer->id,
                 'department_id' => $originDept->id,
                 'requested_by' => $secondReviewer->id,
-                'status' => 'returned',
+                'status' => 'pending',
                 'due_date' => system_now()->addDays(3),
                 'received_status' => 'received',
                 'received_by' => $firstReviewer->id,
@@ -269,6 +271,8 @@ class TransactionSeeder extends Seeder
             $staff = $staffMembers->random();
             $requesterStaff = $staffMembers->random();
 
+            $dept1State = 'returned_to_' . strtolower(str_replace([' ', '/', '-', '&', ',', '.', '(', ')'], '_', trim($dept1->name)));
+
             $transaction = Transaction::create([
                 'transaction_code' => Transaction::generateTransactionCode(),
                 'level_of_urgency' => collect(['normal', 'urgent', 'highly_urgent'])->random(),
@@ -282,8 +286,8 @@ class TransactionSeeder extends Seeder
                 'receiving_status' => 'received',
                 'overall_processing_status' => 'overdue',
                 'total_processing_minutes' => 180,
-                'current_state' => 'returned_to_previous_step',
-                'revision_number' => 1,
+                'current_state' => $dept1State,
+                'revision_number' => 2,
                 'created_by' => $reviewer1->id,
                 'requested_by' => $reviewer1->id,
                 'requested_by_staff_id' => $requesterStaff->id,
@@ -291,16 +295,16 @@ class TransactionSeeder extends Seeder
                 'received_at' => system_now()->subDays(3),
             ]);
 
-            // Create first (approved) reviewer
+            // Create first (returning) reviewer — the one who initiated the return from a later step
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
-                'reviewer_id' => $reviewer1->id,
-                'department_id' => $dept1->id,
+                'reviewer_id' => $reviewer2->id,
+                'department_id' => $dept2->id,
                 'requested_by' => $reviewer1->id,
-                'status' => 'approved',
+                'status' => 'returned',
                 'due_date' => system_now()->subDays(3)->addDays(3),
                 'received_status' => 'received',
-                'received_by' => $reviewer1->id,
+                'received_by' => $reviewer2->id,
                 'received_at' => system_now()->subDays(3),
                 'started_processing_at' => system_now()->subDays(3),
                 'action_taken_at' => system_now()->subDays(2),
@@ -314,17 +318,17 @@ class TransactionSeeder extends Seeder
                 'return_approved_by' => $reviewer2->id,
                 'return_reason' => 'Requires further review and adjustment',
                 'return_type' => 'return_to_previous',
-                'return_source' => 'from_next_step',
+                'return_source' => 'from_later_step',
                 'revision_number' => 1,
             ]);
 
-            // Create second (pending) reviewer for returned to previous
+            // Create second (pending) reviewer for returned to previous — awaiting re-review at previous step
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $reviewer1->id,
                 'department_id' => $dept1->id,
                 'requested_by' => $reviewer2->id,
-                'status' => 'returned',
+                'status' => 'pending',
                 'due_date' => system_now()->addDays(3),
                 'received_status' => 'received',
                 'received_by' => $reviewer1->id,

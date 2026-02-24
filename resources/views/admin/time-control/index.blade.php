@@ -11,13 +11,13 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             @include('admin.time-control._grace-period')
-            @include('admin.time-control._custom-time')
-            @include('admin.time-control._quick-presets')
-            @include('admin.time-control._advance-time')
+            <!-- @include('admin.time-control._custom-time') -->
+            <!-- @include('admin.time-control._quick-presets') -->
+            <!-- @include('admin.time-control._advance-time') -->
             @include('admin.time-control._reset-time')
         </div>
 
-        @include('admin.time-control._warning')
+        <!-- @include('admin.time-control._warning') -->
     </div>
 
     @include('admin.time-control._modals')

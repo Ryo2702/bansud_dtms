@@ -84,18 +84,8 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Expected Process Time</dt>
                         <dd class="text-sm font-medium text-gray-900">
-                            @php
-                                // Get office hours from workflow
-                                $workflow = $transaction->workflow;
-                                $businessStart = $workflow ? $workflow->getBusinessHoursStart() : '08:00';
-                                $businessEnd = $workflow ? $workflow->getBusinessHoursEnd() : '17:00';
-                                $startTime = \Carbon\Carbon::parse($businessStart);
-                                $endTime = \Carbon\Carbon::parse($businessEnd);
-                                $officeHoursPerDay = $startTime->diffInHours($endTime);
-                                $minutesPerOfficeDay = $officeHoursPerDay * 60;
-                            @endphp
-                            @if($processingMinutes > 0)
-                                {{ formatProcessingTime($processingMinutes, $minutesPerOfficeDay) }}
+                                @if($processingMinutes > 0)
+                                {{ formatProcessingTime($processingMinutes) }}
                             @else
                                 Not set
                             @endif
@@ -105,7 +95,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Actual Transaction Time</dt>
                         <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-red-600' : 'text-green-600' }}">
-                            {{ formatProcessingTime($actualProcessingMinutes, $minutesPerOfficeDay) }}
+                            {{ formatProcessingTime($actualProcessingMinutes) }}
                             @if($isCompleted)
                                 <span class="text-xs ml-1">
                                     ({{ $timeStatus === 'overdue' ? 'Beyond Process Time' : 'On Time' }})
@@ -239,7 +229,7 @@
                     </div>
                 @endif
 
-                @if(!$isOrigin && isset($step['received_by']) && $step['received_by'])
+                @if(isset($step['received_by']) && $step['received_by'])
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Received By</dt>
                         <dd class="text-sm font-medium text-gray-900">

@@ -81,7 +81,8 @@ import {
     CircleDashed,
     FileBarChart,
     Layers,
-    CheckSquare
+    CheckSquare,
+    PauseCircle
 } from "lucide";
 
 createIcons({
@@ -164,7 +165,9 @@ createIcons({
         CircleDashed,
         FileBarChart,
         Layers,
-        CheckSquare
+        CheckSquare,
+        PauseCircle,
+        
     },
 });
 

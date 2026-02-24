@@ -70,17 +70,35 @@
                     ->first();
                 
                 if ($returnedReviewer && $latestReturnedReviewer && $returnedReviewer->id === $latestReturnedReviewer->id) {
-                    // This is the step that DID the returning
-                    $stepStatus = 'returned';
-                    // Use the returned reviewer's own received_at for started_at (not the completed reviewer)
-                    $step['started_at'] = $returnedReviewer->received_at ?? $returnedReviewer->created_at ?? null;
-                    $step['completed_at'] = $returnedReviewer->reviewed_at;
-                    $step['expected_processing_time'] = $returnedReviewer->expected_processing_minutes ?? ($completedReviewer->expected_processing_minutes ?? 0);
+                    // This step DID the returning — but check if it was later re-approved after resubmission
+                    if ($completedReviewer && $completedReviewer->reviewed_at && $returnedReviewer->reviewed_at
+                        && $completedReviewer->reviewed_at->gt($returnedReviewer->reviewed_at)) {
+                        // A newer approval exists after the return — show as completed
+                        $stepStatus = 'completed';
+                        $step['started_at'] = $completedReviewer->received_at ?? $completedReviewer->created_at;
+                        $step['completed_at'] = $completedReviewer->reviewed_at;
+                        $step['expected_processing_time'] = $completedReviewer->expected_processing_minutes ?? 0;
+                    } else {
+                        $stepStatus = 'returned';
+                        // Use the returned reviewer's own received_at for started_at (not the completed reviewer)
+                        $step['started_at'] = $returnedReviewer->received_at ?? $returnedReviewer->created_at ?? null;
+                        $step['completed_at'] = $returnedReviewer->reviewed_at;
+                        $step['expected_processing_time'] = $returnedReviewer->expected_processing_minutes ?? ($completedReviewer->expected_processing_minutes ?? 0);
+                    }
                 } elseif ($returnTargetReviewer && isset($step['department_id']) && $step['department_id'] === $returnTargetReviewer->department_id) {
                     // This is the step that is receiving the return (return target)
-                    $stepStatus = 'current';
-                    $step['started_at'] = $returnTargetReviewer->received_at ?? $returnTargetReviewer->created_at;
-                    $step['expected_processing_time'] = $returnTargetReviewer->expected_processing_minutes ?? 0;
+                    // But check if it was already re-approved after the return
+                    if ($completedReviewer && $completedReviewer->reviewed_at && $returnTargetReviewer->created_at
+                        && $completedReviewer->reviewed_at->gt($returnTargetReviewer->created_at)) {
+                        $stepStatus = 'completed';
+                        $step['started_at'] = $completedReviewer->received_at ?? $completedReviewer->created_at;
+                        $step['completed_at'] = $completedReviewer->reviewed_at;
+                        $step['expected_processing_time'] = $completedReviewer->expected_processing_minutes ?? 0;
+                    } else {
+                        $stepStatus = 'current';
+                        $step['started_at'] = $returnTargetReviewer->received_at ?? $returnTargetReviewer->created_at;
+                        $step['expected_processing_time'] = $returnTargetReviewer->expected_processing_minutes ?? 0;
+                    }
                 } elseif ($completedReviewer) {
                     $stepStatus = 'completed';
                     // Add timing information from the reviewer record

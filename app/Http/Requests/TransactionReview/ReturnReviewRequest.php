@@ -23,8 +23,15 @@ class ReturnReviewRequest extends FormRequest
             'return_target_reviewer_id' => [
                 'required',
                 function ($attribute, $value, $fail) {
+                    $currentReviewerId = $this->route('reviewer')->id;
+                    $currentReviewer = \App\Models\TransactionReviewer::find($currentReviewerId);
+                    $workflow = $currentReviewer->transaction->workflow;
+
                     // Allow "origin" as a special value for returning to origin
                     if ($value === 'origin') {
+                        if (!$workflow->allow_return_to_originator) {
+                            $fail('Returning to originator is not allowed for this workflow.');
+                        }
                         return;
                     }
 
@@ -35,9 +42,6 @@ class ReturnReviewRequest extends FormRequest
                         $fail('The selected reviewer is invalid.');
                         return;
                     }
-
-                    $currentReviewerId = $this->route('reviewer')->id;
-                    $currentReviewer = \App\Models\TransactionReviewer::find($currentReviewerId);
 
                     // Validate target belongs to same transaction
                     if ($targetReviewer->transaction_id !== $currentReviewer->transaction_id) {
@@ -58,6 +62,35 @@ class ReturnReviewRequest extends FormRequest
                     
                     if (!$isValidTarget) {
                         $fail('Cannot return to a reviewer that is not before the current reviewer.');
+                    }
+
+                    // Validate workflow return rules
+                    $isImmediatePrevious = false;
+                    $previousReviewers = $currentReviewer->transaction->reviewers()
+                        ->where('status', 'approved')
+                        ->where('department_id', '!=', $currentReviewer->department_id)
+                        ->where(function($query) use ($currentReviewer) {
+                            $query->where('revision_number', '<', $currentReviewer->revision_number)
+                                  ->orWhere(function($q) use ($currentReviewer) {
+                                      $q->where('revision_number', '=', $currentReviewer->revision_number)
+                                        ->where('created_at', '<', $currentReviewer->created_at);
+                                  });
+                        })
+                        ->where('id', '!=', $currentReviewer->id)
+                        ->orderBy('created_at', 'desc')
+                        ->get()
+                        ->unique('department_id');
+
+                    if ($previousReviewers->isNotEmpty() && $previousReviewers->first()->id === $targetReviewer->id) {
+                        $isImmediatePrevious = true;
+                    }
+
+                    if ($isImmediatePrevious && !$workflow->allow_return_to_previous && !$workflow->allow_return_to_any_previous && !$workflow->allow_return_to_specific_step) {
+                        $fail('Returning to previous step is not allowed for this workflow.');
+                    }
+
+                    if (!$isImmediatePrevious && !$workflow->allow_return_to_any_previous && !$workflow->allow_return_to_specific_step) {
+                        $fail('Returning to this specific step is not allowed for this workflow.');
                     }
                 },
             ],

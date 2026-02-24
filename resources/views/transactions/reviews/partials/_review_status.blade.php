@@ -3,10 +3,17 @@
         Pending Review
     </span>
 @elseif($review->status === 'approved')
-    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
-        <i data-lucide="check" class="w-3 h-3 mr-1"></i>
-        Approved
-    </span>
+    @if($review->approve_type === 'resubmit')
+        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">
+            <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
+            Resubmitted
+        </span>
+    @else
+        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+            <i data-lucide="check" class="w-3 h-3 mr-1"></i>
+            Approved
+        </span>
+    @endif
 @elseif($review->status === 'rejected')
     <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">
         <i data-lucide="x" class="w-3 h-3 mr-1"></i>

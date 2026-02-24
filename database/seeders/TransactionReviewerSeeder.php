@@ -26,9 +26,18 @@ class TransactionReviewerSeeder extends Seeder
 
         $reviewerCount = 0;
 
+        // States that already have a fully-formed reviewer chain — skip adding
+        // extra pending reviewers to avoid state corruption.
+        $returnedStates = ['returned_to_origin', 'returned_to_previous_step'];
+
         foreach ($transactions as $transaction) {
-            // Add additional reviewers based on transaction status
+            // Add additional reviewers based on transaction status.
+            // Skip returned transactions — they already have a complete reviewer
+            // chain (approved + returned) and must not get extra pending entries.
             if ($transaction->transaction_status === 'in_progress') {
+                if (in_array($transaction->current_state, $returnedStates)) {
+                    continue;
+                }
                 $reviewerCount += $this->addPendingReviewers($transaction, $users, $departments, 2);
             } elseif ($transaction->transaction_status === 'completed') {
                 $reviewerCount += $this->addApprovedReviewers($transaction, $users, $departments, 1);
@@ -38,8 +47,9 @@ class TransactionReviewerSeeder extends Seeder
             }
         }
 
-        // Add some return to origin reviewers
-        $reviewerCount += $this->addReturnToOriginReviewers($transactions, $users, 2);
+        // Add return-to-origin reviewers only to plain in_progress transactions
+        // that do NOT already have a 'returned' reviewer.
+        $reviewerCount += $this->addReturnToOriginReviewers($transactions, $users, $returnedStates, 2);
 
         $this->command->info("Created {$reviewerCount} additional transaction reviewers.");
     }
@@ -53,12 +63,11 @@ class TransactionReviewerSeeder extends Seeder
 
         for ($i = 0; $i < $count; $i++) {
             $reviewer = $users->random();
-            $dept = $departments->random();
 
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $reviewer->id,
-                'department_id' => $dept->id,
+                'department_id' => $transaction->department_id,
                 'requested_by' => $reviewer->id,
                 'status' => 'pending',
                 'due_date' => now()->addDays(rand(1, 5)),
@@ -89,14 +98,13 @@ class TransactionReviewerSeeder extends Seeder
 
         for ($i = 0; $i < $count; $i++) {
             $reviewer = $users->random();
-            $dept = $departments->random();
             $processingStatus = rand(0, 1) ? 'on_time' : 'overdue';
             $actualMinutes = ($processingStatus === 'overdue') ? rand(80, 150) : rand(40, 75);
 
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $reviewer->id,
-                'department_id' => $dept->id,
+                'department_id' => $transaction->department_id,
                 'requested_by' => $reviewer->id,
                 'status' => 'approved',
                 'due_date' => now()->subDays(rand(3, 7)),
@@ -121,17 +129,25 @@ class TransactionReviewerSeeder extends Seeder
     }
 
     /**
-     * Add return to origin reviewers to in-progress transactions
+     * Add return to origin reviewers to plain in_progress transactions
+     * that don't already have a 'returned' status reviewer.
      */
-    private function addReturnToOriginReviewers($transactions, $users, $count): int
+    private function addReturnToOriginReviewers($transactions, $users, array $excludedStates, $count): int
     {
         $createdCount = 0;
-        $inProgressTransactions = $transactions->where('transaction_status', 'in_progress')->take($count);
 
-        foreach ($inProgressTransactions as $transaction) {
+        $eligible = $transactions
+            ->where('transaction_status', 'in_progress')
+            ->filter(fn($t) => !in_array($t->current_state, $excludedStates))
+            ->filter(fn($t) => !TransactionReviewer::where('transaction_id', $t->id)
+                ->where('status', 'returned')
+                ->exists())
+            ->take($count);
+
+        foreach ($eligible as $transaction) {
             $reviewer = $users->random();
 
-            // Create returned reviewer (marked as returned)
+            // Create returned reviewer pointing to the origin department
             TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $reviewer->id,

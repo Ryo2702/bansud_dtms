@@ -151,7 +151,7 @@
                 <x-data-table :headers="[
                     ['label' => 'ID', 'key' => 'id', 'sortable' => true],
                     ['label' => 'TS#', 'key' => 'workflow_id', 'sortable' => true],
-                    ['label' => 'Transaction Number', 'key' => 'transaction_code', 'sortable' => true],
+                    ['label' => 'Document Tracking Number', 'key' => 'transaction_code', 'sortable' => true],
                     ['label' => 'Transaction Type'],
                     ['label' => 'Requester'],
                     ['label' => 'Origin Department'],

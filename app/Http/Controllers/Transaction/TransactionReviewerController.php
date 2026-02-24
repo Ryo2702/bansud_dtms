@@ -59,10 +59,8 @@ class TransactionReviewerController extends Controller
         $filters = ReviewFiltersDTO::fromRequest($request->all());
         $sorting = SortingOptionsDTO::fromRequest($request->all());
 
-        // Pending reviews — exclude resubmissions (iteration > 1 or returned from a step)
-        // so they appear only in the Resubmission tab, not here.
+        // Pending reviews
         $pendingQuery = $this->pendingReviewsQuery->get($user, $filters->toArray());
-        $pendingQuery->where('iteration_number', 1)->whereNull('return_source');
         $this->sortingQuery->apply($pendingQuery, $sorting->sortBy, $sorting->sortOrder);
         $pendingReviews = $pendingQuery->paginate(20)->appends($request->except('page'));
         $this->pendingReviewsQuery->autoUpdateOfficeDaysReviews($pendingReviews, $user);
@@ -187,15 +185,12 @@ class TransactionReviewerController extends Controller
         ->whereHas('transaction', function($q) {
             // Only include transactions that are CURRENTLY in a non-origin returned state.
             // Excludes 'returned_to_origin' (seeded literal) and dynamic origin returns
-            // where department_id matches origin_department_id (excluding the
-            // 'returned_to_previous_step' literal which coincidentally may share the same dept).
+            // where selection_type is 'origin' on the pending reviewer.
             $q->where('current_state', 'like', 'returned_to_%')
-              ->where(function($inner) {
-                  $inner->where('current_state', 'returned_to_previous_step')
-                        ->orWhere(function($x) {
-                            $x->where('current_state', '!=', 'returned_to_origin')
-                              ->whereColumn('department_id', '!=', 'origin_department_id');
-                        });
+              ->where('current_state', '!=', 'returned_to_origin')
+              ->whereDoesntHave('reviewers', function($inner) {
+                  $inner->where('status', 'pending')
+                        ->where('selection_type', 'origin');
               });
         });
 

@@ -198,10 +198,26 @@
                             </label>
 
                             <label class="label cursor-pointer justify-start gap-3">
+                                <input type="checkbox" name="allow_return_to_previous" value="1" class="checkbox checkbox-sm checkbox-primary" {{ old('allow_return_to_previous', true) ? 'checked' : '' }}>
+                                <div>
+                                    <span class="label-text font-medium text-sm">Allow Return to Previous Step</span>
+                                    <p class="text-xs text-gray-500">Reviewers can return documents to the immediate previous step</p>
+                                </div>
+                            </label>
+
+                            <label class="label cursor-pointer justify-start gap-3">
+                                <input type="checkbox" name="allow_return_to_any_previous" value="1" class="checkbox checkbox-sm checkbox-primary" {{ old('allow_return_to_any_previous', false) ? 'checked' : '' }}>
+                                <div>
+                                    <span class="label-text font-medium text-sm">Allow Return to Any Previous Step</span>
+                                    <p class="text-xs text-gray-500">Reviewers can return documents to any previous step in the workflow</p>
+                                </div>
+                            </label>
+
+                            <label class="label cursor-pointer justify-start gap-3">
                                 <input type="checkbox" name="allow_return_to_specific_step" value="1" class="checkbox checkbox-sm checkbox-primary" {{ old('allow_return_to_specific_step', true) ? 'checked' : '' }}>
                                 <div>
                                     <span class="label-text font-medium text-sm">Allow Return to Specific Step</span>
-                                    <p class="text-xs text-gray-500">Reviewers can return documents to any previous step in the workflow</p>
+                                    <p class="text-xs text-gray-500">Reviewers can return documents to a specific step in the workflow</p>
                                 </div>
                             </label>
                         </div>

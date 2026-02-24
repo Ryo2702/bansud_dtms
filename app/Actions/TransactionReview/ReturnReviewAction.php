@@ -153,7 +153,7 @@ class ReturnReviewAction
             'revision_number'             => $transaction->revision_number ?: 1,
             'iteration_number'            => ($returnerReviewer->iteration_number ?? 1),
             'selection_type'              => 'origin',
-            'return_source'               => 'return_to_origin',
+            'return_source'               => 'from_later_step',
             'expected_processing_minutes' => $expectedMinutes,
         ]);
     }
@@ -167,7 +167,7 @@ class ReturnReviewAction
     ): void {
         // Notify the origin creator that the transaction was returned
         // The transaction state is already set to returned_to_X by workflow engine
-        // Creator will see this in their "rejected" tab and can resubmit
+        // Creator will see this in their "returned" tab and can resubmit
         NotificationHelper::notifyTransactionReturned(
             $transaction,
             $transaction->creator,

@@ -57,7 +57,16 @@ class TransactionRepository
                 ->where('transaction_status', 'in_progress')
                 ->where(function($q) {
                     $q->whereNull('current_state')
-                      ->orWhere('current_state', 'not like', 'returned_to_%');
+                      ->orWhere('current_state', 'not like', 'returned_to_%')
+                      ->orWhere(function($q2) {
+                          // Include returned_to_previous_step: still in-progress from the originator's view
+                          $q2->where('current_state', 'like', 'returned_to_%')
+                             ->where('current_state', '!=', 'returned_to_origin')
+                             ->whereDoesntHave('reviewers', function($inner) {
+                                 $inner->where('status', 'pending')
+                                       ->where('selection_type', 'origin');
+                             });
+                      });
                 }),
             'completed' => $query->clone()
                 ->where('transaction_status', 'completed')
@@ -75,13 +84,12 @@ class TransactionRepository
                 ->where('current_state', 'like', 'returned_to_%')
                 ->where(function($q) {
                     $q->where('current_state', 'returned_to_origin')
-                      ->orWhere(function($inner) {
-                          $inner->where('current_state', '!=', 'returned_to_previous_step')
-                                ->whereColumn('department_id', 'origin_department_id');
+                      ->orWhereHas('reviewers', function($inner) {
+                          $inner->where('status', 'pending')
+                                ->where('selection_type', 'origin');
                       });
                 }),
-            default => $query->clone()
-                ->where('transaction_status', '!=', 'completed'),
+            default => $query->clone(),
         };
     }
 
@@ -127,14 +135,21 @@ class TransactionRepository
         $baseQuery = $this->getBaseQueryForUser($user, $view);
 
         return [
-            'all' => $baseQuery->clone()
-                ->where('transaction_status', '!=', 'completed')
-                ->count(),
+            'all' => $baseQuery->clone()->count(),
             'in_progress' => $baseQuery->clone()
                 ->where('transaction_status', 'in_progress')
                 ->where(function($q) {
                     $q->whereNull('current_state')
-                      ->orWhere('current_state', 'not like', 'returned_to_%');
+                      ->orWhere('current_state', 'not like', 'returned_to_%')
+                      ->orWhere(function($q2) {
+                          // Include returned_to_previous_step: still in-progress from the originator's view
+                          $q2->where('current_state', 'like', 'returned_to_%')
+                             ->where('current_state', '!=', 'returned_to_origin')
+                             ->whereDoesntHave('reviewers', function($inner) {
+                                 $inner->where('status', 'pending')
+                                       ->where('selection_type', 'origin');
+                             });
+                      });
                 })
                 ->count(),
             'rejected' => $baseQuery->clone()
@@ -144,9 +159,9 @@ class TransactionRepository
                 ->where('current_state', 'like', 'returned_to_%')
                 ->where(function($q) {
                     $q->where('current_state', 'returned_to_origin')
-                      ->orWhere(function($inner) {
-                          $inner->where('current_state', '!=', 'returned_to_previous_step')
-                                ->whereColumn('department_id', 'origin_department_id');
+                      ->orWhereHas('reviewers', function($inner) {
+                          $inner->where('status', 'pending')
+                                ->where('selection_type', 'origin');
                       });
                 })
                 ->count(),

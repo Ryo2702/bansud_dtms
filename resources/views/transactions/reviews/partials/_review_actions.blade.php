@@ -2,22 +2,37 @@
 @if ($reviewer->received_status === 'received' && $reviewer->status === 'pending')
 @php
     $transaction = $reviewer->transaction;
+    $workflow = $transaction->workflow;
     $isAtOrigin = false; // Always allow returning to origin even if in the same department
-    $availableReviewers = $reviewer->transaction->reviewers()
-        ->where('status', 'approved')
-        ->where('department_id', '!=', $reviewer->department_id)
-        ->where(function($query) use ($reviewer) {
-            $query->where('revision_number', '<', $reviewer->revision_number)
-                  ->orWhere(function($q) use ($reviewer) {
-                      $q->where('revision_number', '=', $reviewer->revision_number)
-                        ->where('created_at', '<', $reviewer->created_at);
-                  });
-        })
-        ->where('id', '!=', $reviewer->id)
-        ->with(['reviewer', 'department'])
-        ->orderBy('created_at', 'desc')
-        ->get()
-        ->unique('department_id');
+    $isResubmission = in_array($reviewer->return_source ?? '', ['from_later_step', 'from_next_step']);
+    
+    $availableReviewers = collect();
+    
+    if ($workflow->allow_return_to_previous || $workflow->allow_return_to_any_previous || $workflow->allow_return_to_specific_step) {
+        $query = $reviewer->transaction->reviewers()
+            ->where('status', 'approved')
+            ->where('department_id', '!=', $reviewer->department_id)
+            ->where(function($query) use ($reviewer) {
+                $query->where('revision_number', '<', $reviewer->revision_number)
+                      ->orWhere(function($q) use ($reviewer) {
+                          $q->where('revision_number', '=', $reviewer->revision_number)
+                            ->where('created_at', '<', $reviewer->created_at);
+                      });
+            })
+            ->where('id', '!=', $reviewer->id)
+            ->with(['reviewer', 'department'])
+            ->orderBy('created_at', 'desc');
+            
+        $allPreviousReviewers = $query->get()->unique('department_id');
+        
+        if ($workflow->allow_return_to_previous && !$workflow->allow_return_to_any_previous && !$workflow->allow_return_to_specific_step) {
+            // Only allow returning to the immediate previous reviewer
+            $availableReviewers = $allPreviousReviewers->take(1);
+        } else {
+            // Allow returning to any previous reviewer
+            $availableReviewers = $allPreviousReviewers;
+        }
+    }
 @endphp
 <x-card title="Your Decision">
     {{-- Decision Type Dropdown --}}
@@ -27,7 +42,7 @@
         </label>
         <select id="decisionType" class="w-full border rounded-lg px-3 py-2 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">Choose an action</option>
-            <option value="approve">Approve</option>
+            <option value="approve">{{ $isResubmission ? 'Resubmit' : 'Approve' }}</option>
             <option value="return">Return</option>
         </select>
     </div>
@@ -36,11 +51,11 @@
     <div id="approveForm" class="decision-form hidden">
         <div class="p-4 border-2 border-success rounded-lg bg-success/10">
             <h3 class="text-lg font-semibold text-success flex items-center gap-2 mb-3">
-                <i data-lucide="check-circle" class="w-5 h-5"></i>
-                Approval Path (Forward-Moving Actions)
+                <i data-lucide="{{ $isResubmission ? 'rotate-ccw' : 'check-circle' }}" class="w-5 h-5"></i>
+                {{ $isResubmission ? 'Resubmission Path (Forward-Moving Actions)' : 'Approval Path (Forward-Moving Actions)' }}
             </h3>
             <p class="text-sm text-gray-600 mb-4">
-                Select the appropriate action to move this transaction forward in the workflow.
+                {{ $isResubmission ? 'Select the appropriate action to resubmit this transaction.' : 'Select the appropriate action to move this transaction forward in the workflow.' }}
             </p>
             <form action="{{ route('transactions.reviews.approve', $reviewer) }}" method="POST"
                 id="approve-form">
@@ -53,14 +68,14 @@
                     </label>
                     <select name="approve_type" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500" required id="approve_type">
                         <option value="">Select action type...</option>
-                        <option value="review">Review - Checks correctness without assuming liability
-                        </option>
-                        <option value="validate">Validate - Confirms compliance with rules, plans, or law
-                        </option>
-                        <option value="approve">Approve - Exercises legal authority (binding signature)
-                        </option>
-                        <option value="certify">Certify - Attests to a specific fact (funds, delivery,
-                            inspection)</option>
+                        @if ($isResubmission)
+                            <option value="resubmit" selected>Resubmit - Resubmit corrected transaction</option>
+                        @else
+                            <option value="review">Review - Checks correctness without assuming liability</option>
+                            <option value="validate">Validate - Confirms compliance with rules, plans, or law</option>
+                            <option value="approve">Approve - Exercises legal authority (binding signature)</option>
+                            <option value="certify">Certify - Attests to a specific fact (funds, delivery, inspection)</option>
+                        @endif
                     </select>
                     <p class="text-sm text-gray-500 mt-2" id="action_description">Choose the action that best describes your decision</p>
                 </div>
@@ -75,11 +90,11 @@
                 </div>
                 @php
                     $isLastStep = $transaction->current_workflow_step >= $transaction->total_workflow_steps;
-                    $buttonText = $isLastStep ? 'Forward Submit' : 'Submit Approve';
+                    $buttonText = $isResubmission ? 'Submit Resubmission' : ($isLastStep ? 'Forward Submit' : 'Submit Approve');
                 @endphp
                 <button type="submit"
                     class="w-full px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
-                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <i data-lucide="{{ $isResubmission ? 'rotate-ccw' : 'check' }}" class="w-4 h-4"></i>
                     {{ $buttonText }}
                 </button>
             </form>
@@ -109,7 +124,7 @@
                         <option value="">Select where to return...</option>
                         
                         {{-- Return to Origin Option (hidden if already at origin) --}}
-                        @if(!$isAtOrigin)
+                        @if(!$isAtOrigin && $workflow->allow_return_to_originator)
                             <option value="origin" 
                                 data-revision="origin"
                                 data-department="{{ $reviewer->transaction->originDepartment->name ?? 'Origin Department' }}">
@@ -133,8 +148,8 @@
                         @if($isAtOrigin && $availableReviewers->isEmpty())
                             No return options available. You are at the origin department.
                         @elseif($availableReviewers->isNotEmpty())
-                            Select {{ !$isAtOrigin ? 'to return to origin or ' : '' }}a previous reviewer. Current revision: #{{ $reviewer->revision_number }}
-                        @elseif(!$isAtOrigin)
+                            Select {{ (!$isAtOrigin && $workflow->allow_return_to_originator) ? 'to return to origin or ' : '' }}a previous reviewer. Current revision: #{{ $reviewer->revision_number }}
+                        @elseif(!$isAtOrigin && $workflow->allow_return_to_originator)
                             Select "Return to Origin" to send this transaction back to the originating department.
                         @endif
                     </p>
@@ -228,7 +243,7 @@
             @if (auth()->user()->isHead())
                 @php
                     $isResubmission = $reviewer->status === 'pending'
-                        && ($reviewer->isResubmissionFromRejection() || $reviewer->revision_number > 1);
+                        && ($reviewer->isResubmissionFromRejection() || $reviewer->revision_number > 1 || (!empty($reviewer->return_source)));
                 @endphp
                 @if($isResubmission)
                     {{-- Resubmission recipient — needs to confirm they received the corrected docs --}}

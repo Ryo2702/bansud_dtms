@@ -123,6 +123,26 @@
     color: var(--dtms-primary);
 }
 
+/* Bell ring animation — triggers when new notifications arrive */
+@keyframes bell-ring {
+    0%   { transform: rotate(0deg); }
+    10%  { transform: rotate(15deg); }
+    20%  { transform: rotate(-12deg); }
+    30%  { transform: rotate(10deg); }
+    40%  { transform: rotate(-8deg); }
+    50%  { transform: rotate(5deg); }
+    60%  { transform: rotate(-3deg); }
+    70%  { transform: rotate(2deg); }
+    80%  { transform: rotate(-1deg); }
+    100% { transform: rotate(0deg); }
+}
+
+.bell-ring .notification-bell-icon,
+.bell-ring {
+    animation: bell-ring 0.7s ease-in-out;
+    transform-origin: top center;
+}
+
 /* Notification Dropdown Styles */
 .notification-dropdown {
     border: 2px solid var(--dtms-primary);
@@ -130,6 +150,7 @@
 
 .notification-dropdown-header {
     border-bottom: 2px solid var(--dtms-primary);
+    background-color: #f8fafc;
 }
 
 .notification-dropdown-list {
@@ -137,7 +158,63 @@
 }
 
 .notification-dropdown-footer {
-    border-top: 2px solid var(--dtms-primary);
+    border-top: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+}
+
+/* Active tab indicator */
+.notification-tab {
+    border-bottom: 2px solid transparent;
+    color: var(--dtms-primary);
+}
+
+.notification-tab.active-tab {
+    border-bottom-color: var(--dtms-primary);
+    color: var(--dtms-primary);
+    font-weight: 600;
+}
+
+/* Unread notification item */
+.notification-item--unread {
+    background-color: #eff6ff;
+    border-left: 3px solid var(--dtms-primary);
+}
+
+/* Priority dots */
+.priority-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.priority-dot--high {
+    background-color: #ef4444;
+}
+
+.priority-dot--mid {
+    background-color: #f97316;
+}
+
+/* NEW badge on unread items */
+.notification-new-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #2563eb;
+    background-color: #dbeafe;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    line-height: 1.4;
+    flex-shrink: 0;
+}
+
+/* Message body — clamp to 2 lines */
+.notification-message {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .notification-mark-read-btn {

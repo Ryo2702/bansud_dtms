@@ -16,17 +16,23 @@
     $totalCompleted = \App\Models\Transaction::where('transaction_status', 'completed')->count();
     
     // Currently returned transactions (active returns only, not historical re-counts)
-    $totalReturnedTransactions = \App\Models\Transaction::where('current_state', 'like', 'returned_to_%')
-        ->where('transaction_status', 'in_progress')
-        ->count();
-
     $totalReturnedToOrigin = \App\Models\Transaction::where('current_state', 'returned_to_origin')
         ->where('transaction_status', 'in_progress')
         ->count();
 
-    $totalReturnedToPrevious = \App\Models\Transaction::where('current_state', 'returned_to_previous_step')
+    // 'returned_to_previous_step' is the seeded literal; 'returned_to_{dept_slug}' is what the
+    // live workflow engine writes — both mean the same thing: returned to a previous step reviewer.
+    $totalReturnedToPrevious = \App\Models\Transaction::where(function($q) {
+            $q->where('current_state', 'returned_to_previous_step')
+              ->orWhere(function($q2) {
+                  $q2->where('current_state', 'like', 'returned_to_%')
+                     ->whereNotIn('current_state', ['returned_to_origin', 'returned_to_previous_step']);
+              });
+        })
         ->where('transaction_status', 'in_progress')
         ->count();
+
+    $totalReturnedTransactions = $totalReturnedToOrigin + $totalReturnedToPrevious;
     
     //Level of urgency (from transactions table)
     $totalNormal = \App\Models\Transaction::where('level_of_urgency', 'normal')->count();

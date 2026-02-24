@@ -29,10 +29,27 @@
                         @endif
 
                         @if ($transaction->transaction_status === 'in_progress' && Auth::check() && Auth::id() === $transaction->created_by)
-                            <button onclick="document.getElementById('cancel-modal').classList.remove('hidden')"
+                            <button onclick="window['cancel-modal'].showModal()"
                                 class="inline-flex items-center px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors">
                                 <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
                                 Cancel Transaction
+                            </button>
+                        @endif
+
+                        @php $currentReviewer = $transaction->currentReviewer; @endphp
+                        @if (
+                            str_starts_with($transaction->current_state ?? '', 'returned_to_') &&
+                            Auth::check() &&
+                            Auth::id() === $transaction->created_by &&
+                            $currentReviewer &&
+                            $currentReviewer->reviewer_id === Auth::id() &&
+                            $currentReviewer->received_status === 'received'
+                        )
+                            <button type="button"
+                                    onclick="openCreatorResubmitModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                                    class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+                                <i data-lucide="refresh-cw" class="w-4 h-4 mr-2"></i>
+                                Resubmit
                             </button>
                         @endif
                     @endif
@@ -882,40 +899,35 @@
 
         {{-- Cancel Transaction Modal --}}
         @if ($transaction->transaction_status === 'in_progress' && Auth::check() && Auth::id() === $transaction->created_by)
-            <div id="cancel-modal"
-                class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-                <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-                    <h3 class="font-bold text-lg text-red-600 mb-4">Cancel Transaction</h3>
-                    <p class="mb-2">Are you sure you want to cancel this transaction?</p>
-                    <p class="text-sm text-gray-500 mb-4">Transaction:
-                        <strong>{{ $transaction->transaction_code }}</strong></p>
+            <x-modal id="cancel-modal" title="Cancel Transaction">
+                <p class="mb-2 text-gray-700">Are you sure you want to cancel this transaction?</p>
+                <p class="text-sm text-gray-500 mb-4">Transaction: <strong>{{ $transaction->transaction_code }}</strong></p>
 
-                    <form action="{{ route('transactions.cancel', $transaction) }}" method="POST">
-                        @csrf
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">
-                                Reason for Cancellation <span class="text-red-600">*</span>
-                            </label>
-                            <textarea name="reason"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
-                                rows="3" placeholder="Explain why you are cancelling this transaction..." required></textarea>
-                        </div>
+                <form id="cancel-transaction-form" action="{{ route('transactions.cancel', $transaction) }}" method="POST">
+                    @csrf
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Reason for Cancellation <span class="text-red-600">*</span>
+                        </label>
+                        <textarea name="reason"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                            rows="3" placeholder="Explain why you are cancelling this transaction..." required></textarea>
+                    </div>
+                </form>
 
-                        <div class="flex justify-end gap-3 mt-6">
-                            <button type="button"
-                                class="px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 transition-colors"
-                                onclick="document.getElementById('cancel-modal').classList.add('hidden')">
-                                Cancel
-                            </button>
-                            <button type="submit"
-                                class="inline-flex items-center px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors">
-                                <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
-                                Confirm Cancellation
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+                <x-slot name="actions">
+                    <button type="button"
+                        class="px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 transition-colors"
+                        onclick="window['cancel-modal'].close()">
+                        Cancel
+                    </button>
+                    <button type="submit" form="cancel-transaction-form"
+                        class="inline-flex items-center px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors">
+                        <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>
+                        Confirm Cancellation
+                    </button>
+                </x-slot>
+            </x-modal>
         @endif
 
         {{-- Modals --}}

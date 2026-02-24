@@ -49,8 +49,10 @@ class ProcessingStatusResolver
             $isPausedForNonWorkingDay = true;
         }
 
-        // ── 1. Not received ─────────────────────────────────────────
-        if (!$isReceived) {
+        // ── 1. Not received (and not paused) ────────────────────────
+        // If is_processing_paused is true (e.g. returned reviewer waiting for receipt),
+        // fall through to the paused branch below instead of showing not_received.
+        if (!$isReceived && !$isPaused) {
             return new ProcessingStatusData(
                 status: 'not_received',
                 bg: 'bg-purple-100',
@@ -79,7 +81,7 @@ class ProcessingStatusResolver
                 bg: 'bg-orange-100',
                 text: 'text-orange-800',
                 icon: 'calendar-off',
-                label: '⏸️ Paused',
+                label: 'Paused',
                 detail: 'Non-Working Day',
                 additionalInfo: 'Timer stopped',
                 dueTime: null,
@@ -101,7 +103,7 @@ class ProcessingStatusResolver
                 bg: 'bg-yellow-100',
                 text: 'text-yellow-800',
                 icon: 'pause-circle',
-                label: '⏸️ Paused',
+                label: 'Paused',
                 detail: 'Waiting for resubmission',
                 additionalInfo: $hasBeenReturned ? '(Returned)' : null,
                 dueTime: null,

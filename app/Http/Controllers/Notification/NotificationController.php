@@ -27,11 +27,13 @@ class NotificationController extends Controller
                 ], 401);
             }
 
-            $unreadCount = Notification::where('user_id', $user->id)
+            $isAdmin = $user->isAdmin();
+
+            $unreadCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
                 ->where('is_read', false)
                 ->count();
 
-            $highPriorityCount = Notification::where('user_id', $user->id)
+            $highPriorityCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
                 ->where('is_read', false)
                 ->whereIn('priority', ['highly_urgent', 'urgent'])
                 ->count();
@@ -69,22 +71,23 @@ class NotificationController extends Controller
                 ], 401);
             }
 
-            $limit = $request->input('limit', 50);
+            $limit  = $request->input('limit', 50);
+            $isAdmin = $user->isAdmin();
 
-            $notifications = Notification::where('user_id', $user->id)
-                ->with(['transaction', 'actor'])
+            $notifications = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
+                ->with($isAdmin ? ['transaction', 'actor', 'user.department'] : ['transaction', 'actor'])
                 ->byPriority()
                 ->latest('created_at')
                 ->limit($limit)
                 ->get()
-                ->map(function ($notification) use ($user) {
+                ->map(function ($notification) use ($user, $isAdmin) {
                     // Determine the correct route based on notification type and user role
                     $route = null;
                     $transactionHashid = $notification->transaction ? encodeId($notification->transaction_id) : null;
 
                     if ($notification->transaction && $transactionHashid) {
-                        // For review-related notifications, check if user has a pending review
-                        if (in_array($notification->type, ['pending', 'received', 'rejected']) || $notification->action_type === 'pending_review') {
+                        // For non-admin review-related notifications, check if user has a pending review
+                        if (!$isAdmin && (in_array($notification->type, ['pending', 'received', 'rejected']) || $notification->action_type === 'pending_review')) {
                             // Find the reviewer record for this user and transaction
                             $review = $notification->transaction->reviewers()
                                 ->where('reviewer_id', $user->id)
@@ -100,7 +103,7 @@ class NotificationController extends Controller
                                 $route = "/transactions/{$transactionHashid}";
                             }
                         } else {
-                            // For other notification types, route to transaction detail
+                            // Admin and other notification types: route to transaction detail
                             $route = "/transactions/{$transactionHashid}";
                         }
                     }
@@ -118,11 +121,13 @@ class NotificationController extends Controller
                         'created_at' => $notification->created_at->toDateTimeString(),
                         'actor_name' => $notification->actor?->name,
                         'actor_department' => $notification->actor_department,
-                        'route' => $route, // Add custom route
+                        'route' => $route,
+                        'recipient_name' => $isAdmin ? ($notification->user?->name ?? 'Unknown') : null,
+                        'recipient_department' => $isAdmin ? ($notification->user?->department?->name ?? null) : null,
                     ];
                 });
 
-            $unreadCount = Notification::where('user_id', $user->id)
+            $unreadCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
                 ->where('is_read', false)
                 ->count();
 
@@ -161,9 +166,11 @@ class NotificationController extends Controller
                 ], 401);
             }
 
-            $notification = Notification::where('id', $request->notification_id)
-                ->where('user_id', $user->id)
-                ->first();
+            $notification = $user->isAdmin()
+                ? Notification::find($request->notification_id)
+                : Notification::where('id', $request->notification_id)
+                    ->where('user_id', $user->id)
+                    ->first();
 
             if (!$notification) {
                 return response()->json([
@@ -202,7 +209,14 @@ class NotificationController extends Controller
                 ], 401);
             }
 
-            NotificationHelper::markAllAsRead($user->id);
+            if ($user->isAdmin()) {
+                Notification::where('is_read', false)->update([
+                    'is_read' => true,
+                    'read_at' => system_now(),
+                ]);
+            } else {
+                NotificationHelper::markAllAsRead($user->id);
+            }
 
             return response()->json([
                 'success' => true,
