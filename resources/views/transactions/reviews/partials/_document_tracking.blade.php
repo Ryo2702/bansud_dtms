@@ -34,6 +34,14 @@
         $originStatus = 'current';
     }
     
+    // Get origin receiver info: the first reviewer record for the origin department
+    $originReceiverRecord = $transaction->reviewers()
+        ->where('department_id', $originDept->id)
+        ->whereNotNull('received_by')
+        ->oldest('received_at')
+        ->with(['receivedBy', 'receivedByStaff'])
+        ->first();
+
     $allSteps[] = [
         'department_name' => $originDept->name ?? 'Unknown',
         'department_id' => $originDept->id ?? null,
@@ -42,6 +50,13 @@
         'started_at' => $transaction->created_at,
         'completed_at' => ($originStatus === 'in_progress') ? null : ($transaction->submitted_at ?? $transaction->created_at),
         'is_origin' => true,
+        'received_by_name' => $originReceiverRecord?->receivedByStaff?->full_name
+            ?? $originReceiverRecord?->receivedBy?->name
+            ?? null,
+        'received_by_type' => $originReceiverRecord?->receivedByStaff
+            ? 'staff'
+            : ($originReceiverRecord?->receivedBy ? 'user' : null),
+        'received_at' => $originReceiverRecord?->received_at,
     ];
 
     // Add workflow steps (starting from step 2)
@@ -123,9 +138,26 @@
                 }
             }
             
+            // Get receiver info for this workflow step
+            $stepReceiverRecord = isset($step['department_id'])
+                ? $transaction->reviewers()
+                    ->where('department_id', $step['department_id'])
+                    ->whereNotNull('received_by')
+                    ->oldest('received_at')
+                    ->with(['receivedBy', 'receivedByStaff'])
+                    ->first()
+                : null;
+
             $allSteps[] = array_merge($step, [
                 'is_origin' => false,
-                'status' => $stepStatus
+                'status' => $stepStatus,
+                'received_by_name' => $stepReceiverRecord?->receivedByStaff?->full_name
+                    ?? $stepReceiverRecord?->receivedBy?->name
+                    ?? null,
+                'received_by_type' => $stepReceiverRecord?->receivedByStaff
+                    ? 'staff'
+                    : ($stepReceiverRecord?->receivedBy ? 'user' : null),
+                'received_at' => $stepReceiverRecord?->received_at,
             ]);
         }
     }
@@ -230,7 +262,47 @@
             ])
         @endforeach
         </div>
+
+        {{-- Received By row aligned under each step --}}
+        <div class="flex flex-row items-start gap-0 min-w-max lg:min-w-0 mt-2">
+            @foreach ($allSteps as $index => $step)
+                @php $isLastStep = $index === count($allSteps) - 1; @endphp
+                <div class="flex items-center {{ !$isLastStep ? 'flex-1' : '' }}">
+                    <div class="flex flex-col items-center min-w-[180px]">
+                        @if (!empty($step['received_by_name']))
+                            <div class="text-center px-2">
+                                <div class="text-xs text-gray-400 font-medium mb-0.5 flex items-center justify-center gap-1">
+                                    <i data-lucide="inbox" class="w-3 h-3"></i>
+                                    Received by
+                                </div>
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold
+                                    {{ ($step['received_by_type'] ?? '') === 'staff' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                                    <i data-lucide="{{ ($step['received_by_type'] ?? '') === 'staff' ? 'users' : 'user' }}" class="w-3 h-3"></i>
+                                    {{ $step['received_by_name'] }}
+                                </div>
+                                @if (!empty($step['received_at']))
+                                    <div class="text-xs text-gray-400 mt-0.5">
+                                        {{ \Carbon\Carbon::parse($step['received_at'])->format('M d, Y h:i A') }}
+                                    </div>
+                                @endif
+                            </div>
+                        @else
+                            <div class="text-center px-2">
+                                <div class="text-xs text-gray-300 italic">—</div>
+                            </div>
+                        @endif
+                    </div>
+                    @if (!$isLastStep)
+                        <div class="flex flex-1 items-center justify-center px-3">
+                            <div class="flex-1"></div>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
     </div>
+
+    
 @else
     <p class="text-gray-500 text-center py-8">No workflow steps available.</p>
 @endif

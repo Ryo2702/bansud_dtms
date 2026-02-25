@@ -53,12 +53,6 @@
                         <div>
                             <dt class="text-sm text-gray-500">Submitted By</dt>
                             <dd class="flex items-center gap-2 mt-1">
-                                <div class="avatar">
-                                    <div class="w-8 rounded-full">
-                                        <img src="https://ui-avatars.com/api/?name={{ urlencode($reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'Unknown') }}&background=random"
-                                            alt="" />
-                                    </div>
-                                </div>
                                 <div>
                                     <div class="font-medium">{{ $reviewer->transaction->creator->full_name ?? $reviewer->transaction->creator->name ?? 'Unknown' }}</div>
                                     <div class="text-xs text-gray-500">{{ $reviewer->transaction->department->name ?? '' }}

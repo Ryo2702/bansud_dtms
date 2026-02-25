@@ -250,6 +250,7 @@ class TransactionSeeder extends Seeder
                 'is_processing_paused' => false,
                 'revision_number' => 2,
                 'selection_type' => 'origin',
+                'return_source' => 'from_next_step',
             ]);
         }
 
@@ -343,6 +344,7 @@ class TransactionSeeder extends Seeder
                 'revision_number' => 2,
                 'selection_type' => 'previous',
                 'previous_reviewer_id' => $reviewer1->id,
+                'return_source' => 'from_later_step',
             ]);
         }
 

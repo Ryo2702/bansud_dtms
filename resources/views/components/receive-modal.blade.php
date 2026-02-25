@@ -85,7 +85,7 @@
                                 <select id="{{ $id }}_receive_type" name="receive_type"
                                     class="w-full px-3 py-2 border border-blue-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
                                     onchange="toggleStaffSelection(this, '{{ $id }}')">
-                                    <option value="myself">Myself</option>
+                                    <option value="myself">Head</option>
                                     <option value="staff">Assign to Staff</option>
                                 </select>
                             </div>
