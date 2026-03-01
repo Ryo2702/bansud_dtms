@@ -114,6 +114,9 @@ class ResubmitTransactionAction
             $dueDate = system_now()->copy()->addMinutes($expectedProcessingMinutes);
             
             // Create the new incoming reviewer record for the department that rejected it
+            // NOTE: selection_type must be NULL so the record appears in PendingReviewsQuery
+            // (which filters out non-null selection_type). This reviewer is receiving a
+            // resubmitted transaction for re-review, not initiating a return process.
             $newReviewer = TransactionReviewer::create([
                 'transaction_id' => $transaction->id,
                 'reviewer_id' => $targetReviewer->reviewer_id,
@@ -127,9 +130,9 @@ class ResubmitTransactionAction
                 'expected_processing_minutes' => $expectedProcessingMinutes,
                 'iteration_number' => $targetReviewer->iteration_number + 1,
                 'revision_number' => $transaction->revision_number,
-                'selection_type' => $targetReviewer->selection_type ?? 'specific',
+                'selection_type' => null, // Must be null to appear in pending tab
                 'previous_reviewer_id' => $reviewer->reviewer_id, // Who resubmitted it
-                'return_source' => 'from_originator', // We'll keep it as from_originator for resubmissions
+                'return_source' => 'from_originator', // Marks this as a post-resubmission re-review
             ]);
             
             // Set grace period for auto-receive

@@ -504,6 +504,16 @@
 
     {{-- Include modals for receive/not received actions --}}
     @include('transactions.reviews.partials._modals')
+
+    {{-- Resubmission Modals (only for resubmission scenarios) --}}
+    @if (in_array($reviewer->return_source ?? '', ['from_later_step', 'from_next_step']))
+        @if ($reviewer->selection_type === 'origin')
+            <x-transactions.creator-resubmit-modal />
+        @else
+            <x-transactions.previous-resubmit-modal />
+        @endif
+    @endif
+
     {{-- Include scripts for modal functionality --}}
     @include('transactions.reviews.partials._scripts')
 

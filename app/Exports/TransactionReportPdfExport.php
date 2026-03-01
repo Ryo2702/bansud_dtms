@@ -421,7 +421,7 @@ class TransactionReportPdfExport
                         'on_time' => 'On Time',
                         'beyond_process' => 'Beyond Process',
                         'overdue' => 'Overdue',
-                        default => 'N/A',
+                        default => $transaction->transaction_status === 'completed' ? 'On Time' : 'Pending',
                     };
                 }
                 $class = 'text-center';
@@ -621,6 +621,10 @@ class TransactionReportPdfExport
         }
 
         if (!$transaction || !$transaction->due_date) {
+            // If completed but no due_date, treat as on_time
+            if ($transaction && ($transaction->transaction_status === 'completed' || $transaction->transaction_status === 'cancelled')) {
+                return 'on_time';
+            }
             return null;
         }
 
@@ -628,9 +632,8 @@ class TransactionReportPdfExport
         $dueDate = $transaction->due_date;
 
         if ($transaction->transaction_status === 'completed' || $transaction->transaction_status === 'cancelled') {
-            if ($transaction->completed_at) {
-                return $transaction->completed_at <= $dueDate ? 'on_time' : 'overdue';
-            }
+            $endTime = $transaction->completed_at ?? $now;
+            return $endTime <= $dueDate ? 'on_time' : 'overdue';
         }
 
         if ($now <= $dueDate) {

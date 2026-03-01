@@ -88,7 +88,7 @@ class ApproveReviewAction
                 // Check for return-to-previous workflow
                 $returnedReviewer = TransactionReviewer::where('transaction_id', $transaction->id)
                     ->where('status', 'returned')
-                    ->where('return_type', 'return_to_previous')
+                    ->whereIn('return_type', ['return_to_previous', 'return_to_specific_step'])
                     ->where('is_processing_paused', true)
                     ->first();
 

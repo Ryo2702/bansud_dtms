@@ -20,6 +20,7 @@ class PaginationServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Paginator::defaultView('.components.pagination');
+        Paginator::defaultView('pagination::tailwind');
+        Paginator::defaultSimpleView('pagination::simple-tailwind');
     }
 }
