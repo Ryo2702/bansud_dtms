@@ -246,7 +246,7 @@
                             </div>
                         @endif
                         <div class="text-xs text-red-700">
-                            <strong>Rejected by:</strong> {{ $lastRejectedReviewer->reviewer->name ?? 'Unknown' }}
+                            <strong>Returned by:</strong> {{ $lastRejectedReviewer->reviewer->name ?? 'Unknown' }}
                             @if ($lastRejectedReviewer->reviewed_at)
                                 • {{ $lastRejectedReviewer->reviewed_at->format('M d, Y h:i A') }}
                             @endif
