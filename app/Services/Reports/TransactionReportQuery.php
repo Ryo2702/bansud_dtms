@@ -208,8 +208,8 @@ class TransactionReportQuery
         // Get offices involved from workflow steps
         $officesInvolved = $this->extractOfficesInvolved($tx);
 
-        // Calculate process status
-        $processStatus = $this->calculateProcessStatus($tx);
+        // Calculate process status, fall back to persisted overall_processing_status
+        $processStatus = $this->calculateProcessStatus($tx) ?? $tx->overall_processing_status;
 
         // Calculate processing time using selected method
         $processingTime = $this->calculateOverallProcessingTimeWithMethod($tx, $timeMethod);
@@ -295,7 +295,10 @@ class TransactionReportQuery
         $officesInvolved = $this->extractOfficesInvolved($review->transaction);
 
         // Use the review's processing_time_status if available, otherwise calculate from transaction
-        $processStatus = $review->processing_time_status ?? $this->calculateProcessStatus($review->transaction);
+        // Fall back to the transaction's persisted overall_processing_status if both are null
+        $processStatus = $review->processing_time_status
+            ?? $this->calculateProcessStatus($review->transaction)
+            ?? $review->transaction?->overall_processing_status;
 
         // Calculate processing time using selected method
         $processingTime = $this->calculateOverallProcessingTimeWithMethod($review->transaction, $timeMethod);
@@ -419,8 +422,13 @@ class TransactionReportQuery
      */
     protected function calculateProcessStatus($transaction): ?string
     {
-        if (!$transaction || !$transaction->due_date) {
+        if (!$transaction) {
             return null;
+        }
+
+        // If no due_date, fall back to the persisted overall_processing_status
+        if (!$transaction->due_date) {
+            return $transaction->overall_processing_status;
         }
 
         $now = system_now();

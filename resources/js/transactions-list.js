@@ -108,9 +108,9 @@ window.showNotReceivedModal = function(reviewerId, transactionCode) {
  * Open confirm receive modal
  */
 window.openConfirmReceiveModal = function(transactionId, transactionCode) {
-    document.getElementById('modalTransactionCode').textContent = transactionCode;
+    document.getElementById('confirmReceiveModalTransactionCode').textContent = transactionCode;
 
-    const form = document.getElementById('confirmReceiveForm');
+    const form = document.getElementById('confirmReceiveModalForm');
     form.action = `/transactions/${transactionId}/confirm-received`;
 
     window['confirmReceiveModal'].showModal();
