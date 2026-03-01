@@ -13,7 +13,7 @@
             @include('admin.time-control._grace-period')
             <!-- @include('admin.time-control._custom-time') -->
             <!-- @include('admin.time-control._quick-presets') -->
-            <!-- @include('admin.time-control._advance-time') -->
+             @include('admin.time-control._advance-time')
             @include('admin.time-control._reset-time')
         </div>
 

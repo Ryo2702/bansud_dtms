@@ -58,6 +58,13 @@ class ReportExportController extends Controller
             }
         }
 
+        if (!empty($filters['reviewer_department_id'])) {
+            $department = \App\Models\Department::find($filters['reviewer_department_id']);
+            if ($department) {
+                $filters['reviewer_department_name'] = $department->name;
+            }
+        }
+
         // Log filters for debugging
         \Log::info('Export filters: ' . json_encode($filters));
 

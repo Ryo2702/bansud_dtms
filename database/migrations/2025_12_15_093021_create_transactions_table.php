@@ -18,11 +18,12 @@ return new class extends Migration
             $table->enum('level_of_urgency', ['normal', 'urgent', 'highly_urgent'])->default('normal');
 
             $table->string('workflow_id');
+            $table->foreign('workflow_id')->references('id')->on('workflows')->cascadeOnDelete();
             $table->foreignId('assign_staff_id')->constrained('assign_staff');
             $table->foreignId('department_id')->constrained('departments');
             $table->foreignId('origin_department_id')->constrained('departments');
 
-            $table->enum('transaction_status', ['draft', 'in_progress', 'completed', 'cancelled', 'overdue'])->default('in_progress');
+            $table->enum('transaction_status', ['in_progress', 'completed', 'returned', 'cancelled'])->default('in_progress');
             $table->enum('receiving_status', ['pending', 'received', 'not_received'])->nullable();
 
             // Add overall processing status
@@ -50,8 +51,6 @@ return new class extends Migration
             $table->json('workflow_snapshot')->nullable();
 
             $table->timestamps();
-
-            $table->foreign('workflow_id')->references('id')->on('workflows')->cascadeOnDelete();
             $table->index(['department_id', 'transaction_status']);
             $table->index('submitted_at');
             $table->index(['workflow_id', 'transaction_status']); // For workflow reports
@@ -115,15 +114,7 @@ return new class extends Migration
                 'return_to_specific_step', // Return to any previous step
                 'return_to_any_previous',  // Return to any previous step
                 'return_to_originator',     // Return to originating department
-                'return_to_skipped_step'     // Return to a step that was previously skipped
             ])->nullable();
-
-
-            // Track if origin/originator requested return to skipped step
-            $table->boolean('is_post_completion_return')->default(false);
-            $table->foreignId('post_completion_requested_by')->nullable()->constrained('users'); // Origin user who requested
-            $table->timestamp('post_completion_requested_at')->nullable();
-            $table->text('post_completion_reason')->nullable();
 
             // Processing time pause tracking for returns
             $table->boolean('is_processing_paused')->default(false);

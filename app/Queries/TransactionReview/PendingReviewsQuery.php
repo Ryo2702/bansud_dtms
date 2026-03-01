@@ -32,6 +32,9 @@ class PendingReviewsQuery
         }
 
         $query->where('status', 'pending')
+            // Exclude reviewer records created as part of a return process (returned-to-origin,
+            // returned-to-previous, etc.). Those belong in the Returned tab, not Pending.
+            ->whereNull('transaction_reviewers.selection_type')
             ->whereHas('transaction', function($q) {
                 $q->where('transaction_status', '!=', 'cancelled')
                   // Only show reviewer records whose department matches the transaction's CURRENT

@@ -350,15 +350,15 @@
                     <div class="space-y-2">
                         <div class="flex items-center gap-3">
                             <span class="badge badge-success">Simple</span>
-                            <span class="text-xs text-gray-600">≤ 3 working days</span>
+                            <span class="text-xs text-gray-600">1-3 working days</span>
                         </div>
                         <div class="flex items-center gap-3">
                             <span class="badge badge-warning">Complex</span>
-                            <span class="text-xs text-gray-600">4-7 working days</span>
+                            <span class="text-xs text-gray-600">4-6 working days</span>
                         </div>
                         <div class="flex items-center gap-3">
                             <span class="badge badge-error">Highly Technical</span>
-                            <span class="text-xs text-gray-600">&gt; 7 working days (up to 20 days)</span>
+                            <span class="text-xs text-gray-600">7+ working days (up to 20 days)</span>
                         </div>
                     </div>
                 </div>

@@ -43,18 +43,9 @@ return new class extends Migration
             $table->boolean('allow_return_to_previous')->default(true);
             $table->boolean('allow_return_to_any_previous')->default(false);
             $table->boolean('allow_return_to_specific_step')->default(false);
-            $table->boolean('allow_return_to_skipped_step')->default(false);
             $table->integer('max_return_count')->default(3); // Maximum times a step can be returned
             $table->json('return_rules')->nullable(); // Custom return rules per step
 
-            // Skip configuration
-            $table->boolean('allow_step_skipping')->default(false);
-            $table->json('skippable_steps')->nullable(); // [1, 3, 5]
-            $table->json('skip_conditions')->nullable();
-            $table->boolean('require_skip_approval')->default(false);
-            $table->json('skip_approval_roles')->nullable(); // Roles that can approve skip
-
-            $table->boolean('allow_post_completion_return_to_skipped')->default(true);
             $table->json('post_completion_return_roles')->nullable(); // Roles that can request (e.g., 'originator', 'department_head')
 
             // Workflow ownership
@@ -77,17 +68,11 @@ return new class extends Migration
 
             // Processing time per step
             $table->integer('expected_processing_minutes')->default(30);
-            $table->boolean('is_skippable')->default(false);
             $table->boolean('is_required')->default(true);
 
             // Return configuration per step
             $table->boolean('can_return_from_here')->default(true);
             $table->json('allowed_return_destinations')->nullable(); // ['previous', 'originator', 'step_1']
-
-               // Allow return to skipped step even after completion
-            $table->boolean('allow_return_after_skip')->default(true);
-            $table->boolean('allow_return_after_completion')->default(false); // Only for skipped steps
-
 
             // Approval configuration
             $table->enum('approval_type', ['review', 'validate', 'approve', 'certify'])->default('review');

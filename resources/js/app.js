@@ -82,7 +82,8 @@ import {
     FileBarChart,
     Layers,
     CheckSquare,
-    PauseCircle
+    PauseCircle,
+    UserCheck
 } from "lucide";
 
 createIcons({
@@ -228,7 +229,8 @@ window.lucide = {
                 Activity,
                 Ban,
                 Eye,
-                Mail
+                Mail,
+                UserCheck
             },
         }),
 };

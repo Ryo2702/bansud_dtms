@@ -187,31 +187,33 @@
     @vite('resources/js/report-common.js')
     <script>
     document.addEventListener('DOMContentLoaded', function () {
-        var B   = ReportCommon.badges;
-        var NA  = ReportCommon.NA_BADGE;
+        var B       = ReportCommon.badges;
+        var NA      = ReportCommon.NA_BADGE;
+        var PENDING = ReportCommon.PENDING_BADGE;
 
         // Admin-specific status badges for created transactions
         var createdStatusBadges = {
-            draft:       'bg-gray-100 text-gray-800',
-            in_progress: 'bg-blue-100 text-blue-800',
-            completed:   'bg-green-100 text-green-800',
-            cancelled:   'bg-red-100 text-red-800',
-            overdue:     'bg-red-100 text-red-800',
+            in_progress:       'bg-blue-100 text-blue-800',
+            completed:         'bg-green-100 text-green-800',
+            cancelled:         'bg-red-100 text-red-800',
+            overdue:           'bg-red-100 text-red-800',
+            returned_to_origin:'bg-orange-100 text-orange-800',
         };
         var createdStatusLabels = {
-            draft: 'Draft', in_progress: 'In Progress', completed: 'Completed',
+            in_progress: 'In Progress', completed: 'Completed',
             cancelled: 'Cancelled', overdue: 'Overdue',
+            returned_to_origin: 'Returned to Origin',
         };
 
         ReportCommon.init({
             statusOptions: {
                 created: [
-                    { value: '',            label: 'All' },
-                    { value: 'draft',       label: 'Draft' },
-                    { value: 'in_progress', label: 'In Progress' },
-                    { value: 'completed',   label: 'Completed' },
-                    { value: 'cancelled',   label: 'Cancelled' },
-                    { value: 'overdue',     label: 'Overdue' },
+                    { value: '',                   label: 'All' },
+                    { value: 'in_progress',         label: 'In Progress' },
+                    { value: 'completed',           label: 'Completed' },
+                    { value: 'cancelled',           label: 'Cancelled' },
+                    { value: 'overdue',             label: 'Overdue' },
+                    { value: 'returned_to_origin',  label: 'Returned to Origin' },
                 ],
                 reviewed: [
                     { value: '',          label: 'All' },
@@ -234,19 +236,19 @@
                     <tr class="hover:bg-gray-50">
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.id}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">${tx.transaction_code}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.created_by || 'N/A'}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.type || 'N/A'}</td>
                         <td class="px-6 py-4 whitespace-nowrap">${B.classification[tx.classification] || NA}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.origin_department || tx.department || 'N/A'}</td>
                         <td class="px-6 py-4 text-sm text-gray-900">
                             <div class="max-w-xs truncate" title="${offices}">${offices}</div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.created_by || 'N/A'}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.reviewer || 'N/A'}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${tx.reviewer_department || 'N/A'}</td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">${statusLabel}</span>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[tx.process_status] || NA}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[tx.process_status] || PENDING}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             <span class="font-semibold">${tx.processing_time || 'N/A'}</span>
                         </td>
@@ -277,7 +279,7 @@
                                 ${review.status_label || rs.label}
                             </span>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">${B.approveType[review.approve_type] || NA}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${B.approveTypeBadge(review.approve_type)}</td>
                         <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[review.process_status] || NA}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             <span class="font-semibold">${review.processing_time || 'N/A'}</span>

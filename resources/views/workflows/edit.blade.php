@@ -124,6 +124,64 @@
                         <textarea name="description" class="textarea textarea-bordered" rows="2" placeholder="Describe this workflow...">{{ old('description', $workflow->description) }}</textarea>
                     </div>
 
+                    {{-- Required Documents --}}
+                    <div class="form-control mb-6">
+                        <label class="label">
+                            <span class="label-text font-medium">Required Documents</span>
+                            <span class="label-text-alt text-gray-400">Optional - Select documents needed for this workflow</span>
+                        </label>
+
+                        @if($documentTags && count($documentTags) > 0)
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between p-2 bg-blue-100 rounded border border-blue-300 mb-2">
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" id="selectAllRequiredDocs" class="checkbox checkbox-sm checkbox-info">
+                                        <span class="text-sm font-medium text-blue-900">Select All</span>
+                                    </label>
+                                    <span id="requiredDocsCount" class="badge badge-info badge-sm">0 selected</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto p-2 bg-gray-50 rounded border border-gray-200">
+                                    @foreach($documentTags as $tag)
+                                        <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
+                                            <input type="checkbox"
+                                                   name="required_documents[]"
+                                                   value="{{ $tag->id }}"
+                                                   class="checkbox checkbox-sm checkbox-info required-document-checkbox"
+                                                   {{ in_array($tag->id, old('required_documents', $workflow->required_documents ?? [])) ? 'checked' : '' }}>
+                                            <div class="flex-1">
+                                                <span class="text-sm text-gray-900">{{ $tag->name }}</span>
+                                                @if($tag->description)
+                                                    <p class="text-xs text-gray-500">{{ $tag->description }}</p>
+                                                @endif
+                                            </div>
+                                        </label>
+                                    @endforeach
+                                </div>
+
+                                {{-- Selected Documents Summary --}}
+                                <div id="requiredDocsSummary" class="mt-3 p-2 bg-white rounded border border-blue-200" style="display: none;">
+                                    <h5 class="text-xs font-medium text-gray-600 mb-2">Selected Documents:</h5>
+                                    <div id="requiredDocsList" class="flex flex-wrap gap-1">
+                                        {{-- Populated by JS --}}
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                                <div class="flex gap-2">
+                                    <svg class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
+                                    <div>
+                                        <p class="text-sm text-yellow-900 font-medium">No Documents Available</p>
+                                        <p class="text-xs text-yellow-700 mt-1">Create document attachments in the system to assign them as required documents</p>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
                     {{-- Return to Previous Step Configuration --}}
                     <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
                         <div class="flex items-center gap-2 mb-3">

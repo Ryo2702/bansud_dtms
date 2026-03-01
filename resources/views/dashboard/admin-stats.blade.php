@@ -11,7 +11,9 @@
     $totalTransactions = \App\Models\Transaction::count();
     
     // Transaction statuses (from transactions table)
-    $totalInProgress = \App\Models\Transaction::where('transaction_status', 'in_progress')->count();
+    $totalInProgress = \App\Models\Transaction::where('transaction_status', 'in_progress')
+        ->where('current_state', 'not like', 'returned_to_%')
+        ->count();
     $totalCancelled = \App\Models\Transaction::where('transaction_status', 'cancelled')->count();
     $totalCompleted = \App\Models\Transaction::where('transaction_status', 'completed')->count();
     
@@ -38,6 +40,10 @@
     $totalNormal = \App\Models\Transaction::where('level_of_urgency', 'normal')->count();
     $totalUrgent = \App\Models\Transaction::where('level_of_urgency', 'urgent')->count();
     $totalHighlyUrgent = \App\Models\Transaction::where('level_of_urgency', 'highly_urgent')->count();
+
+    // Reviewer actions (from transaction_reviewers table)
+    $totalReviewerPending = \App\Models\TransactionReviewer::where('status', 'pending')->count();
+    $totalReviewerApproved = \App\Models\TransactionReviewer::where('status', 'approved')->count();
 
     // Classifications (from workflows table)
     $totalSimple = \App\Models\Transaction::whereHas('workflow', function($q) {
@@ -73,30 +79,23 @@
         :value="$totalReturnedTransactions" 
         icon="corner-up-left" 
         color="orange"
-        description="To Origin: {{ $totalReturnedToOrigin }}{{ $totalReturnedToPrevious > 0 ? ' | Prev Step: ' . $totalReturnedToPrevious : '' }}" 
+        description="returned transactions" 
     />
 
     <x-stat-card 
-        title="In Progress" 
-        :value="$totalInProgress" 
-        icon="loader" 
+        title="Status Overview" 
+        :value="$totalInProgress + $totalCancelled + $totalCompleted" 
+        icon="activity" 
         color="blue"
-        description="Currently in progress" 
+        description="In Progress: {{ $totalInProgress }} | Cancelled: {{ $totalCancelled }} | Completed: {{ $totalCompleted }}" 
     />
 
     <x-stat-card 
-        title="Cancelled" 
-        :value="$totalCancelled" 
-        icon="x-circle" 
-        color="red"
-        description="Cancelled transactions" 
-    />
-    <x-stat-card 
-        title="Completed" 
-        :value="$totalCompleted" 
-        icon="check-check" 
-        color="green"
-        description="Completed transactions" 
+        title="Reviewer Actions" 
+        :value="$totalReviewerPending + $totalReviewerApproved" 
+        icon="user-check" 
+        color="teal"
+        description="Pending: {{ $totalReviewerPending }} | Approved: {{ $totalReviewerApproved }}" 
     />
 
     <x-stat-card 

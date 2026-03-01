@@ -167,31 +167,21 @@ class TransactionReviewerController extends Controller
             'previousReviewer.department'
         ])
         ->where(function($q) {
-            // Case 1: This user returned the transaction to a previous/specific step (NOT origin)
-            // Use selection_type to discriminate — 'origin' means return-to-originator,
-            // 'previous' / 'specific' mean step returns we want to show here.
+            // Case 1: This user returned the transaction (includes return-to-origin and return-to-previous).
             $q->where(function($q1) {
-                $q1->whereIn('status', ['returned', 're_submit'])
-                   ->where('selection_type', '!=', 'origin');
+                $q1->whereIn('status', ['returned', 're_submit']);
             })
-            // Case 2: Transaction was returned TO this user (pending with return_source set)
-            // Exclude origin returns (selection_type = 'origin') — those belong in My Transactions.
+            // Case 2: Transaction was returned TO this reviewer (pending with return_source set).
+            // Includes both returned-to-origin (selection_type='origin') and
+            // returned-to-previous (selection_type='previous').
             ->orWhere(function($q2) {
                 $q2->where('status', 'pending')
-                   ->whereNotNull('return_source')
-                   ->where('selection_type', '!=', 'origin');
+                   ->whereNotNull('return_source');
             });
         })
         ->whereHas('transaction', function($q) {
-            // Only include transactions that are CURRENTLY in a non-origin returned state.
-            // Excludes 'returned_to_origin' (seeded literal) and dynamic origin returns
-            // where selection_type is 'origin' on the pending reviewer.
-            $q->where('current_state', 'like', 'returned_to_%')
-              ->where('current_state', '!=', 'returned_to_origin')
-              ->whereDoesntHave('reviewers', function($inner) {
-                  $inner->where('status', 'pending')
-                        ->where('selection_type', 'origin');
-              });
+            // Only include transactions currently in a returned state.
+            $q->where('current_state', 'like', 'returned_to_%');
         });
 
         if (!$user->isAdmin()) {

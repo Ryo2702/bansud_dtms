@@ -24,7 +24,12 @@ class ReportFilterService
             if ($filters['report_type'] === 'created') {
                 // For created transactions, filter by report_status (e.g., cancelled)
                 if (!empty($filters['report_status'])) {
-                    $query->where('transaction_status', $filters['report_status']);
+                    if ($filters['report_status'] === 'returned_to_origin') {
+                        // Returned-to-origin transactions have current_state like 'returned_to_*'
+                        $query->where('current_state', 'like', 'returned_to_%');
+                    } else {
+                        $query->where('transaction_status', $filters['report_status']);
+                    }
                 }
             } elseif ($filters['report_type'] === 'reviewed') {
                 // For reviewed transactions, join with transaction_reviewers

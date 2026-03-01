@@ -162,29 +162,33 @@
     @vite('resources/js/report-common.js')
     <script>
     document.addEventListener('DOMContentLoaded', function () {
-        var B  = ReportCommon.badges;
-        var NA = ReportCommon.NA_BADGE;
+        var B       = ReportCommon.badges;
+        var NA      = ReportCommon.NA_BADGE;
+        var PENDING = ReportCommon.PENDING_BADGE;
 
         // Head-specific status badges for created transactions
         var createdStatusBadges = {
-            completed:   'bg-green-100 text-green-800',
-            returned:    'bg-orange-100 text-orange-800',
-            cancelled:   'bg-red-100 text-red-800',
-            pending:     'bg-yellow-100 text-yellow-800',
-            in_progress: 'bg-blue-100 text-blue-800',
+            completed:          'bg-green-100 text-green-800',
+            returned:           'bg-orange-100 text-orange-800',
+            returned_to_origin: 'bg-orange-100 text-orange-800',
+            cancelled:          'bg-red-100 text-red-800',
+            pending:            'bg-yellow-100 text-yellow-800',
+            in_progress:        'bg-blue-100 text-blue-800',
         };
         var createdStatusLabels = {
             completed: 'Completed', returned: 'Returned', cancelled: 'Cancelled',
             pending: 'Pending', in_progress: 'In Progress',
+            returned_to_origin: 'Returned to Origin',
         };
 
         ReportCommon.init({
             statusOptions: {
                 created: [
-                    { value: '',          label: 'All' },
-                    { value: 'completed', label: 'Completed' },
-                    { value: 'returned',  label: 'Returned' },
-                    { value: 'cancelled', label: 'Cancelled' },
+                    { value: '',                  label: 'All' },
+                    { value: 'completed',          label: 'Completed' },
+                    { value: 'returned',           label: 'Returned' },
+                    { value: 'cancelled',          label: 'Cancelled' },
+                    { value: 'returned_to_origin', label: 'Returned to Origin' },
                 ],
                 reviewed: [
                     { value: '',          label: 'All' },
@@ -214,7 +218,7 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeClass}">${statusLabel}</span>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[tx.process_status] || NA}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${B.processStatus[tx.process_status] || PENDING}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             <span class="font-semibold">${tx.processing_time || 'N/A'}</span>
                         </td>

@@ -194,11 +194,20 @@ class TransactionReportPdfExport
      */
     protected function getReportHeader(): string
     {
+        $applied = $this->buildAppliedFilters();
+
+        $filtersHtml = '<div style="margin: 4px auto 2px auto; display: inline-block; text-align: left;">';
+        $filtersHtml .= '<ul style="margin: 0; padding-left: 18px; font-size: 8pt; color: #555;">';
+        foreach ($applied as $label => $value) {
+            $filtersHtml .= '<li><strong>' . htmlspecialchars($label) . ':</strong> ' . htmlspecialchars($value) . '</li>';
+        }
+        $filtersHtml .= '</ul></div>';
+
         return '
             <div class="header">
                 <h1>TRANSACTION REPORT</h1>
                 <p>Generated on: ' . system_now()->format('F d, Y h:i A') . '</p>
-                <p><strong>Total Transactions: ' . count($this->transactions) . '</strong></p>
+                ' . $filtersHtml . '
                 <p style="font-size: 8pt; color: #666;">Time Method: ' . ($this->timeMethod === 'calendar_days' ? 'Calendar Days (24/7)' : 'Office Days (Mon-Fri, 8AM-5PM)') . '</p>
             </div>';
     }
@@ -209,9 +218,10 @@ class TransactionReportPdfExport
     {
         // Default columns
         $columns = [
+            'index'            => ['label' => '#',                'width' => '3%'],
             'transaction_code' => ['label' => 'Transaction Code', 'width' => '8%'],
-            'type' => ['label' => 'Type', 'width' => '10%'],
-            'status' => ['label' => 'Status', 'width' => '8%'],
+            'type'             => ['label' => 'Type',             'width' => '10%'],
+            'status'           => ['label' => 'Status',           'width' => '8%'],
         ];
 
         // Add columns based on what's NOT filtered (as filtered items are already known)
@@ -229,7 +239,7 @@ class TransactionReportPdfExport
         $columns['reviewer_dept'] = ['label' => 'Reviewer Dept', 'width' => '9%'];
 
         // Always show these
-        $columns['process_status'] = ['label' => 'Process Status', 'width' => '8%'];
+        $columns['process_status'] = ['label' => 'Remarks', 'width' => '8%'];
         $columns['process_time'] = ['label' => 'Process Time', 'width' => '10%'];
 
         // Date columns - adjust based on status filter
@@ -262,15 +272,25 @@ class TransactionReportPdfExport
 
         $html .= '</tr></thead><tbody>';
 
+        // Total Transactions row spanning all columns
+        $totalCols = count($columns);
+        $html .= '<tr><td colspan="' . $totalCols . '" style="text-align: left; font-size: 8pt; font-weight: bold; padding: 4px 6px; background-color: #f0f0f0;">Total Transactions: ' . count($this->transactions) . '</td></tr>';
+
+        $rowIndex = 1;
         foreach ($this->transactions as $transaction) {
             $html .= '<tr>';
 
             // Generate cells based on active columns
             foreach (array_keys($columns) as $columnKey) {
-                $html .= $this->getTableCell($transaction, $columnKey);
+                if ($columnKey === 'index') {
+                    $html .= '<td class="text-center">' . $rowIndex . '</td>';
+                } else {
+                    $html .= $this->getTableCell($transaction, $columnKey);
+                }
             }
 
             $html .= '</tr>';
+            $rowIndex++;
         }
 
         $html .= '</tbody></table>';
@@ -296,7 +316,14 @@ class TransactionReportPdfExport
                 break;
 
             case 'status':
-                $content = ucfirst(str_replace('_', ' ', $transaction->transaction_status ?? 'N/A'));
+                $txStatus = $transaction->transaction_status ?? 'N/A';
+                if ($txStatus === 'in_progress'
+                    && isset($transaction->current_state)
+                    && str_starts_with($transaction->current_state, 'returned_to_')) {
+                    $content = 'Returned to Origin';
+                } else {
+                    $content = ucfirst(str_replace('_', ' ', $txStatus));
+                }
                 break;
 
             case 'requested_by':
@@ -491,6 +518,95 @@ class TransactionReportPdfExport
         </div>
         </body>
         </html>';
+
+        return $html;
+    }
+
+    /**
+     * Build the array of applied filter labels and values
+     */
+    protected function buildAppliedFilters(): array
+    {
+        $applied = [];
+
+        $reportTypeMap = [
+            'created'  => 'Created Transactions',
+            'reviewed' => 'Reviewed Transactions',
+        ];
+        $classMap = [
+            'simple'           => 'Simple',
+            'complex'          => 'Complex',
+            'highly_technical' => 'Highly Technical',
+        ];
+        $periodMap = [
+            'q1' => 'Q1 (January – March)',
+            'q2' => 'Q2 (April – June)',
+            'q3' => 'Q3 (July – September)',
+            'q4' => 'Q4 (October – December)',
+        ];
+        $processMap = [
+            'on_time'        => 'On Time',
+            'beyond_process' => 'Beyond Process',
+            'overdue'        => 'Overdue',
+        ];
+
+        if (!empty($this->filters['report_type'])) {
+            $applied['Report Type'] = $reportTypeMap[$this->filters['report_type']] ?? $this->filters['report_type'];
+        }
+        if (!empty($this->filters['report_status'])) {
+            $applied['Document Status'] = ucwords(str_replace('_', ' ', $this->filters['report_status']));
+        }
+        if (!empty($this->filters['transaction_type_name'])) {
+            $applied['Transaction Type'] = $this->filters['transaction_type_name'];
+        }
+        if (!empty($this->filters['classification'])) {
+            $applied['Classification'] = $classMap[$this->filters['classification']] ?? $this->filters['classification'];
+        }
+        if (!empty($this->filters['origin_department_name'])) {
+            $applied['Origin Department'] = $this->filters['origin_department_name'];
+        } elseif (!empty($this->filters['department_name'])) {
+            $applied['Department'] = $this->filters['department_name'];
+        }
+        if (!empty($this->filters['reviewer_department_name'])) {
+            $applied['Reviewer Department'] = $this->filters['reviewer_department_name'];
+        }
+        if (!empty($this->filters['date_from'])) {
+            $applied['Date From'] = $this->filters['date_from'];
+        }
+        if (!empty($this->filters['date_to'])) {
+            $applied['Date To'] = $this->filters['date_to'];
+        }
+        if (!empty($this->filters['year'])) {
+            $applied['Year'] = $this->filters['year'];
+        }
+        if (!empty($this->filters['period'])) {
+            $applied['Period'] = $periodMap[$this->filters['period']] ?? $this->filters['period'];
+        }
+        if (!empty($this->filters['process_status'])) {
+            $applied['Process Status'] = $processMap[$this->filters['process_status']] ?? $this->filters['process_status'];
+        }
+
+        if (empty($applied)) {
+            $applied['Filters'] = 'None applied – showing all records';
+        }
+
+        return $applied;
+    }
+
+    /**
+     * Build a human-readable filter summary block for the PDF (kept for compatibility)
+     */
+    protected function getFiltersSummary(): string
+    {
+        $applied = $this->buildAppliedFilters();
+
+        $html = '<div class="filters-summary"><h3>List of:</h3><p>';
+        $parts = [];
+        foreach ($applied as $label => $value) {
+            $parts[] = '<strong>' . htmlspecialchars($label) . ':</strong> ' . htmlspecialchars($value);
+        }
+        $html .= implode(' &nbsp;|&nbsp; ', $parts);
+        $html .= '</p></div>';
 
         return $html;
     }

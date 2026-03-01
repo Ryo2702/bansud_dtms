@@ -233,7 +233,7 @@ class TransactionReportQuery
             'created_by' => $tx->requestedByStaff ? $tx->requestedByStaff->full_name : $tx->creator?->name,
             'reviewer' => $reviewerName,
             'reviewer_department' => $reviewerDepartment,
-            'status' => $tx->transaction_status,
+            'status' => $tx->isReturnedState() ? 'returned_to_origin' : $tx->transaction_status,
             'process_status' => $processStatus,
             'processing_time' => $processingTime,
             'is_beyond_time' => $isBeyondTime,
@@ -373,16 +373,19 @@ class TransactionReportQuery
      */
     protected function buildTransactionStats(Collection $transactions): array
     {
-        $statsOnTime = $transactions->where('process_status', 'on_time')->count();
-        $statsBeyond = $transactions->where('process_status', 'beyond_process')->count();
-        $statsOverdue = $transactions->where('process_status', 'overdue')->count();
+        // For created transactions: pending = in_progress, completed = completed, cancelled = cancelled
+        $statsPending   = $transactions->filter(fn($t) => in_array($t['status'] ?? '', ['in_progress', 'pending']))->count();
+        $statsCompleted = $transactions->where('status', 'completed')->count();
+        $statsReturned  = $transactions->filter(fn($t) => in_array($t['status'] ?? '', ['returned', 'returned_to_origin']))->count();
+        $statsCancelled = $transactions->where('status', 'cancelled')->count();
 
         return [
             'stats' => [
-                'total' => $transactions->count(),
-                'on_time' => $statsOnTime,
-                'beyond_process' => $statsBeyond,
-                'overdue' => $statsOverdue,
+                'total'     => $transactions->count(),
+                'pending'   => $statsPending,
+                'completed' => $statsCompleted,
+                'returned'  => $statsReturned,
+                'cancelled' => $statsCancelled,
             ],
             'transactions' => $transactions,
         ];
@@ -393,16 +396,19 @@ class TransactionReportQuery
      */
     protected function buildReviewStats(Collection $reviews): array
     {
-        $statsOnTime = $reviews->where('process_status', 'on_time')->count();
-        $statsBeyond = $reviews->where('process_status', 'beyond_process')->count();
-        $statsOverdue = $reviews->where('process_status', 'overdue')->count();
+        // For reviewed transactions: pending = pending status, completed = approved (terminal)
+        $statsPending   = $reviews->where('status', 'pending')->count();
+        $statsCompleted = $reviews->where('status', 'approved')->count(); // approved = review completed
+        $statsReturned  = $reviews->filter(fn($r) => in_array($r['status'] ?? '', ['returned', 're_submit', 'return_to_orginator']))->count();
+        $statsCancelled = $reviews->where('status', 'cancelled')->count();
 
         return [
             'stats' => [
-                'total' => $reviews->count(),
-                'on_time' => $statsOnTime,
-                'beyond_process' => $statsBeyond,
-                'overdue' => $statsOverdue,
+                'total'     => $reviews->count(),
+                'pending'   => $statsPending,
+                'completed' => $statsCompleted,
+                'returned'  => $statsReturned,
+                'cancelled' => $statsCancelled,
             ],
             'reviews' => $reviews,
         ];

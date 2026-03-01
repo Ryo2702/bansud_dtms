@@ -52,10 +52,20 @@ window.ReportCommon = (function () {
             'certify':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-teal-100 text-teal-800">Certify</span>',
             'return_revision': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Return Revision</span>',
             'resubmit':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Resubmit</span>',
+            // Sentinel: no action taken yet
+            '':                '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>',
+            'null':            '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>',
+        },
+        // Helper used by row renderers to resolve approve_type with Pending fallback
+        approveTypeBadge: function(val) {
+            var map = window.ReportCommon && window.ReportCommon.badges.approveType;
+            if (!val || val === 'null') return map[''] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>';
+            return map[val] || map[''];
         },
     };
 
-    const NA_BADGE = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>';
+    const NA_BADGE      = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>';
+    const PENDING_BADGE  = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>';
 
     // ── Base filter IDs shared by both report pages ───────────────────────────
 
@@ -227,25 +237,12 @@ window.ReportCommon = (function () {
                 <div class="bg-white rounded-lg shadow-md p-6">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-sm font-medium text-gray-600">On Time</p>
-                            <p class="text-3xl font-bold text-green-600 mt-2">${stats.on_time || 0}</p>
-                        </div>
-                        <div class="bg-green-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                            </svg>
-                        </div>
-                    </div>
-                </div>
-                <div class="bg-white rounded-lg shadow-md p-6">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm font-medium text-gray-600">Beyond Process</p>
-                            <p class="text-3xl font-bold text-yellow-600 mt-2">${stats.beyond_process || 0}</p>
+                            <p class="text-sm font-medium text-gray-600">Pending</p>
+                            <p class="text-3xl font-bold text-yellow-600 mt-2">${stats.pending || 0}</p>
                         </div>
                         <div class="bg-yellow-100 rounded-full p-3">
                             <svg class="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                         </div>
                     </div>
@@ -253,8 +250,34 @@ window.ReportCommon = (function () {
                 <div class="bg-white rounded-lg shadow-md p-6">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-sm font-medium text-gray-600">Overdue</p>
-                            <p class="text-3xl font-bold text-red-600 mt-2">${stats.overdue || 0}</p>
+                            <p class="text-sm font-medium text-gray-600">Completed</p>
+                            <p class="text-3xl font-bold text-blue-600 mt-2">${stats.completed || 0}</p>
+                        </div>
+                        <div class="bg-blue-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Returned</p>
+                            <p class="text-3xl font-bold text-orange-600 mt-2">${stats.returned || 0}</p>
+                        </div>
+                        <div class="bg-orange-100 rounded-full p-3">
+                            <svg class="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-600">Cancelled</p>
+                            <p class="text-3xl font-bold text-red-600 mt-2">${stats.cancelled || 0}</p>
                         </div>
                         <div class="bg-red-100 rounded-full p-3">
                             <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -270,6 +293,63 @@ window.ReportCommon = (function () {
             }
         }
 
+        var PAGE_SIZE = 10;
+
+        // ── Generic paginator ─────────────────────────────────────────────────
+
+        function renderPagination(containerId, infoId, controlsId, currentPage, totalItems, onPageChange) {
+            var totalPages  = Math.ceil(totalItems / PAGE_SIZE);
+            var paginationEl = document.getElementById(containerId);
+            var infoEl       = document.getElementById(infoId);
+            var controlsEl   = document.getElementById(controlsId);
+
+            if (totalPages <= 1) {
+                paginationEl.classList.add('hidden');
+                return;
+            }
+
+            var start = (currentPage - 1) * PAGE_SIZE + 1;
+            var end   = Math.min(currentPage * PAGE_SIZE, totalItems);
+            infoEl.textContent = 'Showing ' + start + '\u2013' + end + ' of ' + totalItems + ' records';
+
+            // Build page buttons (show at most 5 page numbers around current)
+            var buttons = '';
+            var btnBase = 'px-3 py-1 rounded text-sm font-medium border ';
+            var btnActive  = btnBase + 'bg-blue-600 text-white border-blue-600';
+            var btnInactive = btnBase + 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
+            var btnDisabled = btnBase + 'bg-white text-gray-300 border-gray-200 cursor-not-allowed';
+
+            // Prev
+            buttons += '<button class="' + (currentPage === 1 ? btnDisabled : btnInactive) + '" data-page="' + (currentPage - 1) + '" ' + (currentPage === 1 ? 'disabled' : '') + '>&lsaquo;</button>';
+
+            var rangeStart = Math.max(1, currentPage - 2);
+            var rangeEnd   = Math.min(totalPages, currentPage + 2);
+
+            if (rangeStart > 1) {
+                buttons += '<button class="' + btnInactive + '" data-page="1">1</button>';
+                if (rangeStart > 2) buttons += '<span class="px-2 py-1 text-gray-500 text-sm">&hellip;</span>';
+            }
+            for (var p = rangeStart; p <= rangeEnd; p++) {
+                buttons += '<button class="' + (p === currentPage ? btnActive : btnInactive) + '" data-page="' + p + '">' + p + '</button>';
+            }
+            if (rangeEnd < totalPages) {
+                if (rangeEnd < totalPages - 1) buttons += '<span class="px-2 py-1 text-gray-500 text-sm">&hellip;</span>';
+                buttons += '<button class="' + btnInactive + '" data-page="' + totalPages + '">' + totalPages + '</button>';
+            }
+
+            // Next
+            buttons += '<button class="' + (currentPage === totalPages ? btnDisabled : btnInactive) + '" data-page="' + (currentPage + 1) + '" ' + (currentPage === totalPages ? 'disabled' : '') + '>&rsaquo;</button>';
+
+            controlsEl.innerHTML = buttons;
+            paginationEl.classList.remove('hidden');
+
+            controlsEl.querySelectorAll('button:not([disabled])').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    onPageChange(parseInt(this.dataset.page));
+                });
+            });
+        }
+
         function displayCreatedTransactions(transactions) {
             if (!transactions || transactions.length === 0) {
                 document.getElementById('emptyState').classList.remove('hidden');
@@ -278,13 +358,19 @@ window.ReportCommon = (function () {
 
             var table = document.getElementById('createdTransactionsTable');
             var tbody = document.getElementById('createdTransactionsBody');
-
             document.getElementById('createdCount').textContent = transactions.length + ' transaction(s)';
 
-            tbody.innerHTML = transactions.map(function (tx) {
-                return renderCreatedRow(tx);
-            }).join('');
+            function renderPage(page) {
+                var start  = (page - 1) * PAGE_SIZE;
+                var slice  = transactions.slice(start, start + PAGE_SIZE);
+                tbody.innerHTML = slice.map(function (tx) { return renderCreatedRow(tx); }).join('');
+                renderPagination(
+                    'createdPagination', 'createdPaginationInfo', 'createdPaginationControls',
+                    page, transactions.length, renderPage
+                );
+            }
 
+            renderPage(1);
             table.classList.remove('hidden');
         }
 
@@ -296,19 +382,25 @@ window.ReportCommon = (function () {
 
             var table = document.getElementById('reviewedTransactionsTable');
             var tbody = document.getElementById('reviewedTransactionsBody');
-
             document.getElementById('reviewedCount').textContent = reviews.length + ' review(s)';
 
-            tbody.innerHTML = reviews.map(function (review) {
-                return renderReviewedRow(review);
-            }).join('');
+            function renderPage(page) {
+                var start = (page - 1) * PAGE_SIZE;
+                var slice = reviews.slice(start, start + PAGE_SIZE);
+                tbody.innerHTML = slice.map(function (review) { return renderReviewedRow(review); }).join('');
+                renderPagination(
+                    'reviewedPagination', 'reviewedPaginationInfo', 'reviewedPaginationControls',
+                    page, reviews.length, renderPage
+                );
+            }
 
+            renderPage(1);
             table.classList.remove('hidden');
         }
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    return { init: init, badges: badges, NA_BADGE: NA_BADGE };
+    return { init: init, badges: badges, NA_BADGE: NA_BADGE, PENDING_BADGE: PENDING_BADGE };
 
 })();

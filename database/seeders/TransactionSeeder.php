@@ -28,19 +28,19 @@ class TransactionSeeder extends Seeder
         }
 
         // 5 in_progress transactions
-        $this->createInProgressTransactions($workflows, $departments, $users, $staffMembers, 8);
+        $this->createInProgressTransactions($workflows, $departments, $users, $staffMembers, 0);
 
         // 5 cancelled transactions
-        $this->createCancelledTransactions($workflows, $departments, $users, $staffMembers, 4);
+        $this->createCancelledTransactions($workflows, $departments, $users, $staffMembers, 0);
 
         // 3 returned to origin
-        $this->createReturnedToOriginTransactions($workflows, $departments, $users, $staffMembers, 10);
+        $this->createReturnedToOriginTransactions($workflows, $departments, $users, $staffMembers, 0);
 
         // 3 returned to previous
-        $this->createReturnedToPreviousTransactions($workflows, $departments, $users, $staffMembers, 13);
+        $this->createReturnedToPreviousTransactions($workflows, $departments, $users, $staffMembers, 0);
 
         // 4 approved/completed transactions (two reviewers each)
-        $this->createApprovedTransactions($workflows, $departments, $users, $staffMembers, 4);
+        $this->createApprovedTransactions($workflows, $departments, $users, $staffMembers, 5);
 
         $this->command->info('Transaction seeding completed successfully.');
     }
