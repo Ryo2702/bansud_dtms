@@ -49,7 +49,7 @@ The Admin and Head report *pages* are properly gated with `role:Admin` and `role
 
 ---
 
-### CRIT-02 · Profile Verification Token Stored in Plaintext
+<!-- ### CRIT-02 · Profile Verification Token Stored in Plaintext
 
 **File:** `app/Http/Controllers/ProfileController.php` (lines 213–217)
 
@@ -74,11 +74,11 @@ The profile email-change flow stores verification tokens **in plaintext** and lo
 Contrast this with the password reset flow in `ForgotPasswordController` (line 57) which correctly uses `Hash::make($token)` for storage and `Hash::check()` for verification. The inconsistency is a hallmark of vibe coding — one flow was done correctly, the other was copy-pasted without the security step.
 
 **Impact:** Database compromise = instant account takeover via token reuse.  
-**Fix:** Hash the token before storing; use `Hash::check()` on verification.
+**Fix:** Hash the token before storing; use `Hash::check()` on verification. -->
 
 ---
 
-### CRIT-03 · Debug/Test Routes Deployed to Production
+<!-- ### CRIT-03 · Debug/Test Routes Deployed to Production
 
 **File:** `routes/admin.php` (lines 56–57)
 
@@ -90,13 +90,13 @@ Route::match(['POST', 'PUT', 'DELETE'], '/test/action', [AuditLogController::cla
 Test endpoints for the audit log system are registered unconditionally. While these are behind `role:Admin` middleware, they should **never exist in production** — they accept POST/PUT/DELETE and can manipulate audit logs, undermining the integrity of the audit trail.
 
 **Impact:** Audit log manipulation, evidence tampering.  
-**Fix:** Remove entirely, or wrap in `if (app()->environment('local'))`.
+**Fix:** Remove entirely, or wrap in `if (app()->environment('local'))`. -->
 
 ---
 
 ## 🟠 High
 
-### HIGH-01 · No Rate Limiting on Password Reset
+<!-- ### HIGH-01 · No Rate Limiting on Password Reset
 
 **File:** `routes/web.php` (line 18)
 
@@ -109,11 +109,11 @@ No `throttle` middleware. An attacker can:
 - Enumerate valid Employee IDs (see HIGH-04)
 - Harass users with reset email spam
 
-**Fix:** Add `->middleware('throttle:5,1')` (5 attempts per minute).
+**Fix:** Add `->middleware('throttle:5,1')` (5 attempts per minute). -->
 
 ---
 
-### HIGH-02 · No Rate Limiting on Registration Completion
+<!-- ### HIGH-02 · No Rate Limiting on Registration Completion
 
 **File:** `routes/web.php` (line 31)
 
@@ -123,21 +123,21 @@ Route::post('/complete-registration', [EmailVerificationController::class, 'comp
 
 This public endpoint (no `auth` required) sets user passwords. Without rate limiting, an attacker with a partially known token could brute-force the registration completion.
 
-**Fix:** Add aggressive throttling: `->middleware('throttle:3,5')`.
+**Fix:** Add aggressive throttling: `->middleware('throttle:3,5')`. -->
 
 ---
 
-### HIGH-03 · No Rate Limiting on API/Notification Endpoints
+<!-- ### HIGH-03 · No Rate Limiting on API/Notification Endpoints
 
 **File:** `routes/api.php`
 
 All notification polling and Head dashboard API routes (`/notifications/counts`, `/notifications/list`, `/head/my-transaction-status`, etc.) lack `throttle` middleware. The frontend polls `/notifications/counts` every 30 seconds — a malicious user could flood these endpoints for DoS.
 
-**Fix:** Add `throttle:60,1` to all API routes.
+**Fix:** Add `throttle:60,1` to all API routes. -->
 
 ---
 
-### HIGH-04 · User Enumeration via Forgot Password
+<!-- ### HIGH-04 · User Enumeration via Forgot Password
 
 **File:** `app/Http/Controllers/Auth/ForgotPasswordController.php` (lines 37–47)
 
@@ -157,7 +157,7 @@ if (!$user->email) {
 
 Three distinct responses reveal whether an Employee ID exists and whether it has an email. This allows complete enumeration of the user directory.
 
-**Fix:** Return a single generic message regardless: *"If an account with that Employee ID exists, a reset link has been sent."*
+**Fix:** Return a single generic message regardless: *"If an account with that Employee ID exists, a reset link has been sent."* -->
 
 ---
 

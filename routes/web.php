@@ -14,18 +14,18 @@ Route::post('/login/check-lock', [LoginController::class, 'checkLock'])->name('l
 
 // Password Reset Routes
 Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
-Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
+Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:5,1')->name('password.email');
 Route::get('/reset-password/{token}', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset');
-Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
+Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 
 // Public Email Verification Routes
 Route::get('/verify-email/{token}', [EmailVerificationController::class, 'show'])
     ->name('verify.email');
 
-Route::get('/profile/verify-email/{token}', [ProfileController::class, 'verifyEmail'])
+Route::get('/profile/verify-email/{id}/{token}', [ProfileController::class, 'verifyEmail'])
     ->name('profile.verify-email');
 
-Route::post('/complete-registration', [EmailVerificationController::class, 'completeRegistration'])->name('complete.registration');
+Route::post('/complete-registration', [EmailVerificationController::class, 'completeRegistration'])->middleware('throttle:3,5')->name('complete.registration');
 
 require __DIR__.'/auth.php';
 require __DIR__.'/admin.php';

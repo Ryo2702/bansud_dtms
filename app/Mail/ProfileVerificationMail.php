@@ -24,7 +24,7 @@ class ProfileVerificationMail extends Mailable
     {
         $this->user = $user;
         $this->verificationToken = $verificationToken;
-        $this->verificationUrl = route('profile.verify-email', ['token' => $verificationToken]);
+        $this->verificationUrl = route('profile.verify-email', ['id' => $user->id, 'token' => $verificationToken]);
     }
 
     /**

@@ -4,7 +4,7 @@ use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\Head\HeadDashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'web'])->group(function () {
+Route::middleware(['auth', 'web', 'throttle:60,1'])->group(function () {
   Route::get('/notifications/counts', [NotificationController::class, 'getCounts'])
     ->name('notifications.counts');
 

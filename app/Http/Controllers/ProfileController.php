@@ -212,7 +212,7 @@ class ProfileController extends Controller
     {
         $verificationToken = \Illuminate\Support\Str::random(64);
         $user->update([
-            'verification_token' => $verificationToken,
+            'verification_token' => Hash::make($verificationToken),
             'token_expires_at' => now()->addHours(24),
         ]);
 
@@ -241,13 +241,14 @@ class ProfileController extends Controller
     /**
      * Verify email with token
      */
-    public function verifyEmail($token)
+    public function verifyEmail($id, $token)
     {
-        $user = User::where('verification_token', $token)
+        $user = User::where('id', $id)
+            ->whereNotNull('verification_token')
             ->where('token_expires_at', '>', now())
             ->first();
 
-        if (!$user) {
+        if (!$user || !\Illuminate\Support\Facades\Hash::check($token, $user->verification_token)) {
             return redirect()->route('login')->with('error', 'Invalid or expired verification link.');
         }
 

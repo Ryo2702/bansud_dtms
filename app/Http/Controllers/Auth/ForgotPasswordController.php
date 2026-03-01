@@ -31,20 +31,15 @@ class ForgotPasswordController extends Controller
             'employee_id' => 'required|string',
         ]);
 
+        $genericMessage = 'If an account with that Employee ID exists, a reset link has been sent.';
+
         // Find user by employee ID
         $user = User::where('employee_id', $request->employee_id)->first();
 
-        if (!$user) {
-            return back()->withErrors([
-                'employee_id' => 'We could not find a user with that Employee ID.',
-            ]);
-        }
-
-        // Check if user has an email
-        if (!$user->email) {
-            return back()->withErrors([
-                'employee_id' => 'This account does not have an email address associated. Please contact your administrator.',
-            ]);
+        // Return the same generic response regardless of whether the user exists
+        // or has an email, to prevent user enumeration via distinct error messages.
+        if (!$user || !$user->email) {
+            return back()->with('status', $genericMessage);
         }
 
         // Generate token
@@ -60,16 +55,19 @@ class ForgotPasswordController extends Controller
             ]
         );
 
-        // Send email
+        // Send email — silently swallow errors to avoid leaking state via timing
+        // or distinct failure messages.
         try {
             Mail::to($user->email)->send(new PasswordResetMail($user, $token));
-            
-            return back()->with('status', 'Password reset link has been sent to your email address!');
         } catch (\Exception $e) {
-            return back()->withErrors([
-                'employee_id' => 'Failed to send password reset email. Please try again later.',
+            // Log internally but do not expose the failure to the caller.
+            \Illuminate\Support\Facades\Log::error('Password reset email failed', [
+                'employee_id' => $request->employee_id,
+                'error' => $e->getMessage(),
             ]);
         }
+
+        return back()->with('status', $genericMessage);
     }
 
     /**
