@@ -19,6 +19,7 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // Export route (both Admin and Head can export)
-        Route::get('/export', [ReportExportController::class, 'export'])->name('export');
+        Route::middleware(['role:Admin|Head'])
+            ->get('/export', [ReportExportController::class, 'export'])->name('export');
     });
 });

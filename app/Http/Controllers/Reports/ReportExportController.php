@@ -71,8 +71,10 @@ class ReportExportController extends Controller
         $reportType = $filters['report_type'] ?? 'created';
         $transactions = collect();
         
-        // Determine if this should be treated as a head report
-        $isHeadReport = $request->has('is_head_report') || !$user->hasRole('Admin');
+        // Determine if this should be treated as a head report.
+        // Never trust a client-supplied flag; derive scope exclusively from the
+        // server-side role.  Admins see all data; Heads see their department only.
+        $isHeadReport = $user->hasRole('Head');
 
         if ($reportType === 'reviewed') {
             // Build query for reviewed transactions
