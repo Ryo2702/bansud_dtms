@@ -33,7 +33,7 @@
             </div>
 
             {{-- Head Analytics Charts --}}
-            @include('dashboard.head-charts')
+            {{-- @include('dashboard.head-charts') --}}
         @endif
     </div>
 

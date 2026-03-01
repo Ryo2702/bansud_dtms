@@ -13,6 +13,7 @@
     $isCompleted = $stepStatus === 'completed';
     $isCurrent = $stepStatus === 'current';
     $isReturned = $stepStatus === 'returned';
+    $isCancelled = $stepStatus === 'cancelled';
 
     // Check if this step has a rejection from current iteration
     $stepRejection = null;
@@ -77,6 +78,7 @@
     // Border color based on time status (Red if beyond process time, Green if on time)
     // For returned steps with no timing data, default to red border to indicate the return
     $borderColor = match(true) {
+        $isCancelled => 'border-gray-500',
         $timeStatus === 'on-time' => 'border-green-600',
         $timeStatus === 'overdue' => 'border-red-600',
         $isReturned => 'border-red-300',
@@ -101,6 +103,8 @@
         {{-- Status Flag --}}
         @if ($isOrigin)
             <div class="w-3 h-3 bg-purple-500 rounded-full mb-1 shadow-sm"></div>
+        @elseif($isCancelled)
+            <div class="w-3 h-3 bg-gray-500 rounded-full mb-1 shadow-sm"></div>
         @elseif($isCompleted || $isCurrent)
             <div class="w-3 h-3 {{ $flagColor }} rounded-full mb-1 shadow-sm {{ $isCurrent ? 'animate-pulse' : '' }}"></div>
         @elseif($isReturned)
@@ -117,7 +121,8 @@
                     {{ $isCompleted && !$isOrigin ? 'bg-gradient-to-br from-green-500 to-green-600 text-white ' . $borderColor : '' }}
                     {{ $isCurrent ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white animate-pulse ' . $borderColor : '' }}
                     {{ $isReturned ? 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-300' : '' }}
-                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
+                    {{ $isCancelled ? 'bg-gradient-to-br from-gray-400 to-gray-500 text-white border-gray-500' : '' }}
+                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin && !$isCancelled ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
                 ">
             @if ($isOrigin)
                 <i data-lucide="home" class="w-6 h-6"></i>
@@ -125,6 +130,8 @@
                 <i data-lucide="check" class="w-6 h-6"></i>
             @elseif($isReturned)
                 <i data-lucide="x" class="w-6 h-6"></i>
+            @elseif($isCancelled)
+                <i data-lucide="ban" class="w-6 h-6"></i>
             @else
                 {{ $stepNumber }}
             @endif
@@ -132,7 +139,7 @@
 
         {{-- Step Label --}}
         <div
-            class="mt-3 px-4 py-2 rounded-xl text-center max-w-[180px] border-2 {{ $isOrigin ? 'border-purple-400 bg-gradient-to-br from-purple-50 to-purple-100' : $borderColor . ' bg-white' }} shadow-md transition-all group-hover:shadow-lg">
+            class="mt-3 px-4 py-2 rounded-xl text-center max-w-[180px] border-2 {{ $isOrigin ? 'border-purple-400 bg-gradient-to-br from-purple-50 to-purple-100' : ($isCancelled ? 'border-gray-500 bg-gray-50' : $borderColor . ' bg-white') }} shadow-md transition-all group-hover:shadow-lg">
             <div class="text-xs font-bold {{ $isOrigin ? 'text-purple-600' : 'text-gray-600' }} mb-1">
                 {{ $isOrigin ? 'ORIGIN' : 'STEP ' . $stepNumber }}
             </div>
@@ -162,6 +169,11 @@
                     Returned
                 </div>
                 @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
+            @elseif($isCancelled)
+                <div class="text-xs text-gray-500 mt-1 font-medium flex items-center justify-center gap-1">
+                    <i data-lucide="ban" class="w-3 h-3"></i>
+                    Cancelled
+                </div>
             @else
                 <div class="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1">
                     <i data-lucide="circle-dashed" class="w-3 h-3"></i>
@@ -190,6 +202,7 @@
     'isCompleted' => $isCompleted,
     'isCurrent' => $isCurrent,
     'isReturned' => $isReturned,
+    'isCancelled' => $isCancelled,
     'timeStatus' => $timeStatus,
     'processingMinutes' => $processingMinutes,
     'actualProcessingMinutes' => $actualProcessingMinutes,

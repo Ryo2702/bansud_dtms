@@ -10,12 +10,13 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 @php
                     $overallStartTime = $transaction->created_at;
-                    $overallEndTime = $transaction->completed_at ?? now();
+                    $overallEndTime = $transaction->completed_at
+                        ?? ($transaction->transaction_status === 'cancelled' ? $transaction->updated_at : now());
 
                     // Calculate total processing time from all steps for accurate seconds tracking
                     $totalProcessSeconds = 0;
                     foreach ($allSteps as $step) {
-                        if (!($step['is_origin'] ?? false) && isset($step['started_at'])) {
+                        if (!($step['is_origin'] ?? false) && isset($step['started_at']) && ($step['status'] ?? '') !== 'cancelled') {
                             $stepStart = \Carbon\Carbon::parse($step['started_at']);
                             $stepEnd = isset($step['completed_at']) 
                                 ? \Carbon\Carbon::parse($step['completed_at']) 
@@ -51,11 +52,18 @@
                     $minutesPerOfficeDay = $officeHoursPerDay * 60;
 
                     // Determine status from database or calculate
+                    $isCancelledTransaction = $transaction->transaction_status === 'cancelled';
                     $isOnTime = ($transaction->overall_processing_status ?? 'on_time') === 'on_time';
-                    $statusColor = $isOnTime ? 'green' : 'red';
-                    $statusBgColor = $isOnTime ? 'bg-green-50' : 'bg-red-50';
-                    $statusBorderColor = $isOnTime ? 'border-green-600' : 'border-red-600';
-                    $statusTextColor = $isOnTime ? 'text-green-700' : 'text-red-700';
+
+                    if ($isCancelledTransaction) {
+                        $statusBgColor = 'bg-gray-100';
+                        $statusBorderColor = 'border-gray-500';
+                        $statusTextColor = 'text-gray-600';
+                    } else {
+                        $statusBgColor = $isOnTime ? 'bg-green-50' : 'bg-red-50';
+                        $statusBorderColor = $isOnTime ? 'border-green-600' : 'border-red-600';
+                        $statusTextColor = $isOnTime ? 'text-green-700' : 'text-red-700';
+                    }
                 @endphp
 
                 <div class="{{ $statusBgColor }} p-3 rounded-lg border-2 {{ $statusBorderColor }}">
@@ -77,7 +85,12 @@
                     <div class="text-xs text-gray-500 mt-1">Sum of processing time</div>
 
                     <div class="flex items-center gap-2 mt-3">
-                        @if($isOnTime)
+                        @if($isCancelledTransaction)
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-500 text-white">
+                                <i data-lucide="ban" class="w-3 h-3 mr-1.5"></i>
+                                Cancelled
+                            </span>
+                        @elseif($isOnTime)
                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-green-600 text-white">
                                 <span class="w-2 h-2 bg-white rounded-full mr-1.5"></span>
                                 On Time
@@ -117,7 +130,7 @@
                     <span class="font-semibold text-gray-900">{{ $overallStartTime->format('M d, Y h:i A') }}</span>
                 </div>
                 <div>
-                    <span class="text-gray-600">{{ $transaction->completed_at ? 'Completed:' : 'Current Time:' }}</span>
+                    <span class="text-gray-600">{{ $transaction->completed_at ? 'Completed:' : ($transaction->transaction_status === 'cancelled' ? 'Cancelled at:' : 'Current Time:') }}</span>
                     <span class="font-semibold text-gray-900">{{ $overallEndTime->format('M d, Y h:i A') }}</span>
                 </div>
             </div>
@@ -137,6 +150,7 @@
                         $isOrigin = $step['is_origin'] ?? false;
                         $isCompleted = $step['status'] === 'completed';
                         $isCurrent = $step['status'] === 'current';
+                        $isCancelled = $step['status'] === 'cancelled';
 
                         if ($isOrigin) {
                             continue; // Skip origin department in this list
@@ -149,8 +163,11 @@
                         $actualDisplay = 'Not Started';
                         $stepStatusColor = 'gray';
 
-                        // Check if we have database value for actual processing minutes
-                        if (isset($step['actual_processing_minutes']) && $step['actual_processing_minutes'] > 0) {
+                        if ($isCancelled) {
+                            // Cancelled step — freeze display, do not count time up to now()
+                            $stepStatusColor = 'gray';
+                            $actualDisplay = 'Cancelled';
+                        } elseif (isset($step['actual_processing_minutes']) && $step['actual_processing_minutes'] > 0) {
                             // Use database value (more accurate)
                             $actualMinutes = (int) $step['actual_processing_minutes'];
                             $actualDisplay = formatProcessingTime($actualMinutes, $minutesPerOfficeDay);
@@ -193,6 +210,8 @@
                                             <span class="text-green-600">✓ Completed</span>
                                         @elseif($isCurrent)
                                             <span class="text-blue-600">● In Progress</span>
+                                        @elseif($isCancelled)
+                                            <span class="text-gray-500">⊘ Cancelled</span>
                                         @else
                                             <span class="text-gray-400">○ Pending</span>
                                         @endif
@@ -200,7 +219,7 @@
                                 </div>
                             </div>
 
-                            @if(isset($step['started_at']) && $actualMinutes > $expectedMinutes)
+                            @if(!$isCancelled && isset($step['started_at']) && $actualMinutes > $expectedMinutes)
                                 @php
                                     $stepDelayMinutes = $actualMinutes - $expectedMinutes;
                                 @endphp
@@ -223,7 +242,7 @@
                                 <div class="text-xs text-gray-500 mb-1">Actual Transaction Time</div>
                                 <div class="font-bold text-{{ $stepStatusColor }}-600">
                                     {{ $actualDisplay }}
-                                    @if(isset($step['started_at']) && $isCompleted)
+                                    @if(!$isCancelled && isset($step['started_at']) && $isCompleted)
                                         <div class="text-xs mt-1">
                                             ({{ $actualMinutes <= $expectedMinutes ? 'On Time' : 'Beyond Process Time' }})
                                         </div>

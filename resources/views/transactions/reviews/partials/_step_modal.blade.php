@@ -27,6 +27,11 @@
                         <i data-lucide="alert-circle" class="w-4 h-4 mr-1"></i>
                         Returned
                     </span>
+                @elseif($isCancelled ?? false)
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-200 text-gray-700 border border-gray-400">
+                        <i data-lucide="ban" class="w-4 h-4 mr-1"></i>
+                        Cancelled
+                    </span>
                 @else
                     <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
                         <i data-lucide="circle" class="w-4 h-4 mr-1"></i>

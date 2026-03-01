@@ -115,7 +115,11 @@
                         }
 
                         // Determine flag button colors
-                        if ($overdueStepsCount >= 2) {
+                        if ($transaction->transaction_status === 'cancelled') {
+                            $flagBorderColor = 'border-gray-500';
+                            $flagTextColor = 'text-gray-500';
+                            $flagHoverColor = 'hover:bg-gray-100';
+                        } elseif ($overdueStepsCount >= 2) {
                             $flagBorderColor = 'border-red-600';
                             $flagTextColor = 'text-red-600';
                             $flagHoverColor = 'hover:bg-red-50';

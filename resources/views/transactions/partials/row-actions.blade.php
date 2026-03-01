@@ -130,12 +130,22 @@
 
     {{-- Reminder button - only shown when transaction is overdue --}}
     @if ($transaction->transaction_status !== 'cancelled' && $isBeyondProcessing)
-        <button type="button"
-                onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
-                title="Send Reminder">
-            <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
-            Reminder
-        </button>
+        @if (Auth::user()->isAdmin())
+            <button type="button"
+                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                    title="Send Reminder">
+                <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
+                Reminder
+            </button>
+        @elseif (Auth::user()->isHead())
+            <button type="button"
+                    onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
+                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                    title="Send Follow-up">
+                <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
+                Follow-up
+            </button>
+        @endif
     @endif
 </div>

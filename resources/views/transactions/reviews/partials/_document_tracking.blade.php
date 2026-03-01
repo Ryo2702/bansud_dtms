@@ -161,7 +161,15 @@
             ]);
         }
     }
-@endphp
+    // If transaction is cancelled, mark any 'current' step as 'cancelled'
+    if ($transaction->transaction_status === 'cancelled') {
+        foreach ($allSteps as &$step) {
+            if ($step['status'] === 'current') {
+                $step['status'] = 'cancelled';
+            }
+        }
+        unset($step);
+    }@endphp
 
 @if (count($allSteps) > 0)
     {{-- Show cancellation alert if transaction is cancelled --}}

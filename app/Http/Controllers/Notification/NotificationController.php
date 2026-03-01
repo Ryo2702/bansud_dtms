@@ -97,7 +97,7 @@ class NotificationController extends Controller
                             if ($review) {
                                 $reviewHashid = encodeId($review->id);
                                 // Route to the review page
-                                $route = "/transactions/reviews/{$reviewHashid}";
+                                $route = "/transactions/reviews/{$reviewHashid}/review";
                             } else {
                                 // Fallback to transaction detail page
                                 $route = "/transactions/{$transactionHashid}";
