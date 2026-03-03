@@ -275,15 +275,17 @@ class DepartmentController extends Controller
     private function generateCodeTitle($title)
     {
         // Convert to uppercase and remove special characters
-        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $title));
-        
-        // Limit to 10 characters
-        $code = substr($code, 0, 10);
-        
-        // Ensure uniqueness
+      $words = preg_split('/\s+/', trim($title), -1, PREG_SPLIT_NO_EMPTY);
+        $code = '';
+
+        foreach ($words as $word) {
+            $code .= strtoupper(substr($word, 0, 1));
+        }
+
+        //Unique
         $baseCode = $code;
         $counter = 1;
-        while (Department::where('code', $code)->exists()) {
+        while (Department::where('code', $baseCode)->exists()) {
             $code = $baseCode . $counter;
             $counter++;
         }
