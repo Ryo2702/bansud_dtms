@@ -150,6 +150,48 @@ class DepartmentController extends Controller
         }
     }
 
+    public function users($id)
+    {
+        $department = Department::findOrFail($id);
+
+        $users = User::where('department_id', $id)
+            ->orderBy('name')
+            ->paginate(10);
+
+        $availableUsers = User::where(function ($query) use ($id) {
+                $query->whereNull('department_id')
+                      ->orWhere('department_id', '!=', $id);
+            })
+            ->where('first_name', 'not like', '%Admin%')
+            ->orderBy('first_name')
+            ->get(['id', 'first_name', 'last_name', 'email'])
+            ->map(function ($user) {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->first_name . ' ' . $user->last_name,
+                    'email' => $user->email,
+                ];
+            });
+
+        $users->getCollection()->transform(function ($user) {
+            return [
+                'id' => $user->id,
+                'name' => $user->first_name . ' ' . $user->last_name,
+                'email' => $user->email,
+            ];
+        });
+
+        return response()->json([
+            'department' => [
+                'id' => $department->id,
+                'name' => $department->name,
+                'code' => $department->code
+            ],
+            'users' => $users,
+            'available_users' => $availableUsers
+        ]);
+    }
+
     public function assignUser(Request $request, $id)
     {
         $request->validate(
