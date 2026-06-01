@@ -22,7 +22,7 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
         .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-color: #4F46E5;
             color: #ffffff;
             padding: 30px;
             text-align: center;
@@ -44,7 +44,7 @@
         .button {
             display: inline-block;
             padding: 14px 40px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-color: #4F46E5;
             color: #ffffff;
             text-decoration: none;
             border-radius: 5px;
@@ -52,6 +52,7 @@
             font-size: 16px;
         }
         .button:hover {
+            background-color: #4338CA;
             opacity: 0.9;
         }
         .info-box {

@@ -72,13 +72,14 @@
         .warning {
             background-color: #FEF3C7;
             border-left: 4px solid #F59E0B;
-            padding: 15px;
+           padding: 15px;
             margin: 20px 0;
             border-radius: 4px;
         }
     </style>
-</head>
-<body>
+
+    <html>
+    <body>
     <div class="container">
         <div class="header">
             <h1>Welcome to DTMS!</h1>

@@ -20,7 +20,7 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
         .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-color: #4F46E5;
             color: white;
             padding: 20px;
             border-radius: 10px 10px 0 0;
@@ -90,16 +90,16 @@
         }
         .button {
             display: inline-block;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-color: #4F46E5;
             color: white;
             padding: 12px 30px;
             text-decoration: none;
-            border-radius: 25px;
+            border-radius: 6px;
             margin: 20px 0;
             font-weight: bold;
         }
         .button:hover {
-            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            background-color: #4338CA;
         }
         .footer {
             text-align: center;
@@ -123,21 +123,21 @@
         <div class="header">
             <h1>
                 @if($notificationType === 'received')
-                    📥 Transaction Received
+                    Transaction Received
                 @elseif($notificationType === 'rejected')
-                    ❌ Transaction Rejected
+                    Transaction Rejected
                 @elseif($notificationType === 'cancelled')
-                    🚫 Transaction Cancelled
+                    Transaction Cancelled
                 @elseif($notificationType === 'pending_review')
-                    📋 New Transaction for Review
+                    New Transaction for Review
                 @elseif($notificationType === 'approved')
-                    ✅ Transaction Approved
+                    Transaction Approved
                 @elseif($notificationType === 'completed')
-                    🎉 Transaction Completed
+                    Transaction Completed
                 @elseif($notificationType === 'overdue')
-                    ⚠️ Transaction Overdue
+                    Transaction Overdue
                 @else
-                    📬 Transaction Update
+                    Transaction Update
                 @endif
             </h1>
             <span class="priority-badge {{ $transaction->level_of_urgency === 'highly_urgent' ? 'highly-urgent' : ($transaction->level_of_urgency === 'urgent' ? 'urgent' : 'normal') }}">
@@ -247,6 +247,11 @@
             <div class="detail-row">
                 <div class="detail-label">Submitted:</div>
                 <div class="detail-value">{{ $transaction->submitted_at?->format('M d, Y h:i A') ?? 'Not yet submitted' }}</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Requested By:</div>
+                <div class="detail-value">{{ $transaction->requested_by ?? 'N/A'}}</div>
             </div>
 
             @if($transaction->due_date)
