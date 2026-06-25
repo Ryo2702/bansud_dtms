@@ -1,13 +1,3 @@
-/**
- * Notification System
- *
- * - Polls /counts every 30 s (lightweight, no full-list fetch)
- * - Full list fetched only when the dropdown is opened
- * - Tab filtering (All / Unread) done in-memory — no extra requests
- * - Optimistic local updates on mark-read / mark-all-read
- * - Bell ring animation fires when unread count increases
- */
-
 const POLL_INTERVAL_MS = 30_000;
 
 let notificationData = [];
