@@ -29,19 +29,17 @@ class NotificationController extends Controller
 
             $isAdmin = $user->isAdmin();
 
-            $unreadCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
+            // Single query with conditional aggregation instead of two separate queries
+            $counts = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
                 ->where('is_read', false)
-                ->count();
-
-            $highPriorityCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
-                ->where('is_read', false)
-                ->whereIn('priority', ['highly_urgent', 'urgent'])
-                ->count();
+                ->selectRaw("COUNT(*) as unread_count")
+                ->selectRaw("SUM(CASE WHEN priority IN ('highly_urgent', 'urgent') THEN 1 ELSE 0 END) as high_priority_count")
+                ->first();
 
             return response()->json([
                 'success' => true,
-                'unread_count' => $unreadCount,
-                'high_priority_count' => $highPriorityCount,
+                'unread_count' => (int) $counts->unread_count,
+                'high_priority_count' => (int) $counts->high_priority_count,
             ]);
         } catch (\Exception $e) {
             \Log::error('Failed to fetch notification counts: ' . $e->getMessage());
@@ -74,25 +72,41 @@ class NotificationController extends Controller
             $limit  = $request->input('limit', 50);
             $isAdmin = $user->isAdmin();
 
-            $notifications = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
+            $notificationRecords = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
                 ->with($isAdmin ? ['transaction', 'actor', 'user.department'] : ['transaction', 'actor'])
                 ->byPriority()
                 ->latest('created_at')
                 ->limit($limit)
-                ->get()
-                ->map(function ($notification) use ($user, $isAdmin) {
+                ->get();
+
+            // Pre-fetch all pending reviews for this user in ONE query (fixes N+1)
+            $pendingReviewMap = [];
+            if (!$isAdmin) {
+                $transactionIds = $notificationRecords
+                    ->whereIn('type', ['pending', 'received', 'rejected'])
+                    ->pluck('transaction_id')
+                    ->unique()
+                    ->filter()
+                    ->values();
+
+                if ($transactionIds->isNotEmpty()) {
+                    $pendingReviewMap = \App\Models\TransactionReviewer::whereIn('transaction_id', $transactionIds)
+                        ->where('reviewer_id', $user->id)
+                        ->where('status', 'pending')
+                        ->get()
+                        ->keyBy('transaction_id');
+                }
+            }
+
+            $notifications = $notificationRecords->map(function ($notification) use ($user, $isAdmin, $pendingReviewMap) {
                     // Determine the correct route based on notification type and user role
                     $route = null;
                     $transactionHashid = $notification->transaction ? encodeId($notification->transaction_id) : null;
 
                     if ($notification->transaction && $transactionHashid) {
-                        // For non-admin review-related notifications, check if user has a pending review
+                        // For non-admin review-related notifications, check pre-fetched reviews
                         if (!$isAdmin && (in_array($notification->type, ['pending', 'received', 'rejected']) || $notification->action_type === 'pending_review')) {
-                            // Find the reviewer record for this user and transaction
-                            $review = $notification->transaction->reviewers()
-                                ->where('reviewer_id', $user->id)
-                                ->where('status', 'pending')
-                                ->first();
+                            $review = $pendingReviewMap[$notification->transaction_id] ?? null;
 
                             if ($review) {
                                 $reviewHashid = encodeId($review->id);
@@ -127,9 +141,8 @@ class NotificationController extends Controller
                     ];
                 });
 
-            $unreadCount = Notification::when(!$isAdmin, fn ($q) => $q->where('user_id', $user->id))
-                ->where('is_read', false)
-                ->count();
+            // Compute unread count from already-loaded collection instead of a separate query
+            $unreadCount = $notificationRecords->where('is_read', false)->count();
 
             return response()->json([
                 'success' => true,

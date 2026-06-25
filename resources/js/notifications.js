@@ -1,12 +1,18 @@
-const POLL_INTERVAL_MS = 30_000;
+const BASE_POLL_INTERVAL_MS = 30_000;
+const MAX_POLL_INTERVAL_MS  = 120_000;
 
 let notificationData = [];
 let activeTab        = 'all'; // 'all' | 'unread'
 let prevUnreadCount  = 0;
 let pollTimer        = null;
+let currentPollInterval = BASE_POLL_INTERVAL_MS;
+let consecutiveNoChange = 0;
 
 // DOM references — populated in initDOMRefs() inside DOMContentLoaded
 let bell, badge, list, dropdown, markAllBtn, tabs, unreadTabBadge, subtitle, footerInfo;
+
+// Cached CSRF token — queried once from DOM instead of on every API call
+let cachedCsrfToken = null;
 
 function initDOMRefs() {
     bell           = document.getElementById('notification-bell');
@@ -23,7 +29,10 @@ function initDOMRefs() {
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
 function csrfToken() {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (!cachedCsrfToken) {
+        cachedCsrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    }
+    return cachedCsrfToken;
 }
 
 function getIcon(type) {
@@ -204,6 +213,18 @@ async function fetchCounts() {
             // Ring the bell only when new notifications arrive
             if (newCount > prevUnreadCount) {
                 animateBell();
+                // Reset backoff when new notifications arrive
+                consecutiveNoChange = 0;
+                currentPollInterval = BASE_POLL_INTERVAL_MS;
+                restartPolling();
+            } else if (newCount === prevUnreadCount) {
+                // No change — increase backoff
+                consecutiveNoChange++;
+                currentPollInterval = Math.min(
+                    BASE_POLL_INTERVAL_MS * Math.pow(1.5, consecutiveNoChange),
+                    MAX_POLL_INTERVAL_MS
+                );
+                restartPolling();
             }
             prevUnreadCount = newCount;
             updateBadge(newCount);
@@ -269,10 +290,6 @@ function renderList(notifications) {
     }).join('');
 
     reinitIcons();
-
-    list.querySelectorAll('.notification-item').forEach(el => {
-        el.addEventListener('click', () => handleItemClick(el));
-    });
 }
 
 function applyTab() {
@@ -371,11 +388,26 @@ function setTab(tab) {
     applyTab();
 }
 
-// ─── Polling ──────────────────────────────────────────────────────────────────
+// ─── Polling with exponential backoff ─────────────────────────────────────────
 
 function startPolling() {
     fetchCounts(); // immediate initial call on page load
-    pollTimer = setInterval(fetchCounts, POLL_INTERVAL_MS);
+    pollTimer = setInterval(fetchCounts, currentPollInterval);
+}
+
+function restartPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(fetchCounts, currentPollInterval);
+}
+
+// ─── Debounce helper ──────────────────────────────────────────────────────────
+
+function debounce(fn, delay) {
+    let timer;
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+    };
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -404,10 +436,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tab switching
     tabs.forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
 
-    // Refresh count when the browser tab becomes visible again
-    document.addEventListener('visibilitychange', () => {
+    // Event delegation for notification items — avoids re-binding on every render
+    if (list) {
+        list.addEventListener('click', (e) => {
+            const item = e.target.closest('.notification-item');
+            if (item) handleItemClick(item);
+        });
+    }
+
+    // Debounced visibility change — prevents rapid-fire fetches on tab switching
+    const debouncedFetchCounts = debounce(() => {
         if (!document.hidden) fetchCounts();
-    });
+    }, 500);
+    document.addEventListener('visibilitychange', debouncedFetchCounts);
 
     startPolling();
 });

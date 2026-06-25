@@ -84,7 +84,7 @@ import {
     CheckSquare,
     PauseCircle,
     UserCheck,
-    BarChart2
+    BarChart2,
 } from "lucide";
 
 createIcons({
@@ -169,7 +169,12 @@ createIcons({
         Layers,
         CheckSquare,
         PauseCircle,
-        
+        Ban,
+        CheckCircle,
+        CornerUpLeft,
+        UserCheck,
+        BarChart2,
+        AlertTriangle,
     },
 });
 
@@ -232,7 +237,9 @@ window.lucide = {
                 Eye,
                 Mail,
                 UserCheck,
-                BarChart2
+                BarChart2,
+                CheckCircle,
+                AlertTriangle,
             },
         }),
 };

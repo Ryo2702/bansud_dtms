@@ -41,14 +41,18 @@ class NotificationHelper
             self::sendEmailNotification($transaction->creator, $transaction, 'received', $receiver);
         }
 
-        // Notify previous reviewers
+        // Notify previous reviewers — eager load user to prevent N+1
         $previousReviewers = $transaction->reviewers()
+            ->with('user')
             ->where('status', '!=', 'pending')
             ->get();
 
+        $bulkNotifications = [];
+        $now = system_now();
+
         foreach ($previousReviewers as $reviewer) {
             if ($reviewer->user && $reviewer->user->id !== $receiver->id) {
-                Notification::create([
+                $bulkNotifications[] = [
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
                     'transaction_status' => $transaction->transaction_status,
@@ -60,13 +64,19 @@ class NotificationHelper
                     'title' => 'Transaction Update: Received',
                     'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been received by {$receiver->name} at {$receiver->department?->name}.",
                     'is_read' => false,
-                    'data' => [
+                    'data' => json_encode([
                         'transaction_code' => $transaction->transaction_code,
                         'receiver_name' => $receiver->name,
                         'receiver_department' => $receiver->department?->name,
-                    ],
-                ]);
+                    ]),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        if (!empty($bulkNotifications)) {
+            Notification::insert($bulkNotifications);
         }
     }
 
@@ -125,14 +135,18 @@ class NotificationHelper
             ]);
         }
 
-        // Notify previous reviewers
+        // Notify previous reviewers — eager load user to prevent N+1
         $previousReviewers = $transaction->reviewers()
+            ->with('user')
             ->where('status', '!=', 'pending')
             ->get();
 
+        $bulkNotifications = [];
+        $now = system_now();
+
         foreach ($previousReviewers as $reviewer) {
             if ($reviewer->user && $reviewer->user->id !== $returner->id) {
-                Notification::create([
+                $bulkNotifications[] = [
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
                     'transaction_status' => $transaction->transaction_status,
@@ -144,8 +158,15 @@ class NotificationHelper
                     'title' => 'Transaction Update: Returned',
                     'message' => "Transaction {$transaction->transaction_code} you previously reviewed has been returned by {$returner->name} at {$returner->department?->name} for corrections and resubmission.",
                     'is_read' => false,
-                ]);
+                    'data' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        if (!empty($bulkNotifications)) {
+            Notification::insert($bulkNotifications);
         }
     }
 
@@ -154,12 +175,15 @@ class NotificationHelper
      */
     public static function notifyTransactionCancelled(Transaction $transaction, User $canceller, string $reason = null)
     {
-        // Notify all reviewers
-        $allReviewers = $transaction->reviewers()->get();
+        // Notify all reviewers — eager load user to prevent N+1
+        $allReviewers = $transaction->reviewers()->with('user')->get();
+        $bulkNotifications = [];
+        $now = system_now();
+        $emailRecipients = [];
 
         foreach ($allReviewers as $reviewer) {
             if ($reviewer->user && $reviewer->user->id !== $canceller->id) {
-                Notification::create([
+                $bulkNotifications[] = [
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
                     'transaction_status' => $transaction->transaction_status,
@@ -171,20 +195,31 @@ class NotificationHelper
                     'title' => 'Transaction Cancelled',
                     'message' => "Transaction {$transaction->transaction_code} has been cancelled by {$canceller->name} at {$canceller->department?->name}." . ($reason ? " Reason: {$reason}" : ""),
                     'is_read' => false,
-                    'data' => [
+                    'data' => json_encode([
                         'transaction_code' => $transaction->transaction_code,
                         'canceller_name' => $canceller->name,
                         'canceller_department' => $canceller->department?->name,
                         'reason' => $reason,
-                        'cancelled_at' => system_now()->toDateTimeString(),
-                    ],
-                ]);
+                        'cancelled_at' => $now->toDateTimeString(),
+                    ]),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
 
-                // Send email notification
+                // Collect email recipients for queued sending
                 if ($reviewer->user->email) {
-                    self::sendEmailNotification($reviewer->user, $transaction, 'cancelled', $canceller, $reason);
+                    $emailRecipients[] = $reviewer->user;
                 }
             }
+        }
+
+        if (!empty($bulkNotifications)) {
+            Notification::insert($bulkNotifications);
+        }
+
+        // Queue emails after bulk insert
+        foreach ($emailRecipients as $recipient) {
+            self::sendEmailNotification($recipient, $transaction, 'cancelled', $canceller, $reason);
         }
 
         // Notify origin department head
@@ -299,11 +334,14 @@ class NotificationHelper
             self::sendEmailNotification($transaction->creator, $transaction, 'completed');
         }
 
-        // Notify all reviewers who participated
-        $allReviewers = $transaction->reviewers()->where('status', 'approved')->get();
+        // Notify all reviewers who participated — eager load user, bulk insert
+        $allReviewers = $transaction->reviewers()->with('user')->where('status', 'approved')->get();
+        $bulkNotifications = [];
+        $now = system_now();
+
         foreach ($allReviewers as $reviewer) {
             if ($reviewer->user) {
-                Notification::create([
+                $bulkNotifications[] = [
                     'user_id' => $reviewer->user->id,
                     'transaction_id' => $transaction->id,
                     'transaction_status' => 'completed',
@@ -313,8 +351,15 @@ class NotificationHelper
                     'title' => 'Transaction Completed',
                     'message' => "Transaction {$transaction->transaction_code} you previously reviewed has successfully completed all workflow steps.",
                     'is_read' => false,
-                ]);
+                    'data' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        if (!empty($bulkNotifications)) {
+            Notification::insert($bulkNotifications);
         }
     }
 
@@ -363,12 +408,12 @@ class NotificationHelper
     {
         try {
             if ($user->email) {
-                Mail::to($user->email)->send(
+                Mail::to($user->email)->queue(
                     new TransactionNotificationMail($user, $transaction, $type, $actor, $reason, $reviewerRecord)
                 );
             }
         } catch (\Exception $e) {
-            \Log::error('Failed to send notification email: ' . $e->getMessage());
+            \Log::error('Failed to queue notification email: ' . $e->getMessage());
         }
     }
 
