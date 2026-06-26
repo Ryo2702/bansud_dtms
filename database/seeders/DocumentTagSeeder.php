@@ -13,22 +13,14 @@ class DocumentTagSeeder extends Seeder
         $documentTags = [
             // === PURCHASE REQUEST CORE ===
             ['name' => 'Purchase Request (PR)'],
-            ['name' => 'Technical Specifications / Terms of Reference (TOR)'],
-            ['name' => 'Cost Estimates / Market Study'],
-            ['name' => 'Justification / Request Memorandum'],
-            ['name' => 'Department Head Approval / Endorsement'],
 
             // === PLANNING DOCUMENTS ===
-            ['name' => 'Project Procurement Management Plan (PPMP)'],
             ['name' => 'Annual Procurement Plan (APP)'],
-            ['name' => 'APP Supplement'],
-            ['name' => 'Approved Budget for the Contract (ABC)'],
 
             // === BUDGET & ACCOUNTING ===
             ['name' => 'Certificate of Availability of Funds (CAF)'],
             ['name' => 'Budget Utilization Request (BURS)'],
             ['name' => 'Obligation Request and Status (ORS)'],
-            ['name' => 'Pre-Audit Certification'],
 
             // === BAC / PROCUREMENT ===
             ['name' => 'Request for Procurement Processing'],
@@ -40,24 +32,15 @@ class DocumentTagSeeder extends Seeder
             // === CONTRACT & PO ===
             ['name' => 'Purchase Order (PO)'],
             ['name' => 'Contract Agreement'],
-            ['name' => 'Approved Contract'],
             ['name' => 'Notice to Proceed'],
 
             // === IMPLEMENTATION & DELIVERY ===
-            ['name' => 'Program of Work (POW)'],
-            ['name' => 'Detailed Engineering Design'],
             ['name' => 'Inspection and Acceptance Report (IAR)'],
             ['name' => 'Inspection Report'],
             ['name' => 'Delivery Receipt'],
-            ['name' => 'Sales Invoice'],
-            ['name' => 'Official Receipt'],
-            ['name' => 'Progress Billing'],
-            ['name' => 'Certificate of Completion'],
 
             // === PAYMENT ===
             ['name' => 'Disbursement Voucher (DV)'],
-            ['name' => 'Billing Statement'],
-            ['name' => 'Summary of Expenses'],
             ['name' => 'Liquidation Report'],
 
             // === PROPERTY & INVENTORY ===
@@ -82,20 +65,10 @@ class DocumentTagSeeder extends Seeder
             // === GENERAL ADMIN ===
             ['name' => 'Memorandum'],
             ['name' => 'Office Order'],
-            ['name' => 'Routing Slip'],
-            ['name' => 'Sanggunian Resolution'],
-
             ['name' => 'Approve DTR'],
-            ['name' => 'DTR'],
             ['name' => 'Vouchers'],
-            ['name' => 'SALN'],
-            ['name' => 'NOSA'],
             ['name' => 'Photocopy of appointment'],
-            ['name' => 'Leave Cards'],
             ['name' => 'Clearance'],
-            ['name' => 'Certificate of No Pending Administrative'],
-            ['name' => 'GSIS Clearance'],
-            ['name' => 'Service Record'],
             ['name' => 'Accomplishment Report'],
             ['name' => 'Logbook/Biometric Records'],
             ['name' => 'Approved Payroll']

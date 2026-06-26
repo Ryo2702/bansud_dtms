@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use App\Models\TransactionType;
 use Illuminate\Support\Str;
 
 class TransactionTypeSeeder extends Seeder
@@ -33,18 +34,14 @@ class TransactionTypeSeeder extends Seeder
             'Terminal Leave Benefits'
         ];
 
-        $timestamp = now();
-
-        $data = collect($transactionTypes)->map(function ($name) use ($timestamp) {
-            return [
-                'name' => $name,
-                'slug' => Str::slug($name),
-                'is_active' => true,
-                'created_at' => $timestamp,
-                'updated_at' => $timestamp,
-            ];
-        })->toArray();
-
-        DB::table('transaction_types')->insert($data);
+        foreach ($transactionTypes as $name) {
+            TransactionType::firstOrCreate(
+                ['name' => $name],
+                [
+                    'slug' => Str::slug($name),
+                    'is_active' => true,
+                ]
+            );
+        }
     }
 }
