@@ -336,12 +336,6 @@
                         <div class="space-y-4">
                             @foreach ($approvalHistory as $approval)
                                 <div class="p-4 bg-green-50 rounded-lg border border-green-200 space-y-3">
-                                    <div class="flex items-center gap-2 text-green-700">
-                                        <i data-lucide="check-circle" class="w-5 h-5"></i>
-                                        @php $revNo = max($approval->revision_number, $approval->iteration_number, 1); @endphp
-                                        <span class="font-semibold">Approved - Rev #{{ $revNo }}</span>
-                                    </div>
-
                                     {{-- Approved By --}}
                                     <div class="space-y-2">
                                         <div class="text-xs text-gray-500 font-semibold">APPROVED BY</div>
@@ -409,22 +403,11 @@
                 @if ($resubNo > 1 && $reviewer->previousReviewer)
                     <x-card title="Previous Review">
                         <div class="p-4 bg-red-50 rounded-lg border border-red-200 space-y-4">
-                            <div class="flex items-center gap-2 text-error">
-                                <i data-lucide="x-circle" class="w-5 h-5"></i>
-                                <span class="font-semibold">Previously Returned - Rev #{{ $resubNo - 1 }}</span>
-                            </div>
-
                             {{-- Returned By --}}
                             @if ($reviewer->previousReviewer->reviewer)
                                 <div class="space-y-2">
                                     <div class="text-xs text-gray-500 font-semibold">RETURNED BY</div>
                                     <div class="flex items-center gap-3 p-3 bg-white rounded-lg border border-red-100">
-                                        <div class="avatar">
-                                            <div class="w-10 rounded-full">
-                                                <img src="https://ui-avatars.com/api/?name={{ urlencode($reviewer->previousReviewer->reviewer->name ?? 'Unknown') }}&background=random"
-                                                    alt="" />
-                                            </div>
-                                        </div>
                                         <div class="flex-1">
                                             <div class="text-sm font-semibold text-gray-900">
                                                 {{ $reviewer->previousReviewer->reviewer->name ?? 'Unknown' }}</div>

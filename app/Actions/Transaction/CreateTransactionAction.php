@@ -37,6 +37,7 @@ class CreateTransactionAction
         }
 
         // Print receipt - Temporarily disabled
+        //Hi Sir Job this is for the future purposes on it can update that can has print service vie thermal printer
         // $this->printService->printReceipt($transaction);
 
         return $transaction;

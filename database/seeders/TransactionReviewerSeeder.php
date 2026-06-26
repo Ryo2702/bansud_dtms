@@ -38,18 +38,18 @@ class TransactionReviewerSeeder extends Seeder
                 if (in_array($transaction->current_state, $returnedStates)) {
                     continue;
                 }
-                $reviewerCount += $this->addPendingReviewers($transaction, $users, $departments, 2);
+                $reviewerCount += $this->addPendingReviewers($transaction, $users, $departments, 5);
             } elseif ($transaction->transaction_status === 'completed') {
-                $reviewerCount += $this->addApprovedReviewers($transaction, $users, $departments, 1);
+                $reviewerCount += $this->addApprovedReviewers($transaction, $users, $departments, 5);
             } elseif ($transaction->transaction_status === 'cancelled') {
                 // Already has 1 cancelled reviewer, add 1 more pending before cancellation
-                $reviewerCount += $this->addPendingReviewers($transaction, $users, $departments, 1);
+                $reviewerCount += $this->addPendingReviewers($transaction, $users, $departments, 5);
             }
         }
 
         // Add return-to-origin reviewers only to plain in_progress transactions
         // that do NOT already have a 'returned' reviewer.
-        $reviewerCount += $this->addReturnToOriginReviewers($transactions, $users, $returnedStates, 2);
+        $reviewerCount += $this->addReturnToOriginReviewers($transactions, $users, $returnedStates, 5);
 
         $this->command->info("Created {$reviewerCount} additional transaction reviewers.");
     }

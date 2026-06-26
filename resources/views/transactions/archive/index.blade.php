@@ -82,7 +82,6 @@
                         [ 'label' => 'ID', 'key' => 'id', 'sortable' => true ],
                         ['label' => 'Document Tracking Number', 'key' => 'transaction_code', 'sortable' => true], 
                         ['label' => 'Transaction Type', 'key' => 'transaction_type', 'sortable' => true], 
-                        'Purpose', 
                         'Department', 
                         ['label' => 'Created By', 'key' => 'creator', 'sortable' => true], 
                         'Status', 
@@ -99,9 +98,6 @@
                             </td>
                             <td class="px-4 py-3">
                                 {{ $transaction->workflow->transactionType?->name ?? 'N/A' }}
-                            </td>
-                            <td class="px-4 py-3 max-w-xs truncate">
-                                {{ $transaction->purpose ?? 'N/A' }}
                             </td>
                             <td class="px-4 py-3">
                                 {{ $transaction->department->name ?? 'N/A' }}

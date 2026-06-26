@@ -175,7 +175,7 @@
                             </dd>
                         </div>
                          <div class="md:col-span-2">
-                            <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
+                            <dt class="text-sm text-gray-500">Transaction ID</dt>
                             <dd class="font-mono font-bold text-primary text-lg">
                                 {{ $transaction->workflow_id ?? 'N/A' }}
                             </dd>
@@ -187,30 +187,6 @@
                             <dd>
                                 @if($transaction->workflow && $transaction->workflow->classification)
                                     <x-classification-badge :classification="$transaction->workflow->classification" />
-                                @else
-                                    <span class="text-gray-400">N/A</span>
-                                @endif
-                            </dd>
-                        </div>
-
-                        {{-- Time Calculation Method --}}
-                        <div>
-                            <dt class="text-sm text-gray-500">Time Calculation Method</dt>
-                            <dd>
-                                @if($transaction->workflow && $transaction->workflow->time_calculation_method)
-                                    @php
-                                        $timeMethod = $transaction->workflow->time_calculation_method;
-                                        $timeColor = match($timeMethod) {
-                                            'office_days' => 'bg-blue-100 text-blue-800 border-blue-300',
-                                            'calendar_days' => 'bg-purple-100 text-purple-800 border-purple-300',
-                                            'working_hours' => 'bg-indigo-100 text-indigo-800 border-indigo-300',
-                                            default => 'bg-gray-100 text-gray-800 border-gray-300',
-                                        };
-                                    @endphp
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border-2 {{ $timeColor }}">
-                                        <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
-                                        {{ $timeCalculationLabels[$timeMethod] ?? ucwords(str_replace('_', ' ', $timeMethod)) }}
-                                    </span>
                                 @else
                                     <span class="text-gray-400">N/A</span>
                                 @endif
@@ -332,41 +308,12 @@
                                 {{ $transaction->created_at->format('M d, Y h:i A') }}
                             </dd>
                         </div>
-                        @if ($transaction->submitted_at)
-                            <div>
-                                <dt class="text-sm text-gray-500">Submitted At</dt>
-                                <dd class="font-medium">{{ $transaction->submitted_at->format('M d, Y h:i A') }}</dd>
-                            </div>
-                        @endif
                         @if ($transaction->completed_at)
                             <div>
                                 <dt class="text-sm text-gray-500">Completed At</dt>
                                 <dd class="font-medium">{{ $transaction->completed_at->format('M d, Y h:i A') }}</dd>
                             </div>
                         @endif
-                        <div>
-                            <dt class="text-sm text-gray-500">Expected Release Date</dt>
-                            <dd class="font-medium">
-                                @php
-                                    $expectedRelease = null;
-                                    if ($transaction->workflow && $transaction->created_at) {
-                                        $totalProcessingMinutes = 0;
-                                        $workflowSteps = $transaction->workflow_snapshot['steps'] ?? $transaction->workflow->getWorkflowSteps();
-                                        foreach ($workflowSteps as $step) {
-                                            $totalProcessingMinutes += $step['expected_processing_minutes'] ?? 0;
-                                        }
-                                        $expectedRelease = $transaction->created_at->copy()->addMinutes($totalProcessingMinutes);
-                                    }
-                                @endphp
-                                @if ($expectedRelease)
-                                    <i data-lucide="calendar-check" class="w-4 h-4 inline mr-1 text-blue-400"></i>
-                                    {{ $expectedRelease->format('M d, Y h:i A') }}
-                                    <span class="text-xs text-gray-500">({{ $expectedRelease->diffForHumans() }})</span>
-                                @else
-                                    <span class="text-gray-400">N/A</span>
-                                @endif
-                            </dd>
-                        </div>
 
                         @php
                             // Prepare current step info for processing status timer
@@ -444,32 +391,6 @@
                                 </dd>
                             </div>
                         @endif
-                        <div class="md:col-span-2">
-                            <dt class="text-sm text-gray-500 mb-2">Additional Document Attachment</dt>
-                            <dd class="flex flex-wrap gap-2">
-                                @php
-                                    $tags = $transaction->custom_document_tags;
-                                    if (is_string($tags)) {
-                                        $customTags = json_decode($tags, true);
-                                    } elseif (is_array($tags)) {
-                                        $customTags = $tags;
-                                    } else {
-                                        $customTags = null;
-                                    }
-                                @endphp
-                                @if (is_array($customTags) && count($customTags) > 0)
-                                    @foreach ($customTags as $tag)
-                                        <span
-                                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-500 text-white">
-                                            <i data-lucide="tag" class="w-3 h-3 mr-1"></i>
-                                            {{ is_array($tag) ? $tag['name'] ?? 'Unknown' : $tag }}
-                                        </span>
-                                    @endforeach
-                                @else
-                                    <span class="text-gray-400 text-xs">No Additional Attachment</span>
-                                @endif
-                            </dd>
-                        </div>
                     </div>
                 </x-card>
 

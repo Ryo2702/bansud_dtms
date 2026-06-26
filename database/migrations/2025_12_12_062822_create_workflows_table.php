@@ -41,8 +41,8 @@ return new class extends Migration
             // Return configuration
             $table->boolean('allow_return_to_originator')->default(true);
             $table->boolean('allow_return_to_previous')->default(true);
-            $table->boolean('allow_return_to_any_previous')->default(false);
-            $table->boolean('allow_return_to_specific_step')->default(false);
+            $table->boolean('allow_return_to_any_previous')->default(true);
+            $table->boolean('allow_return_to_specific_step')->default(true);
             $table->integer('max_return_count')->default(3); // Maximum times a step can be returned
             $table->json('return_rules')->nullable(); // Custom return rules per step
 
