@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,26 +15,31 @@
             padding: 20px;
             background-color: #f5f5f5;
         }
+
         .container {
             background-color: #ffffff;
             border-radius: 8px;
             padding: 40px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
+
         .header {
             text-align: center;
             margin-bottom: 30px;
             padding-bottom: 20px;
             border-bottom: 2px solid #4F46E5;
         }
+
         .header h1 {
             color: #4F46E5;
             margin: 0;
             font-size: 28px;
         }
+
         .content {
             margin: 30px 0;
         }
+
         .info-box {
             background-color: #F3F4F6;
             border-left: 4px solid #4F46E5;
@@ -41,12 +47,15 @@
             margin: 20px 0;
             border-radius: 4px;
         }
+
         .info-box p {
             margin: 5px 0;
         }
+
         .info-box strong {
             color: #4F46E5;
         }
+
         .button {
             display: inline-block;
             padding: 14px 32px;
@@ -58,9 +67,11 @@
             text-align: center;
             margin: 20px 0;
         }
+
         .button:hover {
             background-color: #4338CA;
         }
+
         .footer {
             margin-top: 40px;
             padding-top: 20px;
@@ -69,17 +80,17 @@
             font-size: 12px;
             color: #6B7280;
         }
+
         .warning {
             background-color: #FEF3C7;
             border-left: 4px solid #F59E0B;
-           padding: 15px;
+            padding: 15px;
             margin: 20px 0;
             border-radius: 4px;
         }
     </style>
 
-    <html>
-    <body>
+<body>
     <div class="container">
         <div class="header">
             <h1>Welcome to DTMS!</h1>
@@ -94,11 +105,14 @@
                 <p><strong>Your Employee Details:</strong></p>
                 <p><strong>Name:</strong> {{ $userName }}</p>
                 <p><strong>Email:</strong> {{ $userEmail }}</p>
-                <p><strong>Employee ID:</strong> <code style="background: #4F46E5; color: white; padding: 4px 8px; border-radius: 4px;">{{ $employeeId }}</code></p>
+                <p><strong>Employee ID:</strong> <code
+                        style="background: #4F46E5; color: white; padding: 4px 8px; border-radius: 4px;">{{ $employeeId }}</code>
+                </p>
                 <p><strong>Department:</strong> {{ $departmentName }}</p>
             </div>
 
-            <p>To complete your registration and access your account, please verify your email address and set your password by clicking the button below:</p>
+            <p>To complete your registration and access your account, please verify your email address and set your
+                password by clicking the button below:</p>
 
             <div style="text-align: center;">
                 <a href="{{ $verificationUrl }}" class="button">
@@ -120,7 +134,8 @@
                 {{ $verificationUrl }}
             </p>
 
-            <p style="margin-top: 30px;">If you didn't expect this email or have any questions, please contact your administrator immediately.</p>
+            <p style="margin-top: 30px;">If you didn't expect this email or have any questions, please contact your
+                administrator immediately.</p>
 
             <p>Best regards,<br>
         </div>
@@ -131,4 +146,5 @@
         </div>
     </div>
 </body>
+
 </html>

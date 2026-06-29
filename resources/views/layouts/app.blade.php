@@ -189,6 +189,7 @@
     {{-- Flash Messages --}}
     <x-toast :message="session('success')" type="success" title="Success" :timeout="5000" position="bottom-right" />
     <x-toast :message="session('error')" type="error" title="Error" :timeout="6000" position="bottom-right" />
+    <x-toast :message="session('warning')" type="warning" title="Warning" :timeout="8000" position="bottom-right" />
     <x-toast :messages="$errors->all()" type="warning" title="Validation Failed" :timeout="8000" position="bottom-right" />
 
     {{-- Logout Confirmation Modal --}}

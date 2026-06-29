@@ -75,7 +75,6 @@ class EmailVerificationController extends Controller
         try {
             $validated = $request->validated();
             
-            // Hash the token to find user
             $hashedToken = $this->tokenService->hash($validated['token']);
             
             $user = User::where('verification_token', $hashedToken)
@@ -86,17 +85,13 @@ class EmailVerificationController extends Controller
                 return back()->with('error', 'Invalid or expired verification request. Please use the latest verification email.');
             }
 
-            // Ensure token is still valid
             if ($user->isTokenExpired()) {
                 return back()->with('error', 'This verification link has expired. Please request a new verification email.');
             }
 
-            // If email was not marked verified yet, mark it now
             if (!$user->hasVerifiedEmail()) {
                 $user->email_verified_at = now();
             }
-
-            // Update user with password and mark as setup complete
             $user->update([
                 'password' => Hash::make($validated['password']),
                 'is_account_setup' => true,

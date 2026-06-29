@@ -7,6 +7,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
+use App\Mail\NewLoginAlertMail;
 use Illuminate\Validation\ValidationException;
 
 class LoginController extends Controller
@@ -35,6 +38,25 @@ class LoginController extends Controller
 
         if (Auth::attempt($credentials)) {
             $user = Auth::user();
+
+            // Check if there are other active sessions for this user
+            $otherSessionsExist = DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->where('id', '!=', session()->getId())
+                ->where('last_activity', '>=', now()->subMinutes(config('session.lifetime', 120))->getTimestamp())
+                ->exists();
+
+            if ($otherSessionsExist) {
+                // Send email notification
+                try {
+                    Mail::to($user->email)->send(new NewLoginAlertMail($user, $request->ip(), $request->userAgent()));
+                } catch (\Exception $e) {
+                    \Log::error('Failed to send login alert email: ' . $e->getMessage());
+                }
+
+                // Add flash warning
+                $request->session()->flash('warning', 'Another active session was detected for your account. We have sent a security notice to your email. Please logout other devices to refresh/secure your session.');
+            }
 
             $request->session()->regenerate();
             
@@ -68,9 +90,24 @@ class LoginController extends Controller
     {
         Auth::logout();
         $request->session()->invalidate();
+        $request->session()->put('daily_limit_start', now()->toDateTimeString());
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    public function logoutOtherDevices(Request $request)
+    {
+        $user = Auth::user();
+
+        if ($user) {
+            DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->where('id', '!=', session()->getId())
+                ->delete();
+        }
+
+        return back()->with('success', 'Successfully logged out of all other devices.');
     }
 
     protected function throttleKey(Request $request)

@@ -13,6 +13,39 @@
             <p class="mt-2 text-sm text-gray-600">Document Tracking Management System</p>
         </div>
 
+        {{-- Active Session Warning --}}
+        @php
+            $otherSessionsExist = \Illuminate\Support\Facades\DB::table('sessions')
+                ->where('user_id', auth()->id())
+                ->where('id', '!=', session()->getId())
+                ->where('last_activity', '>=', now()->subMinutes(config('session.lifetime', 120))->getTimestamp())
+                ->exists();
+        @endphp
+
+        @if ($otherSessionsExist)
+            <div class="mb-6 p-4 bg-amber-50 border-l-4 border-amber-500 rounded-r-lg shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 mt-0.5">
+                        <i data-lucide="alert-triangle" class="h-5 w-5 text-amber-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-semibold text-amber-800">Active Session Warning</h3>
+                        <div class="mt-1 text-xs text-amber-700">
+                            <p>Your account is currently logged in on another device or browser. For security, please logout of other devices to refresh your session.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex-shrink-0">
+                    <form action="{{ route('sessions.logout-others') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded transition-colors shadow-sm">
+                            Logout Other Devices
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
         {{-- Admin Dashboard --}}
         @if (auth()->user()->hasRole('Admin'))
             {{-- Admin Stats Grid --}}

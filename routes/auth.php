@@ -17,6 +17,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
 
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+    Route::post('/sessions/logout-others', [LoginController::class, 'logoutOtherDevices'])->name('sessions.logout-others');
 
     Route::prefix('profile')->name('profile.')->group(function () {
         Route::get('/', [ProfileController::class, 'show'])->name('show');
