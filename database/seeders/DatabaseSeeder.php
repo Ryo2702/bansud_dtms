@@ -16,38 +16,38 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // $this->call(RoleSeeder::class);
+        $this->call(RoleSeeder::class);
 
-        // $adminDepartment = Department::firstOrCreate(
-        //     ['code' => 'ADM'],
-        //     [
-        //         'name' => 'System Administrator',
-        //         'logo' => null,
-        //         'status' => true,
-        //     ]
-        // );
+        $adminDepartment = Department::firstOrCreate(
+            ['code' => 'ADM'],
+            [
+                'name' => 'System Administrator',
+                'logo' => null,
+                'status' => true,
+            ]
+        );
 
-        // $employeeIdGenerate = app(UserService::class);
-        // $adminEmployeeId = $employeeIdGenerate->generate($adminDepartment, 'Admin');
-        // $adminEmployeeId = 'ADMA-2026-999';
+        $employeeIdGenerate = app(UserService::class);
+        $adminEmployeeId = $employeeIdGenerate->generate($adminDepartment, 'Admin');
+        $adminEmployeeId = 'ADMA-2026-999';
 
-        // $admin = User::firstOrCreate(
-        //     ['email' => 'admin@example.com'],
-        //     [
-        //         'first_name' => 'System',
-        //         'last_name' => 'Admin',
-        //         'employee_id' => $adminEmployeeId,
-        //         'password' => Hash::make('password'),
-        //         'department_id' => $adminDepartment->id,
-        //         'type' => 'Admin',
-        //         'status' => true,
-        //         'email_verified_at' => now(),
-        //     ]
-        // );
-        // $admin->assignRole('Admin');
+        $admin = User::firstOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'first_name' => 'System',
+                'last_name' => 'Admin',
+                'employee_id' => $adminEmployeeId,
+                'password' => Hash::make('password'),
+                'department_id' => $adminDepartment->id,
+                'type' => 'Admin',
+                'status' => true,
+                'email_verified_at' => now(),
+            ]
+        );
+        $admin->assignRole('Admin');
 
-        // $this->call(DepartmentSeeder::class);
-        // $this->call(UserAccountSeeder::class);
+        $this->call(DepartmentSeeder::class);
+        $this->call(UserAccountSeeder::class);
 
         $this->call(DocumentTagSeeder::class);
         $this->call(TransactionTypeSeeder::class);
