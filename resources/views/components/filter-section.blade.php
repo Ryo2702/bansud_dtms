@@ -7,8 +7,8 @@
     'resultsText' => 'Showing all items',
 ])
 
-<div class="bg-white rounded-lg shadow-md mb-6">
-    <div class="p-6">
+<div class="card mb-6">
+    <div class="p-4 sm:p-5">
         {{-- Header --}}
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -17,14 +17,14 @@
             </h3>
             <button type="button"
                     onclick="clearFilters()"
-                    class="inline-flex items-center px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
+                    class="btn btn-ghost btn-sm">
                 <i data-lucide="x" class="w-4 h-4 mr-1"></i>
                 Clear All
             </button>
         </div>
 
         {{-- Filter Grid --}}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @foreach($filters as $filter)
                 <div class="mb-4">
                     <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -35,7 +35,7 @@
                         <input type="text"
                                id="{{ $filter['id'] }}"
                                placeholder="{{ $filter['placeholder'] ?? '' }}"
-                               class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                               class="input text-sm"
                                @if(isset($filter['onkeyup']))
                                    onkeyup="{{ $filter['onkeyup'] }}"
                                @else
@@ -44,7 +44,7 @@
 
                     @elseif($filter['type'] === 'select')
                         <select id="{{ $filter['id'] }}"
-                                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                class="select text-sm"
                                 @if(isset($filter['onchange']))
                                     onchange="{{ $filter['onchange'] }}"
                                 @else
@@ -59,7 +59,7 @@
                     @elseif($filter['type'] === 'date')
                         <input type="date"
                                id="{{ $filter['id'] }}"
-                               class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                               class="input text-sm"
                                @if(isset($filter['onchange']))
                                    onchange="{{ $filter['onchange'] }}"
                                @else
@@ -70,7 +70,7 @@
                         <input type="number"
                                id="{{ $filter['id'] }}"
                                placeholder="{{ $filter['placeholder'] ?? '' }}"
-                               class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                               class="input text-sm"
                                @if(isset($filter['onchange']))
                                    onchange="{{ $filter['onchange'] }}"
                                @else

@@ -14,7 +14,7 @@
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <span>{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}</span>
             </div>
-            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div class="flex flex-col items-start justify-between gap-3 xl:flex-row xl:items-center">
                 <div>
                     <h1 class="text-3xl font-bold">{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}</h1>
                     <p class="text-gray-600 mt-1">{{ $reviewer->transaction->transaction_code }}</p>
@@ -28,7 +28,7 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
             {{-- Main Content --}}
             <div class="lg:col-span-2 space-y-6">
                   {{-- Document Tracking --}}

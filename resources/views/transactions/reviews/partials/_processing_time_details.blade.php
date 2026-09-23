@@ -1,9 +1,9 @@
 {{-- Processing Time Details Component --}}
 @if(($reviewer->original_started_processing_at || $reviewer->started_processing_at) && $reviewer->received_status === 'received')
-<div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+<div class="rounded-lg border border-dtms-info/30 bg-dtms-info/10 p-4">
     <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="timer" class="w-5 h-5 text-blue-600"></i>
-        <h4 class="font-semibold text-blue-900">Processing Time Tracking</h4>
+        <i data-lucide="timer" class="w-5 h-5 text-dtms-primary"></i>
+        <h4 class="font-semibold text-dtms-secondary">Processing Time Tracking</h4>
     </div>
 
     {{-- Processing Status Alert — resolved via ProcessingStatusResolver (single source of truth) --}}
@@ -45,7 +45,7 @@
                     <div class="text-sm mt-1 space-y-1">
                         <p>The processing timer is currently paused because this transaction was returned for corrections.</p>
                         <p class="font-medium">Time spent before pause: {{ $reviewer->accumulated_processing_minutes ?? 0 }} minutes</p>
-                        <p class="text-xs text-gray-600 mt-2">✓ The timer will automatically resume when the transaction is resubmitted</p>
+                        <p class="mt-2 text-xs text-gray-600">✓ The timer will automatically resume when the transaction is resubmitted</p>
                     </div>
                 </div>
             </div>
@@ -99,10 +99,10 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {{-- Original Start Time (Never Reset) --}}
         @if($reviewer->original_started_processing_at)
-        <div class="bg-white rounded p-3 border border-blue-100">
+        <div class="rounded border border-dtms-info/20 bg-white p-3">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="play-circle" class="w-3 h-3"></i>
                 First Started Processing
@@ -118,7 +118,7 @@
 
         {{-- Current Session Start --}}
         @if($reviewer->started_processing_at && $reviewer->is_processing_paused === false)
-        <div class="bg-white rounded p-3 border border-blue-100">
+        <div class="rounded border border-dtms-info/20 bg-white p-3">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="clock" class="w-3 h-3"></i>
                 Current Session Started
@@ -134,12 +134,12 @@
 
         {{-- Accumulated Work Time --}}
         @if($reviewer->accumulated_processing_minutes > 0)
-        <div class="bg-white rounded p-3 border border-blue-100">
+        <div class="rounded border border-dtms-info/20 bg-white p-3">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="briefcase" class="w-3 h-3"></i>
                 Accumulated Work Time
             </dt>
-            <dd class="font-bold text-lg text-blue-600">
+            <dd class="text-lg font-bold text-dtms-primary">
                 {{ formatProcessingTime((int) $reviewer->accumulated_processing_minutes) }}
             </dd>
             <div class="text-xs text-gray-400 mt-1">
@@ -150,12 +150,12 @@
 
         {{-- Paused Time --}}
         @if($reviewer->total_paused_minutes > 0)
-        <div class="bg-white rounded p-3 border border-yellow-100">
+        <div class="rounded border border-dtms-warning/30 bg-white p-3">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="pause-circle" class="w-3 h-3"></i>
                 Total Paused Time
             </dt>
-            <dd class="font-bold text-lg text-yellow-600">
+            <dd class="text-lg font-bold text-dtms-warning">
                 {{ formatProcessingTime((int) $reviewer->total_paused_minutes) }}
             </dd>
             <div class="text-xs text-gray-400 mt-1">
@@ -166,12 +166,12 @@
 
         {{-- Effective Processing Time --}}
         @if($reviewer->actual_processing_minutes)
-        <div class="bg-white rounded p-3 border border-green-100">
+        <div class="rounded border border-dtms-success/30 bg-white p-3">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="zap" class="w-3 h-3"></i>
                 Effective Processing Time
             </dt>
-            <dd class="font-bold text-lg {{ $reviewer->processing_time_status === 'on_time' ? 'text-green-600' : 'text-red-600' }}">
+            <dd class="text-lg font-bold {{ $reviewer->processing_time_status === 'on_time' ? 'text-dtms-success' : 'text-dtms-error' }}">
                 {{ $reviewer->getFormattedProcessingTime() }}
             </dd>
             <div class="flex items-center gap-2 mt-1">
@@ -192,12 +192,12 @@
             $isOverdueForDisplay = $ps->isOverdue();
         @endphp
         @if(isset($deadlineForDisplay) && $deadlineForDisplay)
-        <div class="bg-white rounded p-3 border {{ $isOverdueForDisplay ? 'border-red-200' : 'border-blue-100' }}">
+        <div class="rounded border bg-white p-3 {{ $isOverdueForDisplay ? 'border-dtms-error/30' : 'border-dtms-info/20' }}">
             <dt class="text-xs text-gray-500 mb-1 flex items-center gap-1">
                 <i data-lucide="calendar-clock" class="w-3 h-3"></i>
                 Expected Completion
             </dt>
-            <dd class="font-medium text-sm {{ $isOverdueForDisplay ? 'text-red-600' : 'text-gray-900' }}">
+            <dd class="text-sm font-medium {{ $isOverdueForDisplay ? 'text-dtms-error' : 'text-gray-900' }}">
                 {{ $deadlineForDisplay->format('M d, Y h:i A') }}
             </dd>
             <div class="mt-1">
@@ -218,12 +218,12 @@
 
         {{-- Paused Status --}}
         @if($reviewer->is_processing_paused)
-        <div class="col-span-full bg-yellow-50 rounded p-3 border border-yellow-200">
+        <div class="col-span-full rounded border border-dtms-warning/30 bg-dtms-warning/10 p-3">
             <div class="flex items-center gap-2">
-                <i data-lucide="pause" class="w-4 h-4 text-yellow-600"></i>
+                <i data-lucide="pause" class="w-4 h-4 text-dtms-warning"></i>
                 <div class="flex-1">
-                    <div class="font-semibold text-yellow-900">Processing Paused</div>
-                    <div class="text-sm text-yellow-700">
+                    <div class="font-semibold text-dtms-secondary">Processing Paused</div>
+                    <div class="text-sm text-dtms-secondary">
                         Timer paused
                         @if($reviewer->processing_paused_at)
                             since {{ $reviewer->processing_paused_at->format('M d, Y h:i A') }}
@@ -236,12 +236,12 @@
 
         {{-- Returned Before --}}
         @if($reviewer->has_been_returned)
-        <div class="col-span-full bg-orange-50 rounded p-3 border border-orange-200">
+        <div class="col-span-full rounded border border-dtms-accent/30 bg-dtms-accent/10 p-3">
             <div class="flex items-center gap-2">
-                <i data-lucide="rotate-ccw" class="w-4 h-4 text-orange-600"></i>
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-dtms-accent"></i>
                 <div class="flex-1">
-                    <div class="font-semibold text-orange-900">Previously Returned</div>
-                    <div class="text-sm text-orange-700">
+                    <div class="font-semibold text-dtms-secondary">Previously Returned</div>
+                    <div class="text-sm text-dtms-secondary">
                         This transaction was returned for corrections before
                     </div>
                 </div>
@@ -252,9 +252,9 @@
 
     {{-- Pause History --}}
     @if($reviewer->pause_history && count($reviewer->pause_history) > 0)
-    <div class="mt-4 pt-4 border-t border-blue-200">
+    <div class="mt-4 border-t border-dtms-info/30 pt-4">
         <button type="button" onclick="document.getElementById('pause-history-{{ $reviewer->id }}').classList.toggle('hidden')"
-            class="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1">
+            class="flex items-center gap-1 text-xs text-dtms-primary hover:text-dtms-secondary">
             <i data-lucide="history" class="w-3 h-3"></i>
             View Pause History ({{ count($reviewer->pause_history) }} pauses)
         </button>

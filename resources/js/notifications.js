@@ -54,17 +54,17 @@ function getIcon(type) {
 
 function getIconColors(type) {
     const map = {
-        approved:             'bg-green-100 text-green-600',
-        canceled:             'bg-yellow-100 text-yellow-600',
-        pending:              'bg-blue-100 text-blue-600',
-        received:             'bg-indigo-100 text-indigo-600',
-        completed:            'bg-green-100 text-green-600',
-        overdue:              'bg-orange-100 text-orange-600',
-        reminder:             'bg-yellow-100 text-yellow-600',
-        returned:             'bg-amber-100 text-amber-600',
-        returned_to_previous: 'bg-amber-100 text-amber-600',
-        update:               'bg-purple-100 text-purple-600',
-        created_for_you:      'bg-teal-100 text-teal-600',
+        approved:             'bg-dtms-success/15 text-dtms-secondary',
+        canceled:             'bg-dtms-warning/15 text-dtms-secondary',
+        pending:              'bg-dtms-primary/10 text-dtms-primary',
+        received:             'bg-dtms-info/15 text-dtms-secondary',
+        completed:            'bg-dtms-success/15 text-dtms-secondary',
+        overdue:              'bg-dtms-error/15 text-dtms-secondary',
+        reminder:             'bg-dtms-warning/15 text-dtms-secondary',
+        returned:             'bg-dtms-accent/15 text-dtms-secondary',
+        returned_to_previous: 'bg-dtms-accent/15 text-dtms-secondary',
+        update:               'bg-dtms-secondary/10 text-dtms-secondary',
+        created_for_you:      'bg-dtms-info/15 text-dtms-secondary',
     };
     return map[type] ?? 'bg-gray-100 text-gray-600';
 }
@@ -146,8 +146,8 @@ function showListLoading() {
 function showListError(msg) {
     if (!list) return;
     list.innerHTML = `
-        <div class="py-8 text-center text-sm text-red-500">
-            <i data-lucide="wifi-off" class="w-6 h-6 mx-auto mb-2 text-red-400"></i>
+        <div class="py-8 text-center text-sm text-dtms-error">
+            <i data-lucide="wifi-off" class="mx-auto mb-2 h-6 w-6 text-dtms-error"></i>
             ${msg}
         </div>`;
     reinitIcons();
@@ -262,7 +262,7 @@ function renderList(notifications) {
             ? '<span class="notification-new-badge">NEW</span>'
             : '';
         const recipientTag = window.userConfig?.isAdmin && n.recipient_name
-            ? `<span class="flex items-center gap-1 text-[10px] text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded-full mt-0.5 w-fit">
+            ? `<span class="mt-0.5 flex w-fit items-center gap-1 rounded-full border border-dtms-info/30 bg-dtms-info/10 px-1.5 py-0.5 text-[10px] text-dtms-secondary">
                 <i data-lucide="user" class="w-3 h-3"></i>${n.recipient_name}</span>`
             : '';
 

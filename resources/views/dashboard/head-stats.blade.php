@@ -36,12 +36,12 @@
         ->count();
 @endphp
 
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <x-stat-card 
         title="Total Transactions" 
         :value="$myTransactions" 
         icon="file-text" 
-        color="blue"
+        color="primary"
         description="Transactions created by you" 
     />
 
@@ -49,7 +49,7 @@
         title="In Progress" 
         :value="$inProgressTransactions" 
         icon="clock" 
-        color="amber"
+        color="warning"
         description="Currently being processed" 
     />
 
@@ -57,7 +57,7 @@
         title="Returned" 
         :value="$returnedTransactions" 
         icon="corner-up-left" 
-        color="orange"
+        color="accent"
         description="Returned for revision" 
     />
 
@@ -65,7 +65,7 @@
         title="Completed" 
         :value="$completedTransactions" 
         icon="check-circle" 
-        color="green"
+        color="success"
         description="Successfully completed" 
     />
 
@@ -73,7 +73,7 @@
         title="Cancelled" 
         :value="$cancelledTransactions" 
         icon="x-circle" 
-        color="red"
+        color="error"
         description="Cancelled transactions" 
     />
 </div>

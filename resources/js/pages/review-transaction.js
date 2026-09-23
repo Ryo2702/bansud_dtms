@@ -73,14 +73,14 @@ window.showResubmitModal = function(reviewId, transactionCode, revisionNumber, r
                 
                 receiverHTML = `
                     <div class="avatar placeholder">
-                        <div class="bg-blue-600 text-white rounded-full w-8">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-full bg-dtms-primary text-white">
                             <span class="text-xs">${initials}</span>
                         </div>
                     </div>
                     <div>
-                        <p class="text-sm font-medium text-blue-900">${receiverName}</p>
-                        ${receiverEmail ? `<p class="text-xs text-blue-700">${receiverEmail}</p>` : ''}
-                        ${badgeText ? `<span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">${badgeText}</span>` : ''}
+                        <p class="text-sm font-medium text-dtms-primary">${receiverName}</p>
+                        ${receiverEmail ? `<p class="text-xs text-dtms-secondary">${receiverEmail}</p>` : ''}
+                        ${badgeText ? `<span class="badge badge-sm badge-primary mt-0.5">${badgeText}</span>` : ''}
                     </div>
                 `;
             } else {

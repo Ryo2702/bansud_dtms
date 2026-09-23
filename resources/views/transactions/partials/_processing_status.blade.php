@@ -23,7 +23,7 @@
         }
     @endphp
     <div class="rounded-lg p-4 border-2 transition-all duration-300
-        {{ $ps && $ps->isPausedForNonWorkingDay() ? 'bg-orange-50 border-orange-400 text-orange-900' : (!$hasStartedProcessing ? 'bg-blue-50 border-blue-400' : '') }}"
+        {{ $ps && $ps->isPausedForNonWorkingDay() ? 'bg-dtms-warning/15 border-dtms-warning text-dtms-secondary' : (!$hasStartedProcessing ? 'bg-dtms-primary/10 border-dtms-primary' : '') }}"
         id="processing-status-box">
         <div class="flex items-center justify-between gap-4">
             <div class="flex items-center gap-3">
@@ -46,11 +46,11 @@
                         @php
                             $expectedMin = $currentStepInfo['processing_minutes'] ?? 0;
                         @endphp
-                        <div class="text-lg font-bold text-orange-700">
+                        <div class="text-dtms-secondary text-lg font-bold">
                             Effective: {{ formatProcessingTime($ps->effectiveMinutes ?? 0) }}
                             / {{ formatProcessingTime($expectedMin) }}
                         </div>
-                        <div class="text-xs text-orange-600 mt-1">
+                        <div class="mt-1 text-xs text-dtms-secondary">
                             <i data-lucide="info" class="w-3 h-3 inline"></i>
                             Timer paused — today is {{ now()->isWeekend() ? 'a weekend' : 'a non-working day' }}. Only working hours are counted.
                         </div>
@@ -68,7 +68,7 @@
                             Calculating...
                         </div>
                     @else
-                        <div class="text-lg font-bold {{ $isReceived ? 'text-blue-700' : 'text-gray-600' }}">
+                        <div class="text-lg font-bold {{ $isReceived ? 'text-dtms-primary' : 'text-gray-600' }}">
                             {{ $isReceived ? 'Processing not yet started' : 'Awaiting Receive' }}
                         </div>
                     @endif
@@ -100,7 +100,7 @@
                     @endphp
                     Expected: {{ formatProcessingTime($stepMinutes) }}
                     @if ($timeMethod === 'office_days')
-                        <span class="text-blue-600">(Office Days)</span>
+                        <span class="text-dtms-primary">(Office Days)</span>
                     @endif
                 </div>
             </div>
@@ -143,7 +143,7 @@
                     const overHours = Math.floor(overMinutes / 60);
                     const overMins = overMinutes % 60;
                     countdownElement.innerHTML = `<span class="font-bold">OVERDUE: ${overHours}h ${overMins}m over limit</span>`;
-                    statusBox.className = 'rounded-lg p-4 border-2 transition-all duration-300 bg-red-50 border-red-500 text-red-900';
+                    statusBox.className = 'rounded-lg border-2 border-dtms-error bg-dtms-error/10 p-4 text-dtms-secondary transition-colors';
                     return;
                 }
 
@@ -164,7 +164,7 @@
                     timeString += `${seconds}<span class="text-xs">s</span>`;
 
                     countdownElement.innerHTML = timeString;
-                    statusBox.className = 'rounded-lg p-4 border-2 transition-all duration-300 bg-green-50 border-green-500 text-green-900';
+                    statusBox.className = 'rounded-lg border-2 border-dtms-success bg-dtms-success/10 p-4 text-dtms-secondary transition-colors';
 
                 } else if (timeRemaining <= 0 && timeRemaining > -twentyFourHours) {
                     const overdueTime = Math.abs(timeRemaining);
@@ -172,7 +172,7 @@
                     const minutes = Math.floor((overdueTime % (1000 * 60 * 60)) / (1000 * 60));
 
                     countdownElement.innerHTML = `<span class="font-bold">Beyond Time Processing: ${hours}h ${minutes}m</span>`;
-                    statusBox.className = 'rounded-lg p-4 border-2 transition-all duration-300 bg-orange-50 border-orange-500 text-orange-900';
+                    statusBox.className = 'rounded-lg border-2 border-dtms-accent bg-dtms-accent/10 p-4 text-dtms-secondary transition-colors';
 
                 } else {
                     const overdueTime = Math.abs(timeRemaining);
@@ -180,7 +180,7 @@
                     const hours = Math.floor((overdueTime % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
 
                     countdownElement.innerHTML = `<span class="font-bold">OVERDUE: ${days}d ${hours}h</span>`;
-                    statusBox.className = 'rounded-lg p-4 border-2 transition-all duration-300 bg-red-50 border-red-500 text-red-900';
+                    statusBox.className = 'rounded-lg border-2 border-dtms-error bg-dtms-error/10 p-4 text-dtms-secondary transition-colors';
                 }
             }
 

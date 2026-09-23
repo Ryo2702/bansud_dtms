@@ -19,7 +19,7 @@
 <div class="text-sm">
     @if ($autoReceived)
         {{-- Already auto-received --}}
-        <div class="flex items-center gap-1 text-purple-600">
+        <div class="flex items-center gap-1 text-dtms-primary">
             <i data-lucide="zap" class="w-4 h-4"></i>
             <span class="font-semibold">Auto-Received</span>
         </div>
@@ -28,7 +28,7 @@
         </div>
     @elseif ($review->received_status === 'received')
         {{-- Manually received --}}
-        <div class="flex items-center gap-1 text-green-600">
+        <div class="flex items-center gap-1 text-dtms-success">
             <i data-lucide="check-circle" class="w-4 h-4"></i>
             <span class="font-semibold">Received</span>
         </div>
@@ -37,11 +37,11 @@
         </div>
     @elseif ($isGracePeriodActive && $remainingMinutes !== null)
         {{-- Grace period active with countdown --}}
-        <div class="flex items-center gap-1 text-orange-600">
+        <div class="flex items-center gap-1 text-dtms-warning">
             <i data-lucide="timer" class="w-4 h-4"></i>
             <span class="font-semibold">Grace Period</span>
         </div>
-        <div class="text-xs font-mono font-bold text-orange-700 mt-0.5"
+        <div class="mt-0.5 font-mono text-xs font-bold text-dtms-warning"
              data-grace-countdown="{{ $gracePeriodEndsAt->timestamp }}"
              data-review-id="{{ $review->id }}">
             <span class="countdown-display">{{ gmdate('H:i:s', (int) floor($remainingMinutes * 60)) }}</span>
@@ -51,7 +51,7 @@
         </div>
     @elseif ($review->grace_period_ends_at && !$isGracePeriodActive)
         {{-- Grace period expired but not yet processed --}}
-        <div class="flex items-center gap-1 text-red-600">
+        <div class="flex items-center gap-1 text-dtms-error">
             <i data-lucide="clock-alert" class="w-4 h-4"></i>
             <span class="font-semibold">Expired</span>
         </div>

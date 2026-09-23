@@ -2,17 +2,17 @@
     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
 
     <div class="relative z-10 flex min-h-full items-center justify-center p-4">
-        <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-red-200 overflow-hidden">
-            <div class="flex items-center justify-between px-6 py-4 border-b border-red-200 bg-red-50">
+        <div class="w-full max-w-3xl overflow-hidden rounded-xl border border-dtms-error/30 bg-white shadow-xl">
+            <div class="flex items-center justify-between border-b border-dtms-error/30 bg-dtms-error/10 px-6 py-4">
                 <div>
-                    <h2 id="urgentQueueTitle" class="text-xl font-bold text-red-800">Reminder: Review Queue</h2>
-                    <p class="text-sm text-red-700">Click a transaction to select it, then click REVIEW to proceed.</p>
+                    <h2 id="urgentQueueTitle" class="text-xl font-bold text-dtms-secondary">Reminder: Review Queue</h2>
+                    <p class="text-sm text-dtms-error">Click a transaction to select it, then click REVIEW to proceed.</p>
                 </div>
                 <div class="flex items-center gap-4">
-                    <div class="text-sm font-semibold text-red-800">
+                    <div class="text-sm font-semibold text-dtms-secondary">
                         <span id="urgentQueueCount">0</span> urgent
                     </div>
-                    <button id="closeUrgentQueueBtn" type="button" class="text-red-600 hover:text-red-800 transition-colors" aria-label="Close">
+                    <button id="closeUrgentQueueBtn" type="button" class="text-dtms-error transition-colors hover:text-dtms-secondary" aria-label="Close">
                         <i data-lucide="x" class="w-6 h-6"></i>
                     </button>
                 </div>
@@ -24,10 +24,10 @@
                 </div>
             </div>
 
-            <div class="px-6 py-4 border-t border-red-200 bg-red-50 flex justify-end">
+            <div class="flex justify-end border-t border-dtms-error/30 bg-dtms-error/10 px-6 py-4">
                 <a id="urgentQueueReviewBtn"
                    href="#"
-                   class="inline-flex items-center px-5 py-2.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors">
+                   class="btn btn-error">
                     REVIEW
                 </a>
             </div>

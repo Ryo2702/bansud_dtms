@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="p-4 sm:p-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
         <x-page-header title="My Profile" subtitle="View and manage your profile information" />
 
         <div class="mx-auto">
             <!-- Profile Information Card -->
             <div class="lg:col-span-2">
-                <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                <div class="card overflow-hidden">
                     <div class="p-6">
                         <div class="flex items-start gap-6">
                             <!-- Avatar -->

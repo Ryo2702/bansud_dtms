@@ -102,12 +102,12 @@ let isInitialized = false;
                     : '';
 
                 return `
-                    <div class="flex items-center justify-between p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors">
+                    <div class="flex items-center justify-between rounded border border-gray-200 bg-white p-2 transition-colors hover:border-dtms-primary">
                         <label class="flex items-center gap-2 cursor-pointer flex-1">
                             <input type="checkbox"
                                    name="steps[${index}][document_tags][]"
                                    value="${attachment.id}"
-                                   class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 step-attachment-checkbox"
+                                   class="step-attachment-checkbox h-4 w-4 rounded border-gray-300 text-dtms-primary focus:ring-dtms-primary"
                                    data-step-index="${index}"
                                    data-attachment-id="${attachment.id}"
                                    ${isChecked ? 'checked' : ''}>
@@ -126,7 +126,7 @@ let isInitialized = false;
                             class="w-full px-4 py-3 text-sm font-medium flex items-center justify-between cursor-pointer hover:bg-gray-200 transition-colors rounded-t-lg"
                             onclick="toggleCollapse(${index})">
                         <div class="flex items-center gap-2">
-                            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="h-4 w-4 text-dtms-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                             </svg>
                             <span>Required Document Attachments</span>
@@ -141,7 +141,7 @@ let isInitialized = false;
                     <div class="hidden px-4 pb-4 pt-2 collapse-content-${index}">
                         <div class="flex items-center justify-end mb-2">
                             <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 select-all-attachments" data-step-index="${index}">
+                                <input type="checkbox" class="select-all-attachments h-4 w-4 rounded border-gray-300 text-dtms-primary focus:ring-dtms-primary" data-step-index="${index}">
                                 <span class="text-xs text-gray-600">Select All</span>
                             </label>
                         </div>
@@ -1265,7 +1265,7 @@ let isInitialized = false;
                 docsList.innerHTML = Array.from(checkboxes).map(cb => {
                     const label = cb.closest('label');
                     const docName = label ? label.querySelector('span').textContent : '';
-                    return `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">${escapeHtml(docName)}</span>`;
+                    return `<span class="badge badge-primary">${escapeHtml(docName)}</span>`;
                 }).join('');
             }
         } else {

@@ -11,7 +11,7 @@
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 <span>{{ $transaction->transaction_code }}</span>
             </div>
-            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div class="flex flex-col items-start justify-between gap-3 xl:flex-row xl:items-center">
                 <div>
                     <h1 class="text-3xl font-bold">{{ $transaction->transaction_code }}</h1>
                     <p class="text-gray-600 mt-1">{{ $transaction->workflow->transaction_name ?? 'Transaction Details' }}</p>
@@ -148,7 +148,7 @@
             'allSteps' => $allSteps
         ])
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
             {{-- Main Content --}}
             <div class="lg:col-span-2 space-y-6">
                 {{-- Transaction Info --}}
@@ -860,4 +860,3 @@
         <x-transactions.creator-resubmit-modal />
     </x-container>
 @endsection
-

@@ -3,7 +3,7 @@
 @section('title', 'Archived Transactions')
 
 @section('content')
-    <div class="container mx-auto px-4 py-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
         {{-- Header --}}
         <div class="flex justify-between items-center mb-6">
             <div>
@@ -143,7 +143,7 @@
                                                 @if ($workflowTags->count() > 0)
                                                     <div class="flex flex-wrap gap-1 max-w-[200px]">
                                                         @foreach ($workflowTags->take(3) as $tag)
-                                                            <span class="badge badge-sm badge-ghost" style="background-color: #10b981; color: white;"
+                                                            <span class="badge badge-sm badge-success"
                                                                 title="{{ $tag->description }}">
                                                                 {{ Str::limit($tag->name, 15) }}
                                                             </span>

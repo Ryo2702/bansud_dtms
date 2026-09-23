@@ -1,13 +1,13 @@
-<div class="bg-white rounded-lg shadow-md overflow-hidden">
-    <div class="p-6 border-b border-gray-200">
+<div class="card overflow-hidden">
+    <div class="border-b border-gray-200 p-4 sm:p-5">
         <h3 class="text-lg font-semibold text-gray-900">Quick Actions</h3>
     </div>
-    <div class="p-6">
+    <div class="p-4 sm:p-5">
         <div class="space-y-3">
             <a href="{{ route('transactions.create') }}"
-                class="flex items-center p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors duration-200">
-                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center mr-4">
-                    <i data-lucide="plus" class="w-6 h-6 text-white"></i>
+                class="flex items-center rounded-lg border border-dtms-primary/20 bg-dtms-primary/10 p-4 transition-colors hover:bg-dtms-primary/15">
+                <div class="mr-4 flex h-10 w-10 items-center justify-center rounded-lg bg-dtms-primary">
+                    <i data-lucide="plus" class="h-6 w-6 text-white"></i>
                 </div>
                 <div>
                     <p class="font-medium text-gray-900">Create New Transaction</p>
@@ -15,9 +15,9 @@
                 </div>
             </a>
             <a href="{{ route('transactions.list') }}"
-                class="flex items-center p-4 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors duration-200">
-                <div class="w-10 h-10 bg-gray-500 rounded-lg flex items-center justify-center mr-4">
-                    <i data-lucide="list" class="w-6 h-6 text-white"></i>
+                class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-4 transition-colors hover:bg-gray-100">
+                <div class="mr-4 flex h-10 w-10 items-center justify-center rounded-lg bg-dtms-secondary">
+                    <i data-lucide="list" class="h-6 w-6 text-white"></i>
                 </div>
                 <div>
                     <p class="font-medium text-gray-900">View All Transactions</p>
@@ -25,9 +25,9 @@
                 </div>
             </a>
             <a href="{{ route('reports.headReport') }}"
-                class="flex items-center p-4 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors duration-200">
-                <div class="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center mr-4">
-                    <i data-lucide="bar-chart-2" class="w-6 h-6 text-white"></i>
+                class="flex items-center rounded-lg border border-dtms-accent/30 bg-dtms-accent/10 p-4 transition-colors hover:bg-dtms-accent/15">
+                <div class="mr-4 flex h-10 w-10 items-center justify-center rounded-lg bg-dtms-accent">
+                    <i data-lucide="bar-chart-2" class="h-6 w-6 text-dtms-secondary"></i>
                 </div>
                 <div>
                     <p class="font-medium text-gray-900">View Reports</p>

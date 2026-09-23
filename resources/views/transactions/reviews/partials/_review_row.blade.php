@@ -1,4 +1,4 @@
-<tr class="hover:bg-gray-50 {{ $review->isOverdue() ? 'bg-red-50' : '' }}">
+<tr class="hover:bg-dtms-primary/5 {{ $review->isOverdue() ? 'bg-dtms-error/10' : '' }}">
     <td class="px-4 py-3">
         <span class="text-sm text-gray-600">#{{ $review->id }}</span>
     </td>
@@ -11,13 +11,13 @@
             {{ $review->transaction->transaction_code }}
         </a>
         @if ($review->status === 're_submit')
-            <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-orange-800 bg-orange-100 rounded ml-1">
+            <span class="badge badge-warning badge-sm ml-1">
                 <i data-lucide="arrow-left-circle" class="w-3 h-3 mr-1"></i>
                 Returned - Awaiting Resubmission
             </span>
         @elseif ($review->revision_number > 1 || $review->iteration_number > 1)
             @php $resubNo = max($review->revision_number, $review->iteration_number); @endphp
-            <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-cyan-800 bg-cyan-100 rounded ml-1">
+            <span class="badge badge-info badge-sm ml-1">
                 <i data-lucide="refresh-cw" class="w-3 h-3 mr-1"></i>
                 Resubmission #{{ $resubNo }}
             </span>
@@ -56,12 +56,12 @@
             <div class="text-sm font-medium">Step {{ $reviewerStepNum ?? '?' }}</div>
             <div class="text-xs text-gray-500">{{ $review->department->name ?? 'Unknown' }}</div>
             @if($review->isReturnToOrigin())
-                <div class="text-xs text-orange-500 mt-0.5 flex items-center gap-1">
+                <div class="mt-0.5 flex items-center gap-1 text-xs text-dtms-warning">
                     <i data-lucide="corner-down-left" class="w-3 h-3"></i>
                     Returned to Origin
                 </div>
             @elseif($returnedToDept && ($returnedToStep['department_id'] ?? null) != $reviewerDeptId)
-                <div class="text-xs text-purple-500 mt-0.5 flex items-center gap-1">
+                <div class="mt-0.5 flex items-center gap-1 text-xs text-dtms-secondary">
                     <i data-lucide="arrow-left-circle" class="w-3 h-3"></i>
                     Returned to: Step {{ $currentStepNum }} ({{ $returnedToDept }})
                 </div>

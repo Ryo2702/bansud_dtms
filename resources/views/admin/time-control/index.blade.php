@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="container mx-auto px-4 py-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
         @include('admin.time-control._header')
         @include('admin.time-control._alerts')
         @include('admin.time-control._time-status')
@@ -9,7 +9,7 @@
         @include('admin.time-control._custom-days-calendar')
         @include('admin.time-control._hour-limit')
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
             @include('admin.time-control._grace-period')
             <!-- @include('admin.time-control._custom-time') -->
             <!-- @include('admin.time-control._quick-presets') -->

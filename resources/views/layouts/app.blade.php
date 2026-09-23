@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="dtms">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
     <meta charset="UTF-8">
@@ -13,18 +13,18 @@
 
 <body class="min-h-screen bg-dtms-bg text-dtms-text">
     <!-- Mobile Sidebar Overlay -->
-    <div id="sidebar-overlay" class="fixed inset-0 z-40 bg-opacity-50 lg:hidden"></div>
+    <div id="sidebar-overlay" class="fixed inset-0 z-40 hidden bg-black/30 lg:hidden"></div>
 
     <!-- Main Layout Container -->
-    <nav class="flex h-screen overflow-hidden">
+    <nav class="flex h-dvh min-h-screen overflow-hidden">
         <!-- Sidebar -->
         <aside id="mobile-sidebar"
-            class="fixed top-0 left-0 z-50 w-64 h-screen text-dtms-primary transition-transform duration-300 ease-in-out transform -translate-x-full bg-white lg:translate-x-0 lg:static lg:shrink-0">
+            class="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full transform bg-white text-dtms-primary transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 lg:shrink-0">
             <x-sidebar />
         </aside>
 
 
-        <div class="flex flex-col flex-1 overflow-hidden">
+        <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
             @php
                 $user = Auth::user();
                 $isAdmin = $user->type === 'Admin';
@@ -36,22 +36,22 @@
             @endphp
 
 
-            <div class="navbar flex navbar-custom justify-between ">
-                <div class="navbar-start flex items-center justify-center">
+            <div class="navbar flex items-center justify-between navbar-custom">
+                <div class="navbar-start flex min-w-0 items-center">
                     <!-- Hamburger Menu Button (Mobile Only) -->
-                    <button id="hamburger-btn" class="hamburger-btn p-2 mr-2 rounded-lg lg:hidden">
+                    <button id="hamburger-btn" class="hamburger-btn mr-2 rounded-lg p-2 lg:hidden">
                         <i data-lucide="menu" class="hamburger-icon w-6 h-6"></i>
                     </button>
 
-                    <h1 class="text-3xl flex font-bold ml-2 navbar-title">
-                        <div class="mr-3">
+                    <h1 class="navbar-title flex min-w-0 items-center text-lg font-bold sm:text-xl">
+                        <div class="mr-3 shrink-0">
                             @if ($logo)
                                 <img src="{{ $logo }}" alt="Department Logo"
-                                    class="w-15 h-15 rounded-full lg:ml-0 border-2 border-white">
+                                    class="h-10 w-10 rounded-full border-2 border-white object-cover">
                             @endif
                         </div>
 
-                        <div class="items-center">
+                        <div class="min-w-0 truncate">
                             @if ($isAdmin)
                                 <span class="hidden sm:inline">System Administrator</span>
                                 <span class="sm:hidden">Admin</span>
@@ -67,20 +67,7 @@
                 </div>
 
 
-                <div class="navbar-end flex items-center gap-2">
-
-                    <!-- Message bell (shows pop-up toasts) -->
-                    {{-- <div class="relative">
-                        <button id="message-bell"
-                            class="message-bell-btn relative inline-flex items-center justify-center p-2 rounded-full transition-colors"
-                            title="Transaction Messages">
-                            <div class="relative">
-                                <i data-lucide="message-circle" class="message-bell-icon w-6 h-6"></i>
-                                <span id="message-badge"
-                                    class="hidden absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-blue-600 rounded-full"></span>
-                            </div>
-                        </button>
-                    </div> --}}
+                <div class="navbar-end flex items-center gap-1 sm:gap-2">
 
                     <!-- Notification bell -->
                     <div class="relative" id="notification-container">
@@ -90,19 +77,19 @@
                             <div class="relative">
                                 <i data-lucide="bell" class="notification-bell-icon w-6 h-6"></i>
                                 <span id="notification-badge"
-                                    class="hidden absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-xs font-bold leading-none text-white bg-red-600 rounded-full"></span>
+                                    class="hidden absolute -top-1 -right-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-dtms-error px-1 text-xs font-bold leading-none text-white"></span>
                             </div>
                         </button>
 
                         <!-- Notification Dropdown -->
                         <div id="notification-dropdown"
-                            class="hidden absolute right-0 mt-3 w-96 bg-white text-gray-900 rounded-xl shadow-2xl notification-dropdown overflow-hidden"
+                            class="notification-dropdown absolute right-0 mt-3 hidden overflow-hidden rounded-xl bg-white text-gray-900 shadow-xl sm:w-96"
                             style="z-index: 200;">
 
                             <!-- Header -->
                             <div class="px-4 py-3 notification-dropdown-header flex items-center justify-between">
                                 <div>
-                                    <h3 class="font-bold text-base" style="color: #27548A;">Notifications</h3>
+                                    <h3 class="text-dtms-primary text-base font-bold">Notifications</h3>
                                     <p class="text-xs text-gray-500" id="notification-subtitle">Recent updates</p>
                                 </div>
                                 <button id="mark-all-read"
@@ -119,7 +106,7 @@
                                 <button class="notification-tab py-2 text-sm font-medium transition-colors text-gray-400" data-tab="unread">
                                     Unread
                                     <span id="unread-tab-badge"
-                                        class="hidden ml-1 text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-semibold"></span>
+                                        class="hidden ml-1 rounded-full bg-dtms-error/10 px-1.5 py-0.5 text-[10px] font-semibold text-dtms-error"></span>
                                 </button>
                             </div>
 
@@ -138,40 +125,20 @@
                         </div>
                     </div>
 
-                    <!-- Search Bar Desktop -->
-                    <div
-                        class="fixed top-18 left-1/2 transform -translate-x-1/2 hidden md:block z-30 w-full max-w-2xl px-4">
-                        <form action="{{ route('transactions.search') }}" method="POST"
-                            class="flex items-center bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2">
-                            @csrf
-                            <div class="relative flex-1">
-                                <input type="text" name="tracking_number"
-                                    placeholder="Search Document Tracking Number..."
-                                    class="w-full px-4 py-3 pr-10 text-base bg-white border-2 border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    required>
-                                <button type="submit"
-                                    class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-blue-600 transition-colors"
-                                    title="Search Transaction">
-                                    <i data-lucide="search" class="w-5 h-5"></i>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-
                 </div>
             </div>
 
-            <!-- Search Bar Mobile -->
-            <div class="block md:hidden bg-white border-b border-gray-200 px-4 py-2 mb-4">
+            <!-- Document Search -->
+            <div class="border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
                 <form action="{{ route('transactions.search') }}" method="POST"
-                    class="flex items-center bg-white border border-gray-200 rounded-lg shadow-md px-2 py-1">
+                    class="mx-auto flex w-full max-w-2xl items-center rounded-lg border border-gray-200 bg-white px-2 py-1 shadow-sm">
                     @csrf
                     <div class="relative flex-1">
-                        <input type="text" name="tracking_number" placeholder="Search Tracking Number..."
-                            class="w-full px-3 py-2 pr-9 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        <input type="text" name="tracking_number" placeholder="Search document tracking number..."
+                            class="input w-full border-0 bg-transparent pr-10 text-sm shadow-none focus:ring-0"
                             required>
                         <button type="submit"
-                            class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-blue-600 transition-colors"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 transition-colors hover:text-dtms-primary"
                             title="Search Transaction">
                             <i data-lucide="search" class="w-4 h-4"></i>
                         </button>
@@ -180,7 +147,7 @@
             </div>
 
             <!-- Main Content Area -->
-            <main class="flex-1 p-6 md:pt-40 overflow-y-auto bg-dtms-bg relative mt-12 md:mt-0">
+            <main class="min-w-0 flex-1 overflow-y-auto bg-dtms-bg">
                 @yield('content')
             </main>
         </div>

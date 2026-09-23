@@ -25,12 +25,12 @@
 <tr class="border-b hover:bg-gray-50 transition-colors">
     {{-- TS# --}}
     <td class="px-4 py-3">
-        <a href="{{ route('transactions.show', $transaction) }}" class="font-mono text-sm text-blue-600 hover:underline">
+        <a href="{{ route('transactions.show', $transaction) }}" class="font-mono text-sm text-dtms-primary hover:underline">
             {{ $transaction->workflow_id }}
         </a>
         @if (str_starts_with($transaction->current_state, 'returned_to_'))
             <div class="mt-1">
-                <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">
+                <span class="badge badge-error badge-sm">
                     <i data-lucide="alert-circle" class="w-3 h-3 mr-1"></i>
                     Action Required
                 </span>
@@ -40,7 +40,7 @@
 
     {{-- Document Tracking Number --}}
     <td class="px-4 py-3">
-        <a href="{{ route('transactions.show', $transaction) }}" class="font-mono text-sm text-blue-600 hover:underline">
+        <a href="{{ route('transactions.show', $transaction) }}" class="font-mono text-sm text-dtms-primary hover:underline">
             {{ $transaction->transaction_code }}
         </a>
     </td>
@@ -58,13 +58,13 @@
             @php
                 $classification = $transaction->workflow->classification;
                 $classColor = match($classification) {
-                    'simple' => 'bg-green-100 text-green-800',
-                    'complex' => 'bg-yellow-100 text-yellow-800',
-                    'highly_technical' => 'bg-red-100 text-red-800',
-                    default => 'bg-gray-100 text-gray-800',
+                    'simple' => 'badge-success',
+                    'complex' => 'badge-warning',
+                    'highly_technical' => 'badge-error',
+                    default => 'badge-neutral',
                 };
             @endphp
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $classColor }}">
+            <span class="badge {{ $classColor }}">
                 <i data-lucide="layers" class="w-3 h-3 mr-1"></i>
                 {{ $classificationLabels[$classification] ?? ucfirst($classification) }}
             </span>
@@ -81,19 +81,19 @@
     <td class="px-4 py-3">
         @php
             $statusConfig = [
-                'in_progress' => ['bg' => 'bg-blue-100', 'text' => 'text-blue-800', 'label' => 'In Progress'],
-                'completed' => ['bg' => 'bg-green-100', 'text' => 'text-green-800', 'label' => 'Completed'],
-                'cancelled' => ['bg' => 'bg-gray-100', 'text' => 'text-gray-800', 'label' => 'Cancelled'],
+                'in_progress' => ['class' => 'badge-primary', 'label' => 'In Progress'],
+                'completed' => ['class' => 'badge-success', 'label' => 'Completed'],
+                'cancelled' => ['class' => 'badge-neutral', 'label' => 'Cancelled'],
             ];
 
             $status = $transaction->transaction_status;
             if (str_starts_with($transaction->current_state, 'returned_to_')) {
-                $config = ['bg' => 'bg-red-100', 'text' => 'text-red-800', 'label' => 'Returned'];
+                $config = ['class' => 'badge-error', 'label' => 'Returned'];
             } else {
-                $config = $statusConfig[$status] ?? ['bg' => 'bg-gray-100', 'text' => 'text-gray-800', 'label' => ucfirst($status)];
+                $config = $statusConfig[$status] ?? ['class' => 'badge-neutral', 'label' => ucfirst($status)];
             }
         @endphp
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full {{ $config['bg'] }} {{ $config['text'] }}" data-status="{{ $config['label'] }}">
+        <span class="badge {{ $config['class'] }}" data-status="{{ $config['label'] }}">
             {{ $config['label'] }}
         </span>
     </td>

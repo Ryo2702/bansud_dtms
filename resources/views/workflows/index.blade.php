@@ -3,14 +3,14 @@
 @section('title', 'Workflow Management')
 
 @section('content')
-    <div class="container mx-auto px-4 py-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
         {{-- Header --}}
         <div class="flex justify-between items-center mb-6">
             <div>
                 <h1 class="text-2xl font-bold text-gray-900">Transaction</h1>
                 <p class="text-gray-600 mt-1">Configure document routing workflows</p>
             </div>
-            <a href="{{ route('admin.workflows.create') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">
+            <a href="{{ route('admin.workflows.create') }}" class="btn btn-primary">
                 <i data-lucide="plus" class="w-5 h-5 mr-2"></i>
                 Create Workflow
             </a>
@@ -138,7 +138,7 @@
                                                 <div class="flex items-center gap-2">
                                                     <span class="font-medium">{{ $workflow->transactionType->name ?? $workflow->transaction_name }}</span>
                                                     @if ($workflow->isCustomWorkflow())
-                                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded" title="Custom workflow created by department head">Custom</span>
+                                                        <span class="badge badge-primary badge-sm" title="Custom workflow created by department head">Custom</span>
                                                     @endif
                                                 </div>
                                                 @if ($workflow->description)
@@ -185,7 +185,7 @@
                                                     class="flex items-center gap-2 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
                                                     <div class="flex flex-wrap gap-1 max-w-[200px]">
                                                         @foreach ($originDepts->take(2) as $dept)
-                                                            <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded" title="{{ $dept->name }}">
+                                                            <span class="badge badge-primary badge-sm" title="{{ $dept->name }}">
                                                                 {{ Str::limit($dept->name, 12) }}
                                                             </span>
                                                         @endforeach
@@ -210,9 +210,9 @@
                                                     <div class="group relative">
                                                         <div class="flex items-center">
                                                             <div
-                                                                class="flex items-center bg-gray-100 rounded-lg px-2 py-1 border border-gray-200 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer">
+                                                                class="flex cursor-pointer items-center rounded-lg border border-gray-200 bg-gray-100 px-2 py-1 transition-colors hover:bg-dtms-primary hover:text-white">
                                                                 <span
-                                                                    class="flex items-center justify-center w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold mr-1.5">
+                                                                    class="mr-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-dtms-primary text-xs font-bold text-white">
                                                                     {{ $index + 1 }}
                                                                 </span>
                                                                 <span
@@ -220,10 +220,10 @@
                                                             </div>
                                                             @if ($index < count($steps) - 1)
                                                                 <i data-lucide="arrow-right"
-                                                                    class="w-4 h-4 text-blue-600 mx-1 flex-shrink-0"></i>
+                                                                    class="mx-1 h-4 w-4 shrink-0 text-dtms-primary"></i>
                                                             @else
                                                                 <i data-lucide="check-circle"
-                                                                    class="w-4 h-4 text-green-600 ml-1 flex-shrink-0"></i>
+                                                                    class="ml-1 h-4 w-4 shrink-0 text-dtms-success"></i>
                                                             @endif
                                                         </div>
 
@@ -267,8 +267,7 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
                                             @if ($workflowTags->count() > 0)
                                                 <div class="flex flex-wrap gap-1 max-w-[200px]">
                                                     @foreach ($workflowTags->take(3) as $tag)
-                                                        <span class="badge badge-sm badge-ghost"
-                                                            style="background-color: #10b981; color: white;"
+                                                        <span class="badge badge-sm badge-success"
                                                             title="{{ $tag->description }}">
                                                             {{ Str::limit($tag->name, 15) }}
                                                         </span>
@@ -476,8 +475,8 @@ $workflowTags = $workflow->documentTags()->where('status', true)->get();
             let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">';
             departments.forEach(dept => {
                 html += `
-                    <div class="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                        <i data-lucide="building-2" class="w-5 h-5 text-blue-600"></i>
+                    <div class="flex items-center gap-2 rounded-lg border border-dtms-primary/20 bg-dtms-primary/10 p-3">
+                        <i data-lucide="building-2" class="h-5 w-5 text-dtms-primary"></i>
                         <span class="font-medium text-gray-900">${dept}</span>
                     </div>
                 `;

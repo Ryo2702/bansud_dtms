@@ -207,41 +207,41 @@ class User extends Authenticatable
     public function getVerificationStatusAttribute(): string
     {
         if ($this->trashed()) {
-            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Deleted</span>';
+            return '<span class="badge badge-neutral">Deleted</span>';
         }
 
         if ($this->isFullyActive()) {
-            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">🟢 Active</span>';
+            return '<span class="badge badge-success">🟢 Active</span>';
         }
 
         if ($this->hasVerifiedEmail() && !$this->hasCompletedSetup()) {
-            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">🟡 Setup Incomplete</span>';
+            return '<span class="badge badge-warning">🟡 Setup Incomplete</span>';
         }
 
         if (!$this->hasVerifiedEmail()) {
             if ($this->isTokenExpired()) {
-                return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">🔴 Expired</span>';
+                return '<span class="badge badge-error">🔴 Expired</span>';
             }
-            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">🔴 Pending</span>';
+            return '<span class="badge badge-error">🔴 Pending</span>';
         }
 
-        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Inactive</span>';
+        return '<span class="badge badge-neutral">Inactive</span>';
     }
 
     public function getFormattedTypeAttribute(): string
     {
         return match ($this->type) {
-            'Admin' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Admin</span>',
-            'Head' => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Head</span>',
-            default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">'.$this->type.'</span>'
+            'Admin' => '<span class="badge badge-error">Admin</span>',
+            'Head' => '<span class="badge badge-warning">Head</span>',
+            default => '<span class="badge badge-neutral">'.$this->type.'</span>'
         };
     }
 
     public function getFormattedStatusAttribute(): string
     {
         return $this->status
-            ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Active</span>'
-            : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Inactive</span>';
+            ? '<span class="badge badge-success">Active</span>'
+            : '<span class="badge badge-error">Inactive</span>';
     }
 
     public function hasValidMunicipalId(): bool

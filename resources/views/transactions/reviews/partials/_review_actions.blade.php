@@ -40,7 +40,7 @@
         <label class="block mb-2">
             <span class="text-lg font-semibold">Select Your Decision</span>
         </label>
-        <select id="decisionType" class="w-full border rounded-lg px-3 py-2 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <select id="decisionType" class="select text-lg">
             <option value="">Choose an action</option>
             <option value="approve">{{ $isResubmission ? 'Resubmit' : 'Approve' }}</option>
             <option value="return">Return</option>
@@ -51,8 +51,8 @@
     <div id="approveForm" class="decision-form hidden">
         @if ($isResubmission)
             {{-- Resubmission via Modal --}}
-            <div class="p-4 border-2 {{ $reviewer->selection_type === 'origin' ? 'border-indigo-400' : 'border-purple-400' }} rounded-lg {{ $reviewer->selection_type === 'origin' ? 'bg-indigo-50' : 'bg-purple-50' }}">
-                <h3 class="text-lg font-semibold {{ $reviewer->selection_type === 'origin' ? 'text-indigo-700' : 'text-purple-700' }} flex items-center gap-2 mb-3">
+            <div class="rounded-lg border-2 p-4 {{ $reviewer->selection_type === 'origin' ? 'border-dtms-accent bg-dtms-accent/10' : 'border-dtms-secondary bg-dtms-secondary/5' }}">
+                <h3 class="mb-3 flex items-center gap-2 text-lg font-semibold {{ $reviewer->selection_type === 'origin' ? 'text-dtms-primary' : 'text-dtms-secondary' }}">
                     <i data-lucide="{{ $reviewer->selection_type === 'origin' ? 'refresh-cw' : 'arrow-left-circle' }}" class="w-5 h-5"></i>
                     {{ $reviewer->selection_type === 'origin' ? 'Resubmit to Origin Review' : 'Resubmit to Previous Step Review' }}
                 </h3>
@@ -62,14 +62,14 @@
                 @if ($reviewer->selection_type === 'origin')
                     <button type="button"
                         onclick="openCreatorResubmitModal('{{ $reviewer->transaction->hashId }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                        class="btn btn-primary w-full">
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         Resubmit Transaction
                     </button>
                 @else
                     <button type="button"
                         onclick="openPreviousResubmitModal('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
-                        class="w-full px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                        class="btn btn-secondary w-full">
                         <i data-lucide="arrow-left-circle" class="w-4 h-4"></i>
                         Resubmit Transaction
                     </button>
@@ -92,9 +92,9 @@
                     {{-- Action Type Selection --}}
                     <div class="mb-4">
                         <label class="block mb-2">
-                            <span class="font-medium">Action Type <span class="text-red-500">*</span></span>
+                            <span class="font-medium">Action Type <span class="text-dtms-error">*</span></span>
                         </label>
-                        <select name="approve_type" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500" required id="approve_type">
+                        <select name="approve_type" class="select" required id="approve_type">
                             <option value="">Select action type...</option>
                             <option value="review">Review - Checks correctness without assuming liability</option>
                             <option value="validate">Validate - Confirms compliance with rules, plans, or law</option>
@@ -117,7 +117,7 @@
                         $buttonText = $isLastStep ? 'Forward Submit' : 'Submit Approve';
                     @endphp
                     <button type="submit"
-                        class="w-full px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                        class="btn btn-success w-full">
                         <i data-lucide="check" class="w-4 h-4"></i>
                         {{ $buttonText }}
                     </button>
@@ -142,10 +142,10 @@
                 {{-- Return Target Selection (Dropdown) --}}
                 <div class="mb-4">
                     <label class="block mb-2">
-                        <span class="font-medium">Return To <span class="text-red-500">*</span></span>
+                        <span class="font-medium">Return To <span class="text-dtms-error">*</span></span>
                     </label>
 
-                    <select name="return_target_reviewer_id" class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
+                    <select name="return_target_reviewer_id" class="select" required>
                         <option value="">Select where to return...</option>
                         
                         {{-- Return to Origin Option (hidden if already at origin) --}}
@@ -183,9 +183,9 @@
                 {{-- Return/Rejection Reason Category --}}
                 <div class="mb-4">
                     <label class="block mb-2">
-                        <span class="font-medium">Category <span class="text-red-500">*</span></span>
+                        <span class="font-medium">Category <span class="text-dtms-error">*</span></span>
                     </label>
-                    <select name="return_reason_category" class="w-full border rounded-md px-3 py-2 text-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" required>
+                    <select name="return_reason_category" class="select text-dtms-secondary" required>
                         <option value="">Select category...</option>
                         <option value="incomplete_documents">Incomplete Documents</option>
                         <option value="incorrect_information">Incorrect Information</option>
@@ -203,12 +203,12 @@
                     <label class="block mb-2">
                         <span class="font-medium">Reason for Return</span>
                     </label>
-                    <textarea name="return_reason" class="w-full border rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-yellow-400" rows="3"
+                    <textarea name="return_reason" class="textarea" rows="3"
                         placeholder="Please provide a detailed explanation for returning this transaction..."></textarea>
                 </div>
 
                 <button type="submit"
-                    class="w-full px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2">
+                    class="btn btn-warning w-full">
                     <i data-lucide="corner-up-left" class="w-4 h-4"></i>
                     Return Transaction
                 </button>
@@ -220,29 +220,29 @@
 <x-card>
     <div class="p-6 text-center">
         @if($reviewer->status === 'approved')
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 mb-4">
-                <i data-lucide="check-circle" class="w-8 h-8 text-green-600"></i>
+            <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-dtms-success/10">
+                <i data-lucide="check-circle" class="h-8 w-8 text-dtms-success"></i>
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">Already Approved</h3>
             <p class="text-gray-600 mb-4">
                 You have already approved this transaction. It has been forwarded to the next step in the workflow.
             </p>
             <a href="{{ route('transactions.reviews.index') }}"
-                class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                class="btn btn-ghost">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i>
                 Back to Reviews
             </a>
         @elseif(in_array($reviewer->status, ['returned', 're_submit']))
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-orange-100 mb-4">
-                <i data-lucide="clock" class="w-8 h-8 text-orange-600"></i>
+            <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-dtms-warning/10">
+                <i data-lucide="clock" class="h-8 w-8 text-dtms-warning"></i>
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">Awaiting Resubmission</h3>
             <p class="text-gray-600 mb-4">
                 You returned this transaction. It is now waiting for the receiving department to make corrections and resubmit.
             </p>
             <div class="flex flex-col items-center gap-3">
-                <span class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full
-                    {{ $reviewer->isReturnToOrigin() ? 'bg-orange-100 text-orange-800' : 'bg-purple-100 text-purple-800' }}">
+                <span class="badge badge-lg gap-2
+                    {{ $reviewer->isReturnToOrigin() ? 'badge-warning' : 'badge-secondary' }}">
                     <i data-lucide="{{ $reviewer->isReturnToOrigin() ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-4 h-4"></i>
                     {{ $reviewer->isReturnToOrigin() ? 'Returned to Origin' : 'Returned to Previous Step' }}
                 </span>
@@ -252,14 +252,14 @@
                     </p>
                 @endif
                 <a href="{{ route('transactions.reviews.index', ['tab' => 'returned']) }}"
-                    class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 mt-2">
+                    class="btn btn-ghost mt-2">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>
                     Back to Returned Tab
                 </a>
             </div>
         @else
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-yellow-100 mb-4">
-                <i data-lucide="package-x" class="w-8 h-8 text-yellow-600"></i>
+            <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-dtms-warning/10">
+                <i data-lucide="package-x" class="h-8 w-8 text-dtms-warning"></i>
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">Transaction Not Yet Received</h3>
             <p class="text-gray-600 mb-4">
@@ -292,20 +292,20 @@
                         @if ($reviewer->selection_type === 'origin')
                             <button type="button"
                                 onclick="openCreatorResubmitModal('{{ $reviewer->transaction->hashId }}', '{{ $reviewer->transaction->transaction_code }}')"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-colors duration-200">
+                                class="btn btn-primary">
                                 <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                                 Resubmit Transaction
                             </button>
                         @else
                             <button type="button"
                                 onclick="openPreviousResubmitModal('{{ encodeId($reviewer->id) }}', '{{ $reviewer->transaction->transaction_code }}')"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md transition-colors duration-200">
+                                class="btn btn-secondary">
                                 <i data-lucide="arrow-left-circle" class="w-4 h-4"></i>
                                 Resubmit Transaction
                             </button>
                         @endif
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                            class="btn btn-ghost">
                             <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                             Back to Reviews
                         </a>
@@ -323,7 +323,7 @@
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
                         <x-receive-action-buttons :reviewerId="encodeId($reviewer->id)" :transactionCode="$reviewer->transaction->transaction_code" />
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                            class="btn btn-ghost">
                             <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                             Back to Reviews
                         </a>
@@ -336,7 +336,7 @@
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
                         <x-receive-action-buttons :reviewerId="encodeId($reviewer->id)" :transactionCode="$reviewer->transaction->transaction_code" />
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+                            class="btn btn-ghost">
                             <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i>
                             Back to Reviews
                         </a>

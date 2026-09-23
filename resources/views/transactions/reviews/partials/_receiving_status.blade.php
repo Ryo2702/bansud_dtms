@@ -1,5 +1,5 @@
 @if ($review->received_status === 'received')
-    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+    <span class="badge badge-success badge-sm">
         <i data-lucide="package-check" class="w-3 h-3 mr-1"></i>
         Received
     </span>
@@ -13,7 +13,7 @@
         </div>
     @endif
 @elseif($review->received_status === 'not_received')
-    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-red-800 bg-red-100 rounded-full">
+    <span class="badge badge-error badge-sm">
         <i data-lucide="package-x" class="w-3 h-3 mr-1"></i>
         Not Received
     </span>
@@ -27,7 +27,7 @@
         </div>
     @endif
 @else
-    <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
+    <span class="badge badge-warning badge-sm">
         <i data-lucide="package" class="w-3 h-3 mr-1"></i>
         Pending
     </span>

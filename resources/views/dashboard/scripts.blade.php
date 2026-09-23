@@ -59,7 +59,7 @@
                             datasets: [{
                                 label: 'Transactions',
                                 data,
-                                backgroundColor: '#6366F1',
+                                backgroundColor: '#27548A',
                                 borderRadius: 6,
                             }]
                         },
@@ -112,9 +112,9 @@
 
                 // Generate colors for pie chart
                 const colors = [
-                    '#6366F1', '#8B5CF6', '#EC4899', '#F59E0B',
-                    '#10B981', '#3B82F6', '#EF4444', '#14B8A6',
-                    '#F97316', '#06B6D4', '#84CC16', '#A855F7'
+                    '#27548A', '#183B4E', '#DDA853', '#FBBD23',
+                    '#36D399', '#27548A', '#F87272', '#3ABFF8',
+                    '#DDA853', '#3ABFF8', '#36D399', '#183B4E'
                 ];
 
                 const ctx = document.getElementById('departmentRequestsChart').getContext('2d');
@@ -193,12 +193,12 @@
 
                 // Colors for status
                 const statusColors = {
-                    'Pending': '#F59E0B',
-                    'In Progress': '#3B82F6',
-                    'Completed': '#10B981',
-                    'Resubmitted': '#8B5CF6',
-                    'Cancelled': '#EF4444',
-                    'Returned': '#F97316'
+                    'Pending': '#FBBD23',
+                    'In Progress': '#27548A',
+                    'Completed': '#36D399',
+                    'Resubmitted': '#183B4E',
+                    'Cancelled': '#F87272',
+                    'Returned': '#DDA853'
                 };
                 const backgroundColors = labels.map(label => statusColors[label] || '#6B7280');
 
@@ -267,7 +267,7 @@
                             datasets: [{
                                 label: 'Transactions',
                                 data,
-                                borderColor: '#6366F1',
+                                borderColor: '#27548A',
                                 backgroundColor: 'rgba(99, 102, 241, 0.1)',
                                 fill: true,
                                 tension: 0.4,
@@ -318,7 +318,7 @@
                             datasets: [{
                                 label: 'Avg. Days',
                                 data,
-                                backgroundColor: '#10B981',
+                                backgroundColor: '#36D399',
                                 borderRadius: 6
                             }]
                         },
@@ -368,7 +368,7 @@
                             datasets: [{
                                 label: 'Reviews Completed',
                                 data,
-                                backgroundColor: '#8B5CF6',
+                                backgroundColor: '#183B4E',
                                 borderRadius: 6
                             }]
                         },
@@ -458,11 +458,11 @@
                     const data = json.data.map(d => d.count);
 
                     const statusColors = {
-                        'Pending': '#F59E0B',
-                        'In Progress': '#3B82F6',
-                        'Completed': '#10B981',
-                        'Resubmitted': '#8B5CF6',
-                        'Cancelled': '#EF4444'
+                        'Pending': '#FBBD23',
+                        'In Progress': '#27548A',
+                        'Completed': '#36D399',
+                        'Resubmitted': '#183B4E',
+                        'Cancelled': '#F87272'
                     };
                     const backgroundColors = labels.map(label => statusColors[label] || '#6B7280');
 
@@ -518,9 +518,9 @@
                     const data = json.data.map(d => d.count);
 
                     const actionColors = {
-                        'Approved': '#10B981',
-                        'Rejected': '#EF4444',
-                        'Returned': '#F59E0B'
+                        'Approved': '#36D399',
+                        'Rejected': '#F87272',
+                        'Returned': '#FBBD23'
                     };
                     const backgroundColors = labels.map(label => actionColors[label] || '#6B7280');
 
@@ -578,7 +578,7 @@
                             datasets: [{
                                 label: 'Transactions',
                                 data,
-                                borderColor: '#6366F1',
+                                borderColor: '#27548A',
                                 backgroundColor: 'rgba(99, 102, 241, 0.1)',
                                 fill: true,
                                 tension: 0.4,
@@ -608,7 +608,6 @@
                 })
                 .catch(err => console.error('Failed to load my transaction trends', err));
         }
-        
         // Initialize Lucide icons
         lucide.createIcons();
     });

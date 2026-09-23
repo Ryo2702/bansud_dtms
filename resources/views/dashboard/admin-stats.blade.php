@@ -59,25 +59,25 @@
     })->count();
 @endphp
 
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-    <x-stat-card title="Total Transactions" :value="$totalTransactions" icon="file-text" color="green"
+<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <x-stat-card title="Total Transactions" :value="$totalTransactions" icon="file-text" color="primary"
         description="Created transactions" />
 
-    <x-stat-card title="Heads / Departments" :value="$totalHeads . '/' . $totalDepartments" icon="building-2" color="purple"
+    <x-stat-card title="Heads / Departments" :value="$totalHeads . '/' . $totalDepartments" icon="building-2" color="secondary"
         description="Active heads and departments" />
 
-    <x-stat-card title="Returned" :value="$totalReturnedTransactions" icon="corner-up-left" color="orange"
+    <x-stat-card title="Returned" :value="$totalReturnedTransactions" icon="corner-up-left" color="warning"
         description="returned transactions" />
 
-    <x-stat-card title="Status Overview" :value="$totalInProgress + $totalCancelled + $totalCompleted" icon="activity" color="blue"
+    <x-stat-card title="Status Overview" :value="$totalInProgress + $totalCancelled + $totalCompleted" icon="activity" color="primary"
         description="In Progress: {{ $totalInProgress }} | Cancelled: {{ $totalCancelled }} | Completed: {{ $totalCompleted }}" />
 
-    <x-stat-card title="Reviewer Actions" :value="$totalReviewerPending + $totalReviewerApproved" icon="user-check" color="teal"
+    <x-stat-card title="Reviewer Actions" :value="$totalReviewerPending + $totalReviewerApproved" icon="user-check" color="accent"
         description="Pending: {{ $totalReviewerPending }} | Approved: {{ $totalReviewerApproved }}" />
 
-    <x-stat-card title="Classifications" :value="$totalSimple + $totalComplex + $totalHighlyTechnical" icon="layers" color="indigo"
+    <x-stat-card title="Classifications" :value="$totalSimple + $totalComplex + $totalHighlyTechnical" icon="layers" color="secondary"
         description="Simple: {{ $totalSimple }} | Complex: {{ $totalComplex }} | Technical: {{ $totalHighlyTechnical }}" />
 
-    <x-stat-card title="Urgency Levels" :value="$totalNormal + $totalUrgent + $totalHighlyUrgent" icon="clock" color="yellow"
+    <x-stat-card title="Urgency Levels" :value="$totalNormal + $totalUrgent + $totalHighlyUrgent" icon="clock" color="warning"
         description="Normal: {{ $totalNormal }} | Urgent: {{ $totalUrgent }} | Highly Urgent: {{ $totalHighlyUrgent }}" />
 </div>

@@ -27,45 +27,45 @@ window.ReportCommon = (function () {
 
     const badges = {
         processStatus: {
-            'on_time':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">On Time</span>',
-            'beyond_process': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Beyond Process</span>',
-            'overdue':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Overdue</span>',
+            'on_time':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-success/10 text-dtms-secondary">On Time</span>',
+            'beyond_process': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Beyond Process</span>',
+            'overdue':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-error/10 text-dtms-secondary">Overdue</span>',
         },
 
         classification: {
-            'simple':           '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Simple</span>',
-            'complex':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Complex</span>',
-            'highly_technical': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Highly Technical</span>',
+            'simple':           '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-success/10 text-dtms-secondary">Simple</span>',
+            'complex':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Complex</span>',
+            'highly_technical': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-error/10 text-dtms-secondary">Highly Technical</span>',
         },
 
         // cls + label so row renderers can pick either independently
         reviewStatus: {
-            'pending':  { cls: 'bg-yellow-100 text-yellow-800', label: 'Pending' },
-            'returned': { cls: 'bg-red-100 text-red-800',       label: 'Returned' },
-            'approved': { cls: 'bg-green-100 text-green-800',   label: 'Approved' },
+            'pending':  { cls: 'bg-dtms-warning/15 text-dtms-secondary', label: 'Pending' },
+            'returned': { cls: 'bg-dtms-error/10 text-dtms-secondary',       label: 'Returned' },
+            'approved': { cls: 'bg-dtms-success/10 text-dtms-secondary',   label: 'Approved' },
         },
 
         approveType: {
-            'review':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Review</span>',
-            'validate':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">Validate</span>',
-            'approve':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approve</span>',
-            'certify':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-teal-100 text-teal-800">Certify</span>',
-            'return_revision': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">Return Revision</span>',
-            'resubmit':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Resubmit</span>',
+            'review':          '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-primary/10 text-dtms-primary">Review</span>',
+            'validate':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-secondary/10 text-dtms-secondary">Validate</span>',
+            'approve':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-success/10 text-dtms-secondary">Approve</span>',
+            'certify':         '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-info/10 text-dtms-secondary">Certify</span>',
+            'return_revision': '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-accent/10 text-dtms-secondary">Return Revision</span>',
+            'resubmit':        '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Resubmit</span>',
             // Sentinel: no action taken yet
-            '':                '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>',
-            'null':            '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>',
+            '':                '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Pending</span>',
+            'null':            '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Pending</span>',
         },
         // Helper used by row renderers to resolve approve_type with Pending fallback
         approveTypeBadge: function(val) {
             var map = window.ReportCommon && window.ReportCommon.badges.approveType;
-            if (!val || val === 'null') return map[''] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>';
+            if (!val || val === 'null') return map[''] || '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Pending</span>';
             return map[val] || map[''];
         },
     };
 
     const NA_BADGE      = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">N/A</span>';
-    const PENDING_BADGE  = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>';
+    const PENDING_BADGE  = '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-dtms-warning/15 text-dtms-secondary">Pending</span>';
 
     // ── Base filter IDs shared by both report pages ───────────────────────────
 
@@ -227,8 +227,8 @@ window.ReportCommon = (function () {
                             <p class="text-sm font-medium text-gray-600">Total Records</p>
                             <p class="text-3xl font-bold text-gray-900 mt-2">${stats.total || 0}</p>
                         </div>
-                        <div class="bg-blue-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="bg-dtms-primary/10 rounded-full p-3">
+                            <svg class="w-8 h-8 text-dtms-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                             </svg>
                         </div>
@@ -238,10 +238,10 @@ window.ReportCommon = (function () {
                     <div class="flex items-center justify-between">
                         <div>
                             <p class="text-sm font-medium text-gray-600">Pending</p>
-                            <p class="text-3xl font-bold text-yellow-600 mt-2">${stats.pending || 0}</p>
+                            <p class="text-3xl font-bold text-dtms-warning mt-2">${stats.pending || 0}</p>
                         </div>
-                        <div class="bg-yellow-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="bg-dtms-warning/15 rounded-full p-3">
+                            <svg class="w-8 h-8 text-dtms-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                         </div>
@@ -251,10 +251,10 @@ window.ReportCommon = (function () {
                     <div class="flex items-center justify-between">
                         <div>
                             <p class="text-sm font-medium text-gray-600">Completed</p>
-                            <p class="text-3xl font-bold text-blue-600 mt-2">${stats.completed || 0}</p>
+                            <p class="text-3xl font-bold text-dtms-primary mt-2">${stats.completed || 0}</p>
                         </div>
-                        <div class="bg-blue-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="bg-dtms-primary/10 rounded-full p-3">
+                            <svg class="w-8 h-8 text-dtms-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                         </div>
@@ -264,10 +264,10 @@ window.ReportCommon = (function () {
                     <div class="flex items-center justify-between">
                         <div>
                             <p class="text-sm font-medium text-gray-600">Returned</p>
-                            <p class="text-3xl font-bold text-orange-600 mt-2">${stats.returned || 0}</p>
+                            <p class="text-3xl font-bold text-dtms-secondary mt-2">${stats.returned || 0}</p>
                         </div>
-                        <div class="bg-orange-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="bg-dtms-accent/10 rounded-full p-3">
+                            <svg class="w-8 h-8 text-dtms-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>
                             </svg>
                         </div>
@@ -277,10 +277,10 @@ window.ReportCommon = (function () {
                     <div class="flex items-center justify-between">
                         <div>
                             <p class="text-sm font-medium text-gray-600">Cancelled</p>
-                            <p class="text-3xl font-bold text-red-600 mt-2">${stats.cancelled || 0}</p>
+                            <p class="text-3xl font-bold text-dtms-error mt-2">${stats.cancelled || 0}</p>
                         </div>
-                        <div class="bg-red-100 rounded-full p-3">
-                            <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="bg-dtms-error/10 rounded-full p-3">
+                            <svg class="w-8 h-8 text-dtms-error" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                             </svg>
                         </div>
@@ -314,8 +314,8 @@ window.ReportCommon = (function () {
 
             // Build page buttons (show at most 5 page numbers around current)
             var buttons = '';
-            var btnBase = 'px-3 py-1 rounded text-sm font-medium border ';
-            var btnActive  = btnBase + 'bg-blue-600 text-white border-blue-600';
+            var btnBase = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 py-1 text-sm font-medium border ';
+            var btnActive  = btnBase + 'bg-dtms-primary text-white border-dtms-primary';
             var btnInactive = btnBase + 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
             var btnDisabled = btnBase + 'bg-white text-gray-300 border-gray-200 cursor-not-allowed';
 

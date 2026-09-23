@@ -130,14 +130,14 @@
 
             receiverHTML = `
                 <div class="avatar placeholder">
-                    <div class="bg-blue-600 text-white rounded-full w-8">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-full bg-dtms-primary text-white">
                         <span class="text-xs">${initials}</span>
                     </div>
                 </div>
                 <div>
-                    <p class="text-sm font-medium text-blue-900">${receiverName}</p>
-                    ${receiverEmail ? `<p class="text-xs text-blue-700">${receiverEmail}</p>` : ''}
-                    ${badgeText ? `<span class="badge badge-sm bg-blue-600 text-white border-0 mt-0.5">${badgeText}</span>` : ''}
+                    <p class="text-sm font-medium text-dtms-secondary">${receiverName}</p>
+                    ${receiverEmail ? `<p class="text-xs text-dtms-primary">${receiverEmail}</p>` : ''}
+                    ${badgeText ? `<span class="badge badge-sm badge-primary mt-0.5">${badgeText}</span>` : ''}
                 </div>
             `;
 
@@ -327,8 +327,8 @@
                 const displayElement = element.querySelector('.countdown-display');
                 if (displayElement) {
                     displayElement.textContent = 'Expired';
-                    element.classList.add('text-red-600');
-                    element.classList.remove('text-orange-700');
+                    element.classList.add('text-dtms-error');
+                    element.classList.remove('text-dtms-warning');
                 }
                 // Reload page after a short delay to show updated status
                 setTimeout(() => {
@@ -347,11 +347,11 @@
 
                     // Change color based on remaining time (using dynamic thresholds)
                     if (remainingSeconds <= criticalThreshold) {
-                        element.classList.add('text-red-600');
-                        element.classList.remove('text-orange-700', 'text-orange-600');
+                        element.classList.add('text-dtms-error');
+                        element.classList.remove('text-dtms-warning');
                     } else if (remainingSeconds <= warningThreshold) {
-                        element.classList.add('text-orange-600');
-                        element.classList.remove('text-orange-700', 'text-red-600');
+                        element.classList.add('text-dtms-warning');
+                        element.classList.remove('text-dtms-error');
                     }
                 }
             }
@@ -416,7 +416,7 @@
                 detailLabel.textContent = overdueText;
                 
                 // Update badge styling
-                badgeContainer.className = 'process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800';
+                badgeContainer.className = 'process-time-label badge badge-error badge-sm';
                 
                 // Update icon
                 const icon = badgeContainer.querySelector('i');
@@ -443,7 +443,7 @@
                 detailLabel.textContent = remainingText;
                 
                 // Update badge styling
-                badgeContainer.className = 'process-time-label inline-flex items-center px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800';
+                badgeContainer.className = 'process-time-label badge badge-success badge-sm';
                 
                 // Update icon
                 const icon = badgeContainer.querySelector('i');
@@ -488,7 +488,7 @@
         loadingIndicator.className = 'absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-50';
         loadingIndicator.innerHTML = `
             <div class="flex flex-col items-center gap-2">
-                <svg class="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg class="h-8 w-8 animate-spin text-dtms-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>

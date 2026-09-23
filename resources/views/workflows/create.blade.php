@@ -63,7 +63,7 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {{-- Step Builder --}}
             <div class="bg-base-100 rounded-lg shadow-md p-6">
                 <form action="{{ route('admin.workflows.store') }}" method="POST" id="workflowForm">
@@ -131,17 +131,17 @@
 
                         @if($documentTags && count($documentTags) > 0)
                             <div class="space-y-2">
-                                <div class="flex items-center justify-between p-2 bg-blue-100 rounded border border-blue-300 mb-2">
+                                <div class="flex items-center justify-between p-2 bg-dtms-primary/10 rounded border border-dtms-primary/30 mb-2">
                                     <label class="flex items-center gap-2 cursor-pointer">
                                         <input type="checkbox" id="selectAllRequiredDocs" class="checkbox checkbox-sm checkbox-info">
-                                        <span class="text-sm font-medium text-blue-900">Select All</span>
+                                        <span class="text-sm font-medium text-dtms-primary">Select All</span>
                                     </label>
                                     <span id="requiredDocsCount" class="badge badge-info badge-sm">0 selected</span>
                                 </div>
 
                                 <div class="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto p-2 bg-gray-50 rounded border border-gray-200">
                                     @foreach($documentTags as $tag)
-                                        <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
+                                        <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-dtms-primary transition-colors cursor-pointer">
                                             <input type="checkbox"
                                                    name="required_documents[]"
                                                    value="{{ $tag->id }}"
@@ -158,7 +158,7 @@
                                 </div>
 
                                 {{-- Selected Documents Summary --}}
-                                <div id="requiredDocsSummary" class="mt-3 p-2 bg-white rounded border border-blue-200" style="display: none;">
+                                <div id="requiredDocsSummary" class="mt-3 p-2 bg-white rounded border border-dtms-primary/20" style="display: none;">
                                     <h5 class="text-xs font-medium text-gray-600 mb-2">Selected Documents:</h5>
                                     <div id="requiredDocsList" class="flex flex-wrap gap-1">
                                         {{-- Populated by JS --}}
@@ -166,14 +166,14 @@
                                 </div>
                             </div>
                         @else
-                            <div class="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                            <div class="p-4 bg-dtms-warning/15 rounded-lg border border-dtms-warning/30">
                                 <div class="flex gap-2">
-                                    <svg class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-5 h-5 text-dtms-warning flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4v2m0 0v2m0-2v-2m0-4v2m0-4h2m-2 0h-2m6-2h2m-2 0h-2M9 7h2m-2 0H7m6 10h2m-2 0h-2m6 0h2m-2 0h-2" />
                                     </svg>
                                     <div>
-                                        <p class="text-sm text-yellow-900 font-medium">No Documents Available</p>
-                                        <p class="text-xs text-yellow-700 mt-1">Create document attachments in the system to assign them as required documents</p>
+                                        <p class="text-sm text-dtms-secondary font-medium">No Documents Available</p>
+                                        <p class="text-xs text-dtms-secondary mt-1">Create document attachments in the system to assign them as required documents</p>
                                     </div>
                                 </div>
                             </div>
@@ -182,9 +182,9 @@
 
 
                     {{-- Return to Previous Step Configuration --}}
-                    <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
+                    <div class="mb-6 p-4 bg-dtms-secondary/10 rounded-lg border border-dtms-secondary/20">
                         <div class="flex items-center gap-2 mb-3">
-                            <i data-lucide="corner-up-left" class="w-4 h-4 text-indigo-600"></i>
+                            <i data-lucide="corner-up-left" class="w-4 h-4 text-dtms-secondary"></i>
                             <h4 class="text-sm font-semibold text-gray-900">Return Options</h4>
                         </div>
 
@@ -224,11 +224,11 @@
                     </div>
 
                     {{-- Origin Departments Section --}}
-                    <div class="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <div class="mb-6 p-4 bg-dtms-primary/10 rounded-lg border border-dtms-primary/20">
                         <div class="flex items-center justify-between mb-3">
                             <div>
                                 <h4 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-4 h-4 text-dtms-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                                     </svg>
                                     Origin Departments
@@ -239,15 +239,15 @@
                         </div>
 
                         <div class="mb-2">
-                            <label class="flex items-center gap-2 p-2 bg-blue-100 rounded border border-blue-300 hover:border-blue-500 transition-colors cursor-pointer">
+                            <label class="flex items-center gap-2 p-2 bg-dtms-primary/10 rounded border border-dtms-primary/30 hover:border-dtms-primary transition-colors cursor-pointer">
                                 <input type="checkbox" id="selectAllOriginDepts" class="checkbox checkbox-sm checkbox-info">
-                                <span class="text-sm font-medium text-blue-900">Select All</span>
+                                <span class="text-sm font-medium text-dtms-primary">Select All</span>
                             </label>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
                             @foreach($departments as $department)
-                                <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-blue-400 transition-colors cursor-pointer">
+                                <label class="flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-dtms-primary transition-colors cursor-pointer">
                                     <input type="checkbox"
                                            name="origin_departments[]"
                                            value="{{ $department->id }}"
@@ -259,7 +259,7 @@
                         </div>
 
                         {{-- Selected Origin Departments Summary --}}
-                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-blue-200" style="display: none;">
+                        <div id="originDeptSummary" class="mt-3 p-2 bg-white rounded border border-dtms-primary/20" style="display: none;">
                             <h5 class="text-xs font-medium text-gray-600 mb-1">Selected Origin Departments:</h5>
                             <div id="originDeptList" class="flex flex-wrap gap-1">
                                 {{-- Populated by JS --}}

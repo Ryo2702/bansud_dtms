@@ -22,7 +22,7 @@
 
 {{-- Show creator attribution if different from requester --}}
 @if ($transaction->creator && (($transaction->requested_by_staff_id && $transaction->creator->id != $transaction->requestedByStaff?->user_id) || ($transaction->requested_by && $transaction->creator->id != $transaction->requested_by)))
-    <div class="text-xs text-blue-600 mt-1">
+    <div class="mt-1 text-xs text-dtms-primary">
         <i data-lucide="user-plus" class="w-3 h-3 inline"></i>
         Created by: {{ $transaction->creator->name }}
     </div>

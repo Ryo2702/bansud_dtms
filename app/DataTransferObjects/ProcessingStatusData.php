@@ -17,10 +17,10 @@ class ProcessingStatusData
         /** Machine-readable status key */
         public readonly string $status,
 
-        /** Tailwind background class (e.g. "bg-green-100") */
+        /** Tailwind background class from the DTMS palette */
         public readonly string $bg,
 
-        /** Tailwind text colour class (e.g. "text-green-800") */
+        /** Tailwind text colour class from the DTMS palette */
         public readonly string $text,
 
         /** Lucide icon name */

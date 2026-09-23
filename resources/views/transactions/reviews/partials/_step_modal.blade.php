@@ -8,32 +8,32 @@
         <div class="flex items-center justify-between pb-3 border-b">
             <div>
                 @if($isOrigin)
-                    <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-purple-100 text-purple-800 border-2 border-purple-300">
+                    <span class="badge badge-secondary">
                         <i data-lucide="home" class="w-4 h-4 mr-2"></i>
                         Origin Department
                     </span>
                 @elseif($isCompleted)
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                    <span class="badge badge-success">
                         <i data-lucide="check-circle" class="w-4 h-4 mr-1"></i>
                         Approved
                     </span>
                 @elseif($isCurrent)
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                    <span class="badge badge-primary">
                         <i data-lucide="clock" class="w-4 h-4 mr-1"></i>
                         In Progress
                     </span>
                 @elseif($isReturned)
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800">
+                    <span class="badge badge-error">
                         <i data-lucide="alert-circle" class="w-4 h-4 mr-1"></i>
                         Returned
                     </span>
                 @elseif($isCancelled ?? false)
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-200 text-gray-700 border border-gray-400">
+                    <span class="badge badge-neutral">
                         <i data-lucide="ban" class="w-4 h-4 mr-1"></i>
                         Cancelled
                     </span>
                 @else
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
+                    <span class="badge badge-neutral">
                         <i data-lucide="circle" class="w-4 h-4 mr-1"></i>
                         Pending
                     </span>
@@ -44,10 +44,7 @@
             @if(!$isOrigin && ($isCurrent || $isCompleted) && $processingMinutes > 0)
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-medium text-gray-600">Time Status:</span>
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold
-                        {{ $timeStatus === 'on-time' ? 'bg-green-100 text-green-800' : '' }}
-                        {{ $timeStatus === 'overdue' ? 'bg-red-100 text-red-800' : '' }}
-                    ">
+                    <span class="badge badge-sm {{ $timeStatus === 'on-time' ? 'badge-success' : ($timeStatus === 'overdue' ? 'badge-error' : 'badge-neutral') }}">
                         <span class="w-2 h-2 {{ $flagColor }} rounded-full mr-1.5"></span>
                         {{ ucfirst(str_replace('-', ' ', $timeStatus)) }}
                     </span>
@@ -56,8 +53,8 @@
         </div>
 
         {{-- Department Info --}}
-        <div class="bg-gradient-to-r {{ $isOrigin ? 'from-purple-50 to-purple-100' : 'from-gray-50 to-gray-100' }} p-4 rounded-lg border-2 {{ $isOrigin ? 'border-purple-200' : $borderColor }}">
-            <h4 class="text-sm font-semibold {{ $isOrigin ? 'text-purple-700' : 'text-gray-700' }} mb-3 flex items-center gap-2">
+        <div class="rounded-lg border p-4 {{ $isOrigin ? 'border-dtms-accent/30 bg-dtms-accent/10' : 'border-dtms-primary/20 bg-dtms-primary/5' }}">
+            <h4 class="mb-3 flex items-center gap-2 text-sm font-semibold {{ $isOrigin ? 'text-dtms-primary' : 'text-gray-700' }}">
                 <i data-lucide="building-2" class="w-4 h-4"></i>
                 Department Information
             </h4>
@@ -71,7 +68,7 @@
                     <dd class="text-sm font-medium text-gray-900">
                         {{ $stepNumber }} of {{ count($allSteps ?? []) }}
                         @if($isOrigin)
-                            <span class="text-xs text-purple-600">(Origin)</span>
+                            <span class="text-xs text-dtms-primary">(Origin)</span>
                         @endif
                     </dd>
                 </div>
@@ -80,9 +77,9 @@
 
         @if(!$isOrigin)
             {{-- Processing Time --}}
-            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+            <div class="rounded-lg border border-dtms-info/30 bg-dtms-info/10 p-4">
                 <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                    <i data-lucide="timer" class="w-4 h-4 text-blue-600"></i>
+                    <i data-lucide="timer" class="w-4 h-4 text-dtms-primary"></i>
                     Processing Time Metrics
                 </h4>
                 <div class="grid grid-cols-2 gap-4">
@@ -99,7 +96,7 @@
                     @if($actualProcessingMinutes > 0)
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Actual Transaction Time</dt>
-                        <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-red-600' : 'text-green-600' }}">
+                        <dd class="text-sm font-bold {{ $timeStatus === 'overdue' ? 'text-dtms-error' : 'text-dtms-success' }}">
                             {{ formatProcessingTime($actualProcessingMinutes) }}
                             @if($isCompleted)
                                 <span class="text-xs ml-1">
@@ -112,7 +109,7 @@
                     @if($isCurrent && isset($step['started_at']) && $processingMinutes > 0)
                         <div>
                             <dt class="text-xs text-gray-500 mb-1">Time Remaining</dt>
-                            <dd class="text-sm font-bold text-blue-900"
+                            <dd class="text-sm font-bold text-dtms-secondary"
                                 id="step-timer-{{ $stepNumber }}"
                                 data-step-start="{{ \Carbon\Carbon::parse($step['started_at'])->toIso8601String() }}"
                                 data-processing-minutes="{{ $processingMinutes }}">
@@ -148,7 +145,7 @@
                                         } else {
                                             timeString = seconds + 's';
                                         }
-                                        timerElement.className = 'text-sm font-bold text-green-600';
+                                        timerElement.className = 'text-sm font-bold text-dtms-success';
                                         timerElement.textContent = timeString;
 
                                     } else {
@@ -168,7 +165,7 @@
                                         }
 
                                         timerElement.innerHTML = '<span class="font-bold">' + overdueString + '</span>';
-                                        timerElement.className = 'text-sm font-bold text-red-600';
+                                        timerElement.className = 'text-sm font-bold text-dtms-error';
                                     }
                                 }
 
@@ -218,9 +215,9 @@
         @endif
 
         {{-- Staff & Requester Info --}}
-        <div class="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-lg border border-purple-200">
+        <div class="rounded-lg border border-dtms-secondary/20 bg-dtms-secondary/5 p-4">
             <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <i data-lucide="users" class="w-4 h-4 text-purple-600"></i>
+                <i data-lucide="users" class="w-4 h-4 text-dtms-primary"></i>
                 Personnel Information
             </h4>
             <div class="space-y-3">
@@ -228,7 +225,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Reviewer (This Step)</dt>
                         <dd class="text-sm font-medium text-gray-900">
-                            <i data-lucide="user-check" class="w-4 h-4 inline mr-1 text-blue-600"></i>
+                            <i data-lucide="user-check" class="w-4 h-4 inline mr-1 text-dtms-primary"></i>
                             {{ $step['reviewer_name'] }}
                         </dd>
                     </div>
@@ -238,7 +235,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Received By</dt>
                         <dd class="text-sm font-medium text-gray-900">
-                            <i data-lucide="inbox" class="w-4 h-4 inline mr-1 text-green-600"></i>
+                            <i data-lucide="inbox" class="w-4 h-4 inline mr-1 text-dtms-success"></i>
                             {{ is_array($step['received_by']) ? ($step['received_by']['name'] ?? 'Unknown') : $step['received_by'] }}
                         </dd>
                     </div>
@@ -248,7 +245,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">{{ $isOrigin ? 'Filed By' : 'Assigned Staff (Origin)' }}</dt>
                         <dd class="text-sm font-medium text-gray-900">
-                            <i data-lucide="user" class="w-4 h-4 inline mr-1 text-purple-600"></i>
+                            <i data-lucide="user" class="w-4 h-4 inline mr-1 text-dtms-accent"></i>
                             {{ is_array($step['assigned_staff']) ? ($step['assigned_staff']['name'] ?? 'Unknown') : $step['assigned_staff'] }}
                         </dd>
                     </div>
@@ -257,7 +254,7 @@
                 <div>
                     <dt class="text-xs text-gray-500 mb-1">{{ $isOrigin ? 'Transaction Filed By' : 'Requester' }}</dt>
                     <dd class="text-sm font-medium text-gray-900">
-                        <i data-lucide="user-plus" class="w-4 h-4 inline mr-1 text-purple-600"></i>
+                        <i data-lucide="user-plus" class="w-4 h-4 inline mr-1 text-dtms-accent"></i>
                         @include('transactions.reviews.partials._requested_by', ['transaction' => $transaction])
                     </dd>
                 </div>
@@ -266,7 +263,7 @@
                     <div>
                         <dt class="text-xs text-gray-500 mb-1">Filed Date</dt>
                         <dd class="text-sm font-medium text-gray-900">
-                            <i data-lucide="calendar" class="w-4 h-4 inline mr-1 text-purple-600"></i>
+                            <i data-lucide="calendar" class="w-4 h-4 inline mr-1 text-dtms-accent"></i>
                             {{ $transaction->created_at->format('M d, Y h:i A') }}
                         </dd>
                     </div>
@@ -276,13 +273,13 @@
 
         {{-- Additional Details --}}
         @if(!$isOrigin && ($isReturned || isset($step['remarks']) || $stepRejection))
-            <div class="p-4 rounded-lg border-l-4 {{ $isReturned ? 'bg-red-50 border-red-400' : '' }}">
+            <div class="rounded-lg border-l-4 p-4 {{ $isReturned ? 'border-dtms-error bg-dtms-error/10' : 'border-dtms-warning bg-dtms-warning/10' }}">
                 <h4 class="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
                     @if($isReturned)
-                        <i data-lucide="arrow-left-circle" class="w-4 h-4 text-red-600"></i>
+                        <i data-lucide="arrow-left-circle" class="w-4 h-4 text-dtms-error"></i>
                         Return Information
                     @else
-                        <i data-lucide="message-square" class="w-4 h-4 text-yellow-600"></i>
+                        <i data-lucide="message-square" class="w-4 h-4 text-dtms-warning"></i>
                         Notes
                     @endif
                 </h4>
@@ -291,24 +288,24 @@
                     @if(isset($step['return_category']))
                         <div class="mb-2">
                             <span class="text-xs font-semibold text-gray-600">Category:</span>
-                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-red-200 text-red-900 ml-2">
+                            <span class="badge badge-error badge-sm ml-2">
                                 {{ ucfirst(str_replace('_', ' ', $step['return_category'])) }}
                             </span>
                         </div>
                     @endif
                     @if(isset($step['remarks']))
-                        <p class="text-sm text-red-700 mb-2">
-                            <strong class="text-red-800">Return Reason:</strong> {{ $step['remarks'] }}
+                        <p class="mb-2 text-sm text-dtms-error">
+                            <strong class="text-dtms-secondary">Return Reason:</strong> {{ $step['remarks'] }}
                         </p>
                     @endif
                     @if(isset($step['reviewer_name']) && isset($step['completed_at']))
-                        <p class="text-xs text-red-600 mt-1">
+                        <p class="mt-1 text-xs text-dtms-error">
                             Returned by {{ $step['reviewer_name'] }} on {{ \Carbon\Carbon::parse($step['completed_at'])->format('M d, Y h:i A') }}
                         </p>
                     @endif
                 @else
                     @if($stepRejection)
-                        <p class="text-sm text-red-700 mb-2">
+                        <p class="mb-2 text-sm text-dtms-error">
                             <strong>Rejection Reason:</strong> {{ $stepRejection->rejection_reason }}
                         </p>
                     @endif
@@ -323,7 +320,7 @@
     <x-slot name="actions">
         <button type="button"
                 onclick="window['{{ $modalId }}'].close()"
-                class="px-5 py-2.5 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium">
+                class="btn btn-secondary">
             Close
         </button>
     </x-slot>

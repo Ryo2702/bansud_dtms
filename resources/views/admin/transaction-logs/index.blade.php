@@ -13,7 +13,7 @@
         </div>
 
         <!-- Statistics Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <!-- Total Logs -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <div class="flex items-center justify-between">
@@ -73,7 +73,7 @@
                 <i data-lucide="activity" class="w-5 h-5 mr-2"></i>
                 Action Breakdown
             </h3>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
                 @foreach ($stats['actionBreakdown'] as $action => $count)
                     <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
                         <div class="flex items-center justify-between">
@@ -138,7 +138,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
                     <!-- Date From -->
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Date From</label>

@@ -1,5 +1,5 @@
 {{-- Review Information Partial --}}
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     {{-- Primary Information --}}
     <div>
         <dt class="text-sm text-gray-500">TS# (Workflow ID)</dt>
@@ -9,7 +9,7 @@
     </div>
     <div>
         <dt class="text-sm text-gray-500">Transaction Type</dt>
-        <dd class="font-semibold text-lg text-blue-600">
+        <dd class="text-lg font-semibold text-dtms-primary">
             {{ $review->transaction->workflow->transaction_name ?? ($review->transaction->transactionType->name ?? 'N/A') }}
         </dd>
     </div>

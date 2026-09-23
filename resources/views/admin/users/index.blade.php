@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="mx-auto px-4 py-8">
+<div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
     <!-- Header -->
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-3xl font-bold">Department Heads Account</h1>
-        <button onclick="openCreateModal()" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-150">
+        <button onclick="openCreateModal()" class="btn btn-primary">
             <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add Department Head
         </button>
     </div>

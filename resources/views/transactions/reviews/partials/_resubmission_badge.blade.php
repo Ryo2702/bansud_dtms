@@ -9,7 +9,7 @@
         }
         $resubmissionIcon = $isActiveStep ? 'refresh-cw' : 'repeat';
     @endphp
-    <div class="text-xs text-cyan-600 mt-1 font-semibold flex items-center justify-center gap-1">
+    <div class="mt-1 flex items-center justify-center gap-1 text-xs font-semibold text-dtms-info">
         <i data-lucide="{{ $resubmissionIcon }}" class="w-3 h-3"></i>
         Resubmission #{{ $resubmissionNumber }}
     </div>

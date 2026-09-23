@@ -15,10 +15,10 @@
         'bottom-left' => 'fixed left-4 bottom-4',
     ];
     $bg = match ($type) {
-        'success' => 'bg-green-500 text-white',
-        'error' => 'bg-red-500 text-white',
-        'warning' => 'bg-yellow-500 text-white',
-        default => 'bg-blue-500 text-white',
+        'success' => 'bg-dtms-success text-dtms-secondary',
+        'error' => 'bg-dtms-error text-white',
+        'warning' => 'bg-dtms-warning text-dtms-secondary',
+        default => 'bg-dtms-primary text-white',
     };
     $hasMessages = $message || (is_array($messages) && count($messages));
     $toastId = 'blade-toast-' . \Illuminate\Support\Str::random(6);

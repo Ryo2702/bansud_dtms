@@ -6,7 +6,7 @@
     <x-container>
         {{-- Header with Tabs --}}
         <div>
-            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-4">
+            <div class="mb-4 flex flex-col items-start justify-between gap-3 xl:flex-row xl:items-end">
                 <div>
                     <h1 class="text-3xl font-bold">Documents List</h1>
                     <p class="text-gray-600 mt-1">Track and manage your submitted transactions</p>
@@ -15,7 +15,7 @@
                 @if (!Auth::user()->isAdmin())
                     <div class="flex gap-2">
                         <a href="{{ route('transactions.create') }}"
-                            class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">
+                            class="btn btn-primary">
                             <i data-lucide="plus" class="w-4 h-4 mr-2"></i>
                             New Transaction
                         </a>
@@ -101,4 +101,3 @@
 @push('scripts')
     @vite('resources/js/transactions-list.js')
 @endpush
-

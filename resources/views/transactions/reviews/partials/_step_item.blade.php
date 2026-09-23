@@ -75,20 +75,19 @@
         }
     }
 
-    // Border color based on time status (Red if beyond process time, Green if on time)
-    // For returned steps with no timing data, default to red border to indicate the return
+    // Border color based on time status.
     $borderColor = match(true) {
-        $isCancelled => 'border-gray-500',
-        $timeStatus === 'on-time' => 'border-green-600',
-        $timeStatus === 'overdue' => 'border-red-600',
-        $isReturned => 'border-red-300',
+        $isCancelled => 'border-gray-400',
+        $timeStatus === 'on-time' => 'border-dtms-success',
+        $timeStatus === 'overdue' => 'border-dtms-error',
+        $isReturned => 'border-dtms-error',
         default => 'border-gray-300'
     };
 
-    // Status flag color (Red if beyond process time, Green if on time)
+    // Status flag color.
     $flagColor = match($timeStatus) {
-        'on-time' => 'bg-green-600',
-        'overdue' => 'bg-red-600',
+        'on-time' => 'bg-dtms-success',
+        'overdue' => 'bg-dtms-error',
         default => 'bg-gray-400'
     };
 
@@ -102,13 +101,13 @@
         onclick="window['{{ $modalId }}'].showModal()">
         {{-- Status Flag --}}
         @if ($isOrigin)
-            <div class="w-3 h-3 bg-purple-500 rounded-full mb-1 shadow-sm"></div>
+            <div class="w-3 h-3 bg-dtms-accent rounded-full mb-1 shadow-sm"></div>
         @elseif($isCancelled)
             <div class="w-3 h-3 bg-gray-500 rounded-full mb-1 shadow-sm"></div>
         @elseif($isCompleted || $isCurrent)
             <div class="w-3 h-3 {{ $flagColor }} rounded-full mb-1 shadow-sm {{ $isCurrent ? 'animate-pulse' : '' }}"></div>
         @elseif($isReturned)
-            <div class="w-3 h-3 bg-red-600 rounded-full mb-1 shadow-sm"></div>
+            <div class="w-3 h-3 bg-dtms-error rounded-full mb-1 shadow-sm"></div>
         @else
             {{-- Pending step - show gray flag --}}
             <div class="w-3 h-3 bg-gray-400 rounded-full mb-1 shadow-sm opacity-50"></div>
@@ -116,13 +115,13 @@
 
         {{-- Step Circle with Border --}}
         <div
-            class="w-14 h-14 rounded-full flex items-center justify-center text-sm font-bold border-4 shadow-lg transition-all group-hover:scale-110 group-hover:shadow-xl
-                    {{ $isOrigin ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white border-purple-300' : '' }}
-                    {{ $isCompleted && !$isOrigin ? 'bg-gradient-to-br from-green-500 to-green-600 text-white ' . $borderColor : '' }}
-                    {{ $isCurrent ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white animate-pulse ' . $borderColor : '' }}
-                    {{ $isReturned ? 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-300' : '' }}
-                    {{ $isCancelled ? 'bg-gradient-to-br from-gray-400 to-gray-500 text-white border-gray-500' : '' }}
-                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin && !$isCancelled ? 'bg-gray-200 text-gray-500 border-gray-300' : '' }}
+            class="flex h-14 w-14 items-center justify-center rounded-full border-4 text-sm font-bold shadow-sm transition-shadow group-hover:shadow-md
+                    {{ $isOrigin ? 'bg-dtms-accent text-dtms-secondary border-dtms-accent' : '' }}
+                    {{ $isCompleted && !$isOrigin ? 'bg-dtms-success text-dtms-secondary ' . $borderColor : '' }}
+                    {{ $isCurrent ? 'bg-dtms-primary text-white animate-pulse ' . $borderColor : '' }}
+                    {{ $isReturned ? 'bg-dtms-error text-dtms-secondary border-dtms-error' : '' }}
+                    {{ $isCancelled ? 'bg-gray-400 text-white border-gray-500' : '' }}
+                    {{ !$isCompleted && !$isCurrent && !$isReturned && !$isOrigin && !$isCancelled ? 'bg-gray-100 text-gray-500 border-gray-300' : '' }}
                 ">
             @if ($isOrigin)
                 <i data-lucide="home" class="w-6 h-6"></i>
@@ -139,32 +138,32 @@
 
         {{-- Step Label --}}
         <div
-            class="mt-3 px-4 py-2 rounded-xl text-center max-w-[180px] border-2 {{ $isOrigin ? 'border-purple-400 bg-gradient-to-br from-purple-50 to-purple-100' : ($isCancelled ? 'border-gray-500 bg-gray-50' : $borderColor . ' bg-white') }} shadow-md transition-all group-hover:shadow-lg">
-            <div class="text-xs font-bold {{ $isOrigin ? 'text-purple-600' : 'text-gray-600' }} mb-1">
+            class="mt-3 max-w-[180px] rounded-lg border-2 px-4 py-2 text-center {{ $isOrigin ? 'border-dtms-accent bg-dtms-accent/10' : ($isCancelled ? 'border-gray-500 bg-gray-50' : $borderColor . ' bg-white') }} shadow-sm transition-shadow group-hover:shadow-md">
+            <div class="mb-1 text-xs font-bold {{ $isOrigin ? 'text-dtms-primary' : 'text-gray-600' }}">
                 {{ $isOrigin ? 'ORIGIN' : 'STEP ' . $stepNumber }}
             </div>
             <div class="text-sm font-bold text-gray-900 break-words leading-tight">
                 {{ $step['department_name'] ?? 'Unknown' }}
             </div>
             @if ($isOrigin)
-                <div class="text-xs text-purple-600 mt-1 font-medium flex items-center justify-center gap-1">
+                <div class="mt-1 flex items-center justify-center gap-1 text-xs font-medium text-dtms-primary">
                     <i data-lucide="building-2" class="w-3 h-3"></i>
                     Originating Dept
                 </div>
             @elseif($isCompleted)
-                <div class="text-xs text-green-600 mt-1 font-medium flex items-center justify-center gap-1">
+                <div class="mt-1 flex items-center justify-center gap-1 text-xs font-medium text-dtms-success">
                     <i data-lucide="check-circle-2" class="w-3 h-3"></i>
                     Approved
                 </div>
                 @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @elseif($isCurrent)
-                <div class="text-xs text-blue-600 mt-1 font-medium flex items-center justify-center gap-1">
+                <div class="mt-1 flex items-center justify-center gap-1 text-xs font-medium text-dtms-primary">
                     <i data-lucide="clock" class="w-3 h-3"></i>
                     In Progress
                 </div>
                 @include('transactions.reviews.partials._resubmission_badge', compact('step', 'isOrigin'))
             @elseif($isReturned)
-                <div class="text-xs text-red-600 mt-1 font-medium flex items-center justify-center gap-1">
+                <div class="mt-1 flex items-center justify-center gap-1 text-xs font-medium text-dtms-error">
                     <i data-lucide="corner-down-left" class="w-3 h-3"></i>
                     Returned
                 </div>
@@ -187,8 +186,8 @@
     {{-- Arrow Connector --}}
     @if ($index < $totalSteps - 1)
         <div class="flex flex-1 items-center justify-center px-3">
-            <div class="flex-1 h-1 rounded {{ $isCompleted ? 'bg-gradient-to-r from-green-500 to-green-400' : 'bg-gray-300' }}"></div>
-            <i data-lucide="chevron-right" class="w-6 h-6 {{ $isCompleted ? 'text-green-500' : 'text-gray-300' }} mx-1"></i>
+            <div class="h-1 flex-1 rounded {{ $isCompleted ? 'bg-dtms-success' : 'bg-gray-300' }}"></div>
+            <i data-lucide="chevron-right" class="mx-1 h-6 w-6 {{ $isCompleted ? 'text-dtms-success' : 'text-gray-300' }}"></i>
         </div>
     @endif
 </div>

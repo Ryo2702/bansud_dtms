@@ -12,7 +12,7 @@
         </a>
     </x-page-header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <!-- Main Information -->
         <div class="lg:col-span-2">
             <x-card title="Log Information">

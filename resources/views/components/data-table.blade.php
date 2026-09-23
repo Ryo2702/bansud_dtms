@@ -7,16 +7,12 @@
 
 @php
     $headerClass = match($variant) {
-        'info' => 'bg-info text-white',
-        'success' => 'bg-success text-white',
-        default => 'bg-gray-100 text-gray-700',
+        'info' => 'bg-dtms-info/15 text-dtms-secondary',
+        'success' => 'bg-dtms-success/15 text-dtms-secondary',
+        default => 'bg-dtms-primary/10 text-dtms-secondary',
     };
 
-    $hoverClass = match($variant) {
-        'info' => 'hover:text-cyan-200',
-        'success' => 'hover:text-green-200',
-        default => 'hover:text-blue-600',
-    };
+    $hoverClass = 'hover:text-dtms-primary';
 @endphp
 
 <div class="overflow-x-auto">
@@ -30,8 +26,8 @@
                                 <div data-sort="{{ $header['key'] }}" class="flex items-center gap-2 cursor-pointer select-none {{ $hoverClass }}">
                                     <span>{{ $header['label'] }}</span>
                                     <div class="flex flex-col -space-y-1">
-                                        <i data-lucide="chevron-up" class="w-4 h-4 {{ $variant === 'default' ? 'text-gray-500 hover:text-blue-600' : 'opacity-70 hover:opacity-100' }}"></i>
-                                        <i data-lucide="chevron-down" class="w-4 h-4 {{ $variant === 'default' ? 'text-gray-500 hover:text-blue-600' : 'opacity-70 hover:opacity-100' }}"></i>
+                                        <i data-lucide="chevron-up" class="h-4 w-4 {{ $variant === 'default' ? 'text-gray-500 hover:text-dtms-primary' : 'opacity-70 hover:opacity-100' }}"></i>
+                                        <i data-lucide="chevron-down" class="h-4 w-4 {{ $variant === 'default' ? 'text-gray-500 hover:text-dtms-primary' : 'opacity-70 hover:opacity-100' }}"></i>
                                     </div>
                                 </div>
                             @else
@@ -152,20 +148,15 @@
             }
 
             function updateSortIndicators(column, order, tableElement) {
-                const thead = tableElement.querySelector('thead');
-                const isDefaultVariant = thead.classList.contains('bg-gray-100');
-                const isInfoVariant = thead.classList.contains('bg-info');
-                const isSuccessVariant = thead.classList.contains('bg-success');
+                const activeTextClass = 'text-dtms-primary';
 
                 // Reset all headers and arrows
                 tableElement.querySelectorAll('[data-sort]').forEach(header => {
-                    header.classList.remove('text-blue-600', 'text-cyan-200', 'text-green-200');
+                    header.classList.remove(activeTextClass);
                     const arrows = header.querySelectorAll('i[data-lucide]');
                     arrows.forEach(arrow => {
-                        arrow.classList.remove('text-blue-600', 'text-cyan-200', 'text-green-200', 'opacity-100');
-                        if (isDefaultVariant) {
-                            arrow.classList.add('text-gray-500');
-                        }
+                        arrow.classList.remove(activeTextClass, 'opacity-100');
+                        arrow.classList.add('text-gray-500');
                         arrow.classList.add('opacity-70');
                     });
                 });
@@ -173,26 +164,14 @@
                 // Highlight active column
                 const activeHeaders = tableElement.querySelectorAll(`[data-sort="${column}"]`);
                 activeHeaders.forEach(header => {
-                    if (isDefaultVariant) {
-                        header.classList.add('text-blue-600');
-                    } else if (isInfoVariant) {
-                        header.classList.add('text-cyan-200');
-                    } else if (isSuccessVariant) {
-                        header.classList.add('text-green-200');
-                    }
+                    header.classList.add(activeTextClass);
 
                     const arrows = header.querySelectorAll('i[data-lucide]');
                     arrows.forEach(arrow => {
                         const isUp = arrow.getAttribute('data-lucide') === 'chevron-up';
                         if ((isUp && order === 'asc') || (!isUp && order === 'desc')) {
                             arrow.classList.remove('text-gray-500', 'opacity-70');
-                            if (isDefaultVariant) {
-                                arrow.classList.add('text-blue-600');
-                            } else if (isInfoVariant) {
-                                arrow.classList.add('text-cyan-200');
-                            } else if (isSuccessVariant) {
-                                arrow.classList.add('text-green-200');
-                            }
+                            arrow.classList.add(activeTextClass);
                             arrow.classList.add('opacity-100');
                         }
                     });

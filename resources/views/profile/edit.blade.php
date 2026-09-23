@@ -1,14 +1,14 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="p-4 sm:p-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
         <x-page-header title="Edit Profile" subtitle="Update your profile information and settings" />
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Profile Form -->
             <div class="lg:col-span-2 space-y-6">
                 <!-- Basic Information -->
-                <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                <div class="card overflow-hidden">
                     <div class="p-6">
                         <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center">
                             <i data-lucide="user" class="w-5 h-5 mr-2"></i>

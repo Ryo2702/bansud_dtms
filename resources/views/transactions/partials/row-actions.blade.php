@@ -22,9 +22,9 @@
     $currentReviewer = $transaction->currentReviewer;
 @endphp
 
-<div class="flex items-center gap-2">
+<div class="flex flex-wrap items-center gap-2">
     <a href="{{ route('transactions.show', $transaction) }}"
-       class="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-700 bg-blue-100 rounded-lg hover:bg-blue-200 transition-colors"
+       class="btn btn-ghost btn-sm"
        title="View Details">
         <i data-lucide="eye" class="w-4 h-4 mr-1"></i>
         View
@@ -55,7 +55,7 @@
         )
             <button type="button"
                onclick="openCreatorResubmitModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-               class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+               class="btn btn-secondary btn-sm"
                title="Resubmit Returned Transaction">
                 <i data-lucide="refresh-cw" class="w-4 h-4 mr-1"></i>
                 Resubmit
@@ -73,7 +73,7 @@
         )
             <button type="button"
                     onclick="showReceiveModal('{{ encodeId($currentReviewer->id) }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors"
+                    class="btn btn-secondary btn-sm"
                     title="Confirm Received Resubmission">
                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                 Confirm Received
@@ -90,7 +90,7 @@
             auth()->user()->department_id === $currentReviewer->department_id
         )
             <a href="{{ route('transactions.reviews.review', $currentReviewer) }}"
-               class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+               class="btn btn-primary btn-sm"
                title="Review Resubmission">
                 <i data-lucide="clipboard-check" class="w-4 h-4 mr-1"></i>
                 Review
@@ -120,7 +120,7 @@
         @if ($canConfirmReceipt)
             <button type="button"
                     onclick="openConfirmReceiveModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
+                    class="btn btn-success btn-sm"
                     title="Confirm Received">
                 <i data-lucide="package-check" class="w-4 h-4 mr-1"></i>
                 Confirm Received
@@ -133,7 +133,7 @@
         @if (Auth::user()->isAdmin())
             <button type="button"
                     onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                    class="btn btn-error btn-sm"
                     title="Send Reminder">
                 <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
                 Reminder
@@ -141,7 +141,7 @@
         @elseif (Auth::user()->isHead())
             <button type="button"
                     onclick="openReminderModal('{{ $transaction->hashId }}', '{{ $transaction->transaction_code }}')"
-                    class="inline-flex items-center px-3 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                    class="btn btn-error btn-sm"
                     title="Send Follow-up">
                 <i data-lucide="bell" class="w-4 h-4 mr-1"></i>
                 Follow-up

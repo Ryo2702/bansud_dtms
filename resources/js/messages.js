@@ -34,21 +34,21 @@ function showMessageToast(message) {
     toast.className = 'fixed top-20 right-4 z-50 max-w-md w-full bg-white rounded-lg shadow-2xl border-l-4 transform transition-all duration-300 translate-x-full';
 
     // Set border color based on message type
-    const borderColor = message.type === 'comment' ? 'border-blue-500' :
-                       message.type === 'update' ? 'border-yellow-500' :
-                       message.type === 'success' ? 'border-green-500' :
-                       message.action_type === 'reminder' ? 'border-orange-500' :
-                       message.type === 'overdue' ? 'border-red-500' :
-                       'border-blue-500';
+    const borderColor = message.type === 'comment' ? 'border-dtms-primary' :
+                       message.type === 'update' ? 'border-dtms-warning' :
+                       message.type === 'success' ? 'border-dtms-success' :
+                       message.action_type === 'reminder' ? 'border-dtms-accent' :
+                       message.type === 'overdue' ? 'border-dtms-error' :
+                       'border-dtms-primary';
 
     toast.classList.add(borderColor);
 
-    const iconColor = message.type === 'comment' ? 'bg-blue-100 text-blue-600' :
-                     message.type === 'update' ? 'bg-yellow-100 text-yellow-600' :
-                     message.type === 'success' ? 'bg-green-100 text-green-600' :
-                     message.action_type === 'reminder' ? 'bg-orange-100 text-orange-600' :
-                     message.type === 'overdue' ? 'bg-red-100 text-red-600' :
-                     'bg-blue-100 text-blue-600';
+    const iconColor = message.type === 'comment' ? 'bg-dtms-primary/10 text-dtms-primary' :
+                     message.type === 'update' ? 'bg-dtms-warning/15 text-dtms-secondary' :
+                     message.type === 'success' ? 'bg-dtms-success/15 text-dtms-secondary' :
+                     message.action_type === 'reminder' ? 'bg-dtms-accent/15 text-dtms-secondary' :
+                     message.type === 'overdue' ? 'bg-dtms-error/15 text-dtms-secondary' :
+                     'bg-dtms-primary/10 text-dtms-primary';
 
     const icon = message.type === 'comment' ? 'message-circle' :
                 message.type === 'update' ? 'alert-circle' :
@@ -73,8 +73,8 @@ function showMessageToast(message) {
                         </button>
                     </div>
                     <p class="text-sm text-gray-700 mb-1">${message.content || message.message || 'You have a new transaction update'}</p>
-                    ${message.transaction_code ? `<p class="text-xs font-medium text-blue-600 mb-1">Transaction: ${message.transaction_code}</p>` : ''}
-                    ${message.data?.transaction_code ? `<p class="text-xs font-medium text-blue-600 mb-1">Transaction: ${message.data.transaction_code}</p>` : ''}
+                    ${message.transaction_code ? `<p class="mb-1 text-xs font-medium text-dtms-primary">Transaction: ${message.transaction_code}</p>` : ''}
+                    ${message.data?.transaction_code ? `<p class="mb-1 text-xs font-medium text-dtms-primary">Transaction: ${message.data.transaction_code}</p>` : ''}
                     ${message.sender ? `<p class="text-xs text-gray-500">From: ${message.sender}</p>` : ''}
                     ${message.data?.sender_name ? `<p class="text-xs text-gray-500">From: ${message.data.sender_name}</p>` : ''}
                     ${message.actor_name ? `<p class="text-xs text-gray-500">From: ${message.actor_name}</p>` : ''}
@@ -270,4 +270,4 @@ function initMessages() {
 
 // Make fetch functions available globally so they can be called after sending reminders
 window.fetchMessageCount = fetchMessageCount;
-window.fetchAndShowMessages = fetchAndShowMessages; 
+window.fetchAndShowMessages = fetchAndShowMessages;

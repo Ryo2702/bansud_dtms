@@ -55,8 +55,8 @@ class ProcessingStatusResolver
         if (!$isReceived && !$isPaused) {
             return new ProcessingStatusData(
                 status: 'not_received',
-                bg: 'bg-purple-100',
-                text: 'text-purple-800',
+                bg: 'bg-dtms-secondary/10',
+                text: 'text-dtms-secondary',
                 icon: 'inbox',
                 label: 'Not Received',
                 detail: 'Awaiting receipt',
@@ -78,8 +78,8 @@ class ProcessingStatusResolver
 
             return new ProcessingStatusData(
                 status: 'paused_non_working_day',
-                bg: 'bg-orange-100',
-                text: 'text-orange-800',
+                bg: 'bg-dtms-accent/10',
+                text: 'text-dtms-secondary',
                 icon: 'calendar-off',
                 label: 'Paused',
                 detail: 'Non-Working Day',
@@ -100,8 +100,8 @@ class ProcessingStatusResolver
         if ($isPaused) {
             return new ProcessingStatusData(
                 status: 'paused',
-                bg: 'bg-yellow-100',
-                text: 'text-yellow-800',
+                bg: 'bg-dtms-warning/15',
+                text: 'text-dtms-secondary',
                 icon: 'pause-circle',
                 label: 'Paused',
                 detail: 'Waiting for resubmission',
@@ -121,8 +121,8 @@ class ProcessingStatusResolver
         if (!$startTime) {
             return new ProcessingStatusData(
                 status: 'received_not_started',
-                bg: 'bg-blue-100',
-                text: 'text-blue-800',
+                bg: 'bg-dtms-primary/10',
+                text: 'text-dtms-primary',
                 icon: 'package-check',
                 label: 'Received',
                 detail: 'Awaiting Review',
@@ -146,8 +146,8 @@ class ProcessingStatusResolver
 
             return new ProcessingStatusData(
                 status: $isOverdue ? 'completed_overdue' : 'completed_on_time',
-                bg: $isOverdue ? 'bg-red-100' : 'bg-green-100',
-                text: $isOverdue ? 'text-red-800' : 'text-green-800',
+                bg: $isOverdue ? 'bg-dtms-error/10' : 'bg-dtms-success/10',
+                text: $isOverdue ? 'text-dtms-error' : 'text-dtms-success',
                 icon: $isOverdue ? 'alert-triangle' : 'check-circle',
                 label: $isOverdue ? 'Overdue' : 'On Time',
                 detail: $detail,
@@ -186,8 +186,8 @@ class ProcessingStatusResolver
 
             return new ProcessingStatusData(
                 status: 'in_progress_overdue',
-                bg: 'bg-red-100',
-                text: 'text-red-800',
+                bg: 'bg-dtms-error/10',
+                text: 'text-dtms-error',
                 icon: 'alert-triangle',
                 label: 'Overdue',
                 detail: $detail,
@@ -211,8 +211,8 @@ class ProcessingStatusResolver
 
         return new ProcessingStatusData(
             status: 'in_progress_on_time',
-            bg: 'bg-green-100',
-            text: 'text-green-800',
+            bg: 'bg-dtms-success/10',
+            text: 'text-dtms-success',
             icon: 'check-circle',
             label: 'On Time',
             detail: $detail,

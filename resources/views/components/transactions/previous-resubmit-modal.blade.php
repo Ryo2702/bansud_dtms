@@ -2,13 +2,13 @@
     <form id="previousResubmitForm" method="POST" action="">
         @csrf
         <div class="space-y-4">
-            <div class="flex items-center gap-3 p-4 bg-purple-50 rounded-lg">
+            <div class="flex items-center gap-3 rounded-lg border border-dtms-secondary/20 bg-dtms-secondary/10 p-4">
                 <div class="flex-shrink-0">
-                    <i data-lucide="arrow-left-circle" class="w-10 h-10 text-purple-600"></i>
+                    <i data-lucide="arrow-left-circle" class="h-10 w-10 text-dtms-secondary"></i>
                 </div>
                 <div>
-                    <h4 class="text-sm font-semibold text-purple-900">Resubmit to Previous Step</h4>
-                    <p class="text-sm text-purple-700 mt-1">Provide details for returning this transaction to the next review step after your corrections.</p>
+                    <h4 class="text-sm font-semibold text-dtms-secondary">Resubmit to Previous Step</h4>
+                    <p class="mt-1 text-sm text-dtms-secondary">Provide details for returning this transaction to the next review step after your corrections.</p>
                 </div>
             </div>
 
@@ -21,9 +21,9 @@
 
             <div class="space-y-3">
                 <div>
-                    <label for="previous_resubmission_category" class="block text-sm font-medium text-gray-700 mb-1">Resubmission Category <span class="text-red-500">*</span></label>
+                    <label for="previous_resubmission_category" class="mb-1 block text-sm font-medium text-gray-700">Resubmission Category <span class="text-dtms-error">*</span></label>
                     <select id="previous_resubmission_category" name="resubmission_category" required
-                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500">
+                            class="select">
                         <option value="">Select Category</option>
                         <option value="documents_completed">Documents Completed</option>
                         <option value="information_corrected">Information Corrected</option>
@@ -39,7 +39,7 @@
                 <div>
                     <label for="previous_remarks" class="block text-sm font-medium text-gray-700 mb-1">Remarks / Reason (Optional)</label>
                     <textarea id="previous_remarks" name="remarks" rows="3"
-                              class="w-full rounded-lg border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                              class="textarea"
                               placeholder="Provide any additional details about the corrections made..."></textarea>
                 </div>
             </div>
@@ -48,11 +48,11 @@
         <x-slot name="actions">
             <button type="button"
                     onclick="window['previousResubmitModal'].close()"
-                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    class="btn btn-ghost btn-sm">
                 Cancel
             </button>
             <button type="submit" form="previousResubmitForm"
-                    class="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors inline-flex items-center gap-2">
+                    class="btn btn-secondary">
                 <i data-lucide="arrow-left-circle" class="w-4 h-4"></i>
                 Submit Resubmission
             </button>

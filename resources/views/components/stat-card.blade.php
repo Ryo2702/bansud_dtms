@@ -1,20 +1,32 @@
-@props(['title', 'value', 'icon', 'color' => 'blue', 'description' => ''])
+@props(['title', 'value', 'icon', 'color' => 'primary', 'description' => ''])
 
-<div class="bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer">
-    <div class="p-6">
-        <div class="flex items-center justify-between">
-            <div>
+@php
+    $colorClasses = [
+        'primary' => 'bg-dtms-primary/10 text-dtms-primary',
+        'secondary' => 'bg-dtms-secondary/10 text-dtms-secondary',
+        'accent' => 'bg-dtms-accent/15 text-dtms-secondary',
+        'success' => 'bg-dtms-success/15 text-dtms-secondary',
+        'warning' => 'bg-dtms-warning/15 text-dtms-secondary',
+        'error' => 'bg-dtms-error/15 text-dtms-secondary',
+        'info' => 'bg-dtms-info/15 text-dtms-secondary',
+    ];
+
+    $iconClasses = $colorClasses[$color] ?? $colorClasses['primary'];
+@endphp
+
+<div class="card overflow-hidden">
+    <div class="p-4 sm:p-5">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
                 <p class="text-sm font-medium text-gray-600">{{ $title }}</p>
-                <p class="text-3xl font-bold text-gray-900 mt-2">{{ $value }}</p>
+                <p class="mt-2 text-2xl font-bold text-gray-900 sm:text-3xl">{{ $value }}</p>
             </div>
-            <div class="w-12 h-12 bg-{{ $color }}-50 rounded-lg flex items-center justify-center">
-                <i data-lucide="{{ $icon }}" class="w-6 h-6 text-{{ $color }}-500"></i>
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg {{ $iconClasses }}">
+                <i data-lucide="{{ $icon }}" class="h-5 w-5"></i>
             </div>
         </div>
         @if($description)
-            <div class="mt-4">
-                <span class="text-xs text-gray-500">{{ $description }}</span>
-            </div>
+            <p class="mt-4 text-xs text-gray-500">{{ $description }}</p>
         @endif
     </div>
 </div>

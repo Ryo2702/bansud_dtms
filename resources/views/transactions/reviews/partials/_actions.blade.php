@@ -10,7 +10,7 @@
             {{-- Show Confirm Received/Not Received buttons for all workflows including office_days --}}
             <x-receive-action-buttons :reviewerId="encodeId($review->id)" :transactionCode="$review->transaction->transaction_code" />
         @else
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded">
+            <span class="badge badge-warning badge-sm">
                 <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
                 Awaiting Confirmation
             </span>
@@ -20,7 +20,7 @@
             {{-- Show Confirm Received/Not Received buttons for all workflows including office_days --}}
             <x-receive-action-buttons :reviewerId="encodeId($review->id)" :transactionCode="$review->transaction->transaction_code" />
         @else
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
+            <span class="badge badge-warning badge-sm">
                 <i data-lucide="lock" class="w-3 h-3 mr-1"></i>
                 Awaiting Receive by Head/Staff
             </span>
@@ -37,13 +37,13 @@
                 $isResubmission = in_array($review->return_source ?? '', ['from_later_step', 'from_next_step']);
             @endphp
             <a href="{{ route('transactions.reviews.review', $review) }}"
-                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                class="btn btn-primary btn-xs"
                 title="{{ $isResubmission ? 'Resubmit Transaction' : 'Review Transaction' }}">
                 <i data-lucide="{{ $isResubmission ? 'rotate-ccw' : 'clipboard-check' }}" class="w-4 h-4 mr-1"></i>
                 {{ $isResubmission ? 'Resubmit' : 'Review' }}
             </a>
         @else
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-gray-500 bg-gray-100 rounded">
+            <span class="badge badge-neutral badge-sm">
                 <i data-lucide="eye-off" class="w-3 h-3 mr-1"></i>
                 Admin View Only
             </span>
@@ -53,13 +53,13 @@
         @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             <button type="button"
                 onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', '{{ $review->revision_number }}')"
-                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                class="btn btn-primary btn-xs"
                 title="Confirm Resubmission">
                 <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
                 Resubmit
             </button>
         @else
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-100 rounded">
+            <span class="badge badge-warning badge-sm">
                 <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
                 @if($review->status === 're_submit')
                     Awaiting Creator
@@ -71,8 +71,7 @@
     @elseif(in_array($review->status, ['re_submit', 'returned']) && $review->received_status === 'received')
         {{-- This reviewer already received AND returned the transaction.
              They are the RETURNER, not the recipient. Show their return status only — no action button. --}}
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold rounded
-            {{ $review->isReturnToOrigin() ? 'text-orange-800 bg-orange-100' : 'text-purple-800 bg-purple-100' }}">
+        <span class="badge badge-sm {{ $review->isReturnToOrigin() ? 'badge-warning' : 'badge-secondary' }}">
             <i data-lucide="{{ $review->isReturnToOrigin() ? 'corner-down-left' : 'arrow-left-circle' }}" class="w-3 h-3 mr-1"></i>
             {{ $review->isReturnToOrigin() ? 'Returned to Origin' : 'Returned to Previous' }}
         </span>
@@ -81,7 +80,7 @@
         @if (auth()->user()->isHead() || auth()->user()->type === 'Staff')
             <button type="button"
                 onclick="showResubmitModal('{{ encodeId($review->id) }}', '{{ $review->transaction->transaction_code }}', '{{ $review->revision_number }}')"
-                class="inline-flex items-center px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded"
+                class="btn btn-primary btn-xs"
                 title="Confirm Resubmission">
                 <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i>
                 Resubmit
@@ -89,7 +88,7 @@
         @endif
     @elseif(in_array($review->status, ['approved', 'completed']))
         {{-- Review already processed - show view transaction button --}}
-        <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded">
+        <span class="badge badge-success badge-sm">
             <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i>
             Processed
         </span>

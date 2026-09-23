@@ -14,7 +14,7 @@
 
 @if ($expectedRelease)
     <div class="text-sm">
-        <i data-lucide="calendar-check" class="w-3 h-3 inline mr-1 text-blue-400"></i>
+        <i data-lucide="calendar-check" class="mr-1 inline h-3 w-3 text-dtms-primary"></i>
         {{ $expectedRelease->format('M d, Y') }}
     </div>
     <div class="text-xs text-gray-500">{{ $expectedRelease->format('h:i A') }}</div>

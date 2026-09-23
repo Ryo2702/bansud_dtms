@@ -3,16 +3,16 @@
 @if ($review->transaction->workflow && $review->transaction->workflow->documentTags && $review->transaction->workflow->documentTags->count() > 0)
     <div class="mb-6">
         <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            <i data-lucide="paperclip" class="w-4 h-4 text-green-600"></i>
+            <i data-lucide="paperclip" class="w-4 h-4 text-dtms-success"></i>
             Required Attachment Documents
         </h4>
         <div class="flex flex-wrap gap-2">
             @foreach ($review->transaction->workflow->documentTags as $tag)
-                <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-green-100 text-green-800 border border-green-300">
+                <span class="badge badge-success">
                     <i data-lucide="file-check" class="w-4 h-4 mr-1.5"></i>
                     {{ $tag->name }}
                     @if ($tag->pivot && $tag->pivot->is_required)
-                        <span class="ml-1.5 text-xs bg-green-600 text-white px-1.5 py-0.5 rounded">Required</span>
+                        <span class="badge badge-secondary badge-xs ml-1.5">Required</span>
                     @endif
                 </span>
             @endforeach
@@ -23,7 +23,7 @@
 {{-- Additional Attachments by All Reviewers --}}
 <div>
     <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-        <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
+        <i data-lucide="plus-circle" class="w-4 h-4 text-dtms-primary"></i>
         Additional Attachments (by Reviewers)
     </h4>
     @php
@@ -47,9 +47,9 @@
     @if ($allReviewerAttachments->count() > 0)
         <div class="space-y-2">
             @foreach ($allReviewerAttachments as $attachment)
-                <div class="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <div class="rounded-lg border border-dtms-info/30 bg-dtms-info/10 p-3">
                     <div class="flex items-start gap-3">
-                        <i data-lucide="file-plus" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
+                        <i data-lucide="file-plus" class="mt-0.5 h-5 w-5 shrink-0 text-dtms-primary"></i>
                         <div class="flex-1">
                             <div class="font-medium text-gray-900">{{ $attachment['name'] }}</div>
                             <div class="text-xs text-gray-600 mt-1 space-y-0.5">

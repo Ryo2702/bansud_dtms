@@ -163,11 +163,11 @@ window.openReminderModal = function(transactionId, transactionCode) {
 
     reasonsElement.innerHTML = `
         <div class="space-y-2">
-            <div class="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0"></i>
+            <div class="flex items-start gap-2 rounded-lg border border-dtms-error/30 bg-dtms-error/10 p-3">
+                <i data-lucide="alert-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-dtms-error"></i>
                 <div>
-                    <p class="text-sm font-semibold text-red-900">Beyond Processing Time</p>
-                    <p class="text-xs text-red-700 mt-1">This transaction has exceeded its due date and requires immediate attention.</p>
+                    <p class="text-sm font-semibold text-dtms-secondary">Beyond Processing Time</p>
+                    <p class="mt-1 text-xs text-dtms-secondary">This transaction has exceeded its due date and requires immediate attention.</p>
                 </div>
             </div>
         </div>
@@ -279,12 +279,12 @@ function sendReminder(transactionId, transactionCode) {
  */
 function showReminderToast(title, message, type = 'success') {
     const toast = document.createElement('div');
-    const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-yellow-500';
+    const bgColor = type === 'success' ? 'bg-dtms-success text-dtms-secondary' : type === 'error' ? 'bg-dtms-error text-white' : 'bg-dtms-warning text-dtms-secondary';
     const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'alert-circle';
 
     const formattedMessage = message.replace(/\n/g, '<br>');
 
-    toast.className = `fixed bottom-4 right-4 z-50 max-w-md w-full ${bgColor} text-white rounded-lg shadow-xl transform transition-all duration-300 translate-y-full`;
+    toast.className = `fixed bottom-4 right-4 z-50 w-full max-w-md transform rounded-lg shadow-xl transition-all duration-300 translate-y-full ${bgColor}`;
 
     toast.innerHTML = `
         <div class="p-4">
@@ -354,8 +354,8 @@ function initProcessTimeCountdowns() {
 
         if (!labelEl || !statusEl || !detailEl) return;
 
-        const bgClasses = ['bg-green-100', 'bg-yellow-100', 'bg-orange-100', 'bg-red-100', 'bg-purple-100', 'bg-blue-100'];
-        const textClasses = ['text-green-800', 'text-yellow-800', 'text-orange-800', 'text-red-800', 'text-purple-800', 'text-blue-800'];
+        const bgClasses = ['bg-dtms-success/10', 'bg-dtms-warning/15', 'bg-dtms-accent/10', 'bg-dtms-error/10', 'bg-dtms-secondary/10', 'bg-dtms-primary/10'];
+        const textClasses = ['text-dtms-success', 'text-dtms-warning', 'text-dtms-secondary', 'text-dtms-error', 'text-dtms-secondary', 'text-dtms-primary'];
         bgClasses.forEach(c => labelEl.classList.remove(c));
         textClasses.forEach(c => { labelEl.classList.remove(c); detailEl.classList.remove(c); });
 
@@ -366,8 +366,8 @@ function initProcessTimeCountdowns() {
             const overdueHrs = Math.floor((overdueTotalMins % (24 * 60)) / 60);
             const overdueMins = overdueTotalMins % 60;
 
-            labelEl.classList.add('bg-red-100', 'text-red-800');
-            detailEl.classList.add('text-red-800');
+            labelEl.classList.add('bg-dtms-error/10', 'text-dtms-error');
+            detailEl.classList.add('text-dtms-error');
             statusEl.textContent = 'Overdue';
 
             if (overdueDays > 0) {
@@ -384,8 +384,8 @@ function initProcessTimeCountdowns() {
             const mins = Math.floor((totalSecs % 3600) / 60);
             const secs = totalSecs % 60;
 
-            labelEl.classList.add('bg-green-100', 'text-green-800');
-            detailEl.classList.add('text-green-800');
+            labelEl.classList.add('bg-dtms-success/10', 'text-dtms-success');
+            detailEl.classList.add('text-dtms-success');
             statusEl.textContent = 'On Time';
 
             if (days > 0) {

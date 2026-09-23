@@ -51,12 +51,12 @@
     </td>
     <td class="px-4 py-3">
         @if($review->approve_type === 'resubmit')
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">
+            <span class="badge badge-primary badge-sm">
                 <i data-lucide="rotate-ccw" class="w-3 h-3 mr-1"></i>
                 Resubmitted
             </span>
         @else
-            <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+            <span class="badge badge-success badge-sm">
                 <i data-lucide="check" class="w-3 h-3 mr-1"></i>
                 Approved
             </span>
@@ -64,7 +64,7 @@
     </td>
     <td class="px-4 py-3">
         <a href="{{ route('transactions.reviews.review', $review) }}"
-            class="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+            class="btn btn-ghost btn-sm"
             title="View Review Details">
             <i data-lucide="eye" class="w-4 h-4 mr-1"></i>
             View

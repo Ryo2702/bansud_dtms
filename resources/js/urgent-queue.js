@@ -132,9 +132,9 @@
                 const remainingLabel = formatMinutes(remaining);
                 const percentLabel = `${percent.toFixed(1)}%`;
                 const isSelected = index === selectedIndex;
-                const highlightClass = isSelected 
-                    ? 'border-red-600 bg-red-100 ring-2 ring-red-500' 
-                    : 'border-gray-200 bg-white hover:border-red-300 hover:bg-red-50';
+                const highlightClass = isSelected
+                    ? 'border-dtms-error bg-dtms-error/10 ring-2 ring-dtms-error'
+                    : 'border-gray-200 bg-white hover:border-dtms-error hover:bg-dtms-error/10';
 
                 return `
                     <div class="border ${highlightClass} rounded-lg p-4 cursor-pointer transition-all" data-transaction-index="${index}">
@@ -146,7 +146,7 @@
                             </div>
                             <div class="text-right">
                                 <div class="text-sm text-gray-500">Remaining</div>
-                                <div class="text-sm font-semibold ${remaining < 0 ? 'text-red-700' : 'text-orange-700'}">${remainingLabel}</div>
+                                <div class="text-sm font-semibold ${remaining < 0 ? 'text-dtms-error' : 'text-dtms-secondary'}">${remainingLabel}</div>
                             </div>
                         </div>
                         <div class="mt-3">
@@ -155,7 +155,7 @@
                                 <span class="font-semibold text-gray-800">${percentLabel}</span>
                             </div>
                             <div class="mt-2 h-2 w-full rounded-full bg-gray-200 overflow-hidden">
-                                <div class="h-2 rounded-full ${percent >= 80 ? 'bg-red-500' : 'bg-orange-400'}" style="width: ${barWidth}%;"></div>
+                                <div class="h-2 rounded-full ${percent >= 80 ? 'bg-dtms-error' : 'bg-dtms-accent'}" style="width: ${barWidth}%;"></div>
                             </div>
                         </div>
                     </div>

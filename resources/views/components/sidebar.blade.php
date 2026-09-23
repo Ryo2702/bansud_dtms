@@ -1,5 +1,5 @@
 @auth
-    <div class="flex flex-col h-full bg-dtms-bg shadow-lg sidebar-border">
+    <div class="flex h-full flex-col bg-dtms-bg sidebar-border">
         <!-- Header -->
         <div class="flex items-center justify-between p-4 text-white sidebar-header">
             <div class="flex items-center space-x-3">
@@ -20,12 +20,12 @@
         @endphp
 
         <!-- Navigation Menu -->
-        <div class="flex-1 overflow-y-auto p-3 bg-gray-50">
+        <div class="flex-1 overflow-y-auto bg-white/40 p-3">
             <ul class="w-full space-y-1">
                 <!-- Dashboard -->
                 <li class="mb-1">
                     <a href="{{ route('dashboard') }}"
-                        class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'dashboard' ? 'active' : '' }} bg-white shadow-md">
+                        class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ request()->route()->getName() === 'dashboard' ? 'active' : '' }}">
                         <i data-lucide="home" class="w-5 h-5"></i>
                         <span>Dashboard</span>
                     </a>
@@ -41,7 +41,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.departments.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.departments') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.departments') ? 'active' : '' }}">
                             <i data-lucide="building-2" class="w-5 h-5"></i>
                             <span>Departments</span>
                         </a>
@@ -49,7 +49,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.users.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.users') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.users') ? 'active' : '' }}">
                             <i data-lucide="users" class="w-5 h-5"></i>
                             <span>Department Heads</span>
                         </a>
@@ -63,11 +63,11 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.time-control.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.time-control') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.time-control') ? 'active' : '' }}">
                             <i data-lucide="clock" class="w-5 h-5"></i>
                             <span>Time Control</span>
                             @if (\App\Services\TimeController::isOverridden())
-                                <span class="inline-flex items-center justify-center px-2 py-1 text-xs font-extrabold bg-orange-600 text-white rounded-full shadow-md">
+                                <span class="inline-flex items-center justify-center px-2 py-1 text-xs font-extrabold bg-dtms-accent text-dtms-secondary rounded-full">
                                     TEST
                                 </span>
                             @endif
@@ -76,7 +76,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.workflows.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows') && !Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.workflows') && !Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }}">
                             <i data-lucide="file-type" class="w-5 h-5"></i>
                             <span>Transaction Workflow</span>
                         </a>
@@ -90,7 +90,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.list') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'transactions.list' ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ request()->route()->getName() === 'transactions.list' ? 'active' : '' }}">
                             <i data-lucide="folder-open" class="w-5 h-5"></i>
                             <span>Document Tracking</span>
                             @php
@@ -98,14 +98,14 @@
                             @endphp
                             @if ($adminTransactionsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $adminTransactionsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-dtms-error text-white rounded-full">{{ $adminTransactionsCount }}</span>
                             @endif
                         </a>
                     </li>
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'transactions.reviews') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'transactions.reviews') ? 'active' : '' }}">
                             <i data-lucide="clipboard-check" class="w-5 h-5"></i>
                             <span>Reviews</span>
                             @php
@@ -118,7 +118,7 @@
                             @endphp
                             @if ($adminReviewsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $adminReviewsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-dtms-error text-white rounded-full">{{ $adminReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
@@ -130,7 +130,7 @@
                     </li>
                     <li class="mb-1">
                         <a href="{{ route('admin.workflows.archive.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.workflows.archive') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.workflows.archive') ? 'active' : '' }}">
                             <i data-lucide="archive" class="w-5 h-5"></i>
                             <span>Workflows</span>
                         </a>
@@ -138,7 +138,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.archive.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }}">
                             <i data-lucide="archive" class="w-5 h-5"></i>
                             <span>Archives Transaction</span>
                         </a>
@@ -152,7 +152,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('reports.adminReport') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'reports') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'reports') ? 'active' : '' }}">
                             <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                             <span>Reports</span>
                         </a>
@@ -161,7 +161,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.audit-logs.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.audit-logs') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.audit-logs') ? 'active' : '' }}">
                             <i data-lucide="shield-check" class="w-5 h-5"></i>
                             <span>User Logs</span>
                         </a>
@@ -169,7 +169,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('admin.transaction-logs.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'admin.transaction-logs') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'admin.transaction-logs') ? 'active' : '' }}">
                             <i data-lucide="activity" class="w-5 h-5"></i>
                             <span>Logs</span>
                         </a>
@@ -183,7 +183,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.create') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'transactions.create' ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ request()->route()->getName() === 'transactions.create' ? 'active' : '' }}">
                             <i data-lucide="file-text" class="w-5 h-5"></i>
                             <span>Create Document Transactions</span>
                         </a>
@@ -191,7 +191,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.list') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ request()->route()->getName() === 'transactions.list' ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ request()->route()->getName() === 'transactions.list' ? 'active' : '' }}">
                             <i data-lucide="folder-open" class="w-5 h-5"></i>
                             <span>Document Tracking</span>
                             @php
@@ -201,14 +201,14 @@
                             @endphp
                             @if ($myTransactionsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $myTransactionsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-dtms-error text-white rounded-full">{{ $myTransactionsCount }}</span>
                             @endif
                         </a>
                     </li>
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.reviews.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::contains(request()->route()->getName(), 'reviews') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::contains(request()->route()->getName(), 'reviews') ? 'active' : '' }}">
                             <i data-lucide="clipboard-check" class="w-5 h-5"></i>
                             <span>Reviews</span>
                             @php
@@ -222,14 +222,14 @@
                             @endphp
                             @if ($unreadReviewsCount > 0)
                                 <span
-                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-red-600 text-white rounded-full shadow-md">{{ $unreadReviewsCount }}</span>
+                                    class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-extrabold bg-dtms-error text-white rounded-full">{{ $unreadReviewsCount }}</span>
                             @endif
                         </a>
                     </li>
 
                     <li class="mb-1">
                         <a href="{{ route('transactions.archive.index') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::contains(request()->route()->getName(), 'archive') ? 'active' : '' }}">
                             <i data-lucide="archive" class="w-5 h-5"></i>
                             <span>Archive</span>
                         </a>
@@ -243,7 +243,7 @@
 
                     <li class="mb-1">
                         <a href="{{ route('reports.headReport') }}"
-                            class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'reports') ? 'active' : '' }} bg-white shadow-md">
+                            class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'reports') ? 'active' : '' }}">
                             <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                             <span>Reports</span>
                         </a>
@@ -259,7 +259,7 @@
 
                 <li class="mb-1">
                     <a href="{{ route('profile.show') }}"
-                        class="nav-link flex items-center gap-3 p-3 rounded-lg font-medium transition-all duration-200 {{ Str::startsWith(request()->route()->getName(), 'profile') ? 'active' : '' }} bg-white shadow-md">
+                        class="nav-link flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors {{ Str::startsWith(request()->route()->getName(), 'profile') ? 'active' : '' }}">
                         <i data-lucide="user-round" class="w-5 h-5"></i>
                         <span>Profile</span>
                     </a>
@@ -279,7 +279,7 @@
                 </div>
             </div>
             <button onclick="window['logoutModal'].showModal()"
-                class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-white text-sm font-bold rounded-lg transition-all duration-200 shadow-sm sidebar-logout-btn">
+                class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-white text-sm font-bold rounded-lg transition-colors sidebar-logout-btn">
                 <i data-lucide="log-out" class="w-4 h-4 mr-2"></i>
                 Logout
             </button>
@@ -287,39 +287,3 @@
     </div>
 
 @endauth
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Get all notification badges
-        const badges = document.querySelectorAll('.inline-flex.items-center.justify-center');
-
-        badges.forEach(badge => {
-
-            badge.style.fontWeight = 'bold';
-
-            badge.style.animation = 'popUp 0.3s ease-out';
-        });
-
-        const style = document.createElement('style');
-        style.textContent = `
-            @keyframes popUp {
-                0% {
-                    transform: scale(0.5);
-                    opacity: 0;
-                }
-                50% {
-                    transform: scale(1.1);
-                }
-                100% {
-                    transform: scale(1);
-                    opacity: 1;
-                }
-            }
-
-            .inline-flex.items-center.justify-center {
-                font-weight: bold !important;
-            }
-        `;
-        document.head.appendChild(style);
-    });
-</script>

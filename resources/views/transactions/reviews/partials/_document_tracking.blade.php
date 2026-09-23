@@ -223,9 +223,9 @@
         @endphp
 
         @if ($lastRejectedReviewer)
-            <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-lg shadow-sm">
+            <div class="mb-6 rounded-lg border-l-4 border-dtms-error bg-dtms-error/10 p-4 shadow-sm">
                 <div class="flex items-start gap-3">
-                    <i data-lucide="alert-circle" class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5"></i>
+                    <i data-lucide="alert-circle" class="mt-0.5 h-6 w-6 shrink-0 text-dtms-error"></i>
                     <div class="flex-1">
                         @php
                             $rejectionStepNumber = 1; // Default to origin
@@ -236,16 +236,16 @@
                                 }
                             }
                         @endphp
-                        <h4 class="font-semibold text-red-800 mb-2">
+                        <h4 class="mb-2 font-semibold text-dtms-secondary">
                             Returned from: {{ $lastRejectedReviewer->department->name ?? 'Unknown Department' }}
                             <span class="text-sm font-normal">(Step {{ $rejectionStepNumber }})</span>
                         </h4>
                         @if ($lastRejectedReviewer->rejection_reason)
-                            <div class="bg-white p-3 rounded border border-red-200 text-gray-900 text-sm mb-2">
-                                <strong class="text-red-700">Reason:</strong> {{ $lastRejectedReviewer->rejection_reason }}
+                            <div class="mb-2 rounded border border-dtms-error/30 bg-white p-3 text-sm text-gray-900">
+                                <strong class="text-dtms-error">Reason:</strong> {{ $lastRejectedReviewer->rejection_reason }}
                             </div>
                         @endif
-                        <div class="text-xs text-red-700">
+                        <div class="text-xs text-dtms-error">
                             <strong>Returned by:</strong> {{ $lastRejectedReviewer->reviewer->name ?? 'Unknown' }}
                             @if ($lastRejectedReviewer->reviewed_at)
                                 • {{ $lastRejectedReviewer->reviewed_at->format('M d, Y h:i A') }}
@@ -283,8 +283,8 @@
                                     <i data-lucide="inbox" class="w-3 h-3"></i>
                                     Received by
                                 </div>
-                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold
-                                    {{ ($step['received_by_type'] ?? '') === 'staff' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                                <div class="badge gap-1.5
+                                    {{ ($step['received_by_type'] ?? '') === 'staff' ? 'badge-secondary' : 'badge-primary' }}">
                                     <i data-lucide="{{ ($step['received_by_type'] ?? '') === 'staff' ? 'users' : 'user' }}" class="w-3 h-3"></i>
                                     {{ $step['received_by_name'] }}
                                 </div>
